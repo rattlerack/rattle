@@ -3,11 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # claim.sh PROGRAM FOLDER: lays out the claim, and the crates that it cites under the names that the prover uses.
+# The claim is in CLAIMS, by default claims/ here. A crate's folder is a whole path, or one from the top of this tree.
 
 set -euo pipefail
 shopt -s inherit_errexit
 
 here=$(dirname "$(realpath "$0")") root=$(realpath "$here/../..") out=$(realpath "$2")
+claims=${CLAIMS:-$here/claims}
 export LC_ALL=C
 
 libraries=$(find -L "$root"/{logic,compiler,antt/lib,antt/port} -name antt-project.json -not -path '*/tests/*' |
@@ -40,16 +42,17 @@ written() {
 
 below=
 while read -r crate folder; do
+  [[ $folder = /* ]] || folder=$root/$folder
   written "$crate" types
   mkdir -p "$out/Rattle-$crate-specs"
-  cp -rL "$root/$folder/specs" "$out/Rattle-$crate-specs/src"
-  [ ! -d "$root/$folder/lemmas" ] || cp -rLT "$root/$folder/lemmas" "$out/Rattle-$crate-specs/src/Lemmas"
+  cp -rL "$folder/specs" "$out/Rattle-$crate-specs/src"
+  [ ! -d "$folder/lemmas" ] || cp -rLT "$folder/lemmas" "$out/Rattle-$crate-specs/src/Lemmas"
   crate_library "$crate" specs
   written "$crate" crate-declarations
-done < <(tac "$here/claims/$1.crates")
+done < <(tac "$claims/$1.crates")
 
 mkdir -p "$out/Claim/src"
-cp "$here/claims/$1.antt" "$out/Claim/src/Wanted.antt"
+cp "$claims/$1.antt" "$out/Claim/src/Wanted.antt"
 printf 'pub mod Wanted\npub mod All\n' > "$out/Claim/src/Lib.antt"
 echo 'use Claim.Wanted' > "$out/Claim/src/All.antt"
 below=${below%,}

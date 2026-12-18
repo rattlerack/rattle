@@ -4,6 +4,9 @@
 
 # recheck.sh PROGRAM OUTPUT CACHE...: makes an executable that meets claims/PROGRAM.antt, with only antt.
 #
+# CLAIMS names another folder of claims, for a program outside this tree. A crate's folder in PROGRAM.crates is
+# then a whole path, or one from the top of this tree.
+#
 # Each CACHE is a folder of checked files, which some compiler left as it proved the program. List them
 # after those that they use, and the verdict's last. Neither they nor that compiler are trusted.
 #
@@ -16,6 +19,8 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 here=$(dirname "$(realpath "$0")") root=$(realpath "$here/../..")
+claims=$(realpath "${CLAIMS:-$here/claims}")
+export CLAIMS=$claims
 program=$1 output=$(realpath -- "$2") caches=()
 for cache in "${@:3}"; do caches+=("$(realpath "$cache")"); done
 verdict=${caches[-1]}
@@ -140,7 +145,7 @@ echo "the program's proof" >&2
 target='("RattleSpecs.ThisTarget.targeting" "RattleLanguage.Target.x86_64")'
 level=$(sed -En 's/.*main-guarantee" ([0-9]+) ⊔.*/\1/p' <<< "$statement")
 proved="($(grep -oE "\"$name\.main-guarantee\"" <<< "$statement") {${level:-0}} $target)"
-same=$(< "$here/claims/$program.same")
+same=$(< "$claims/$program.same")
 same=${same//PROVED/"$proved"}
 same=${same//TARGET/"$target"}
 mkdir claim.only.cache
@@ -171,4 +176,4 @@ sum=$(program_sum)
 ANTT_CACHE_DIR=$PWD/build.cache "$root/bootstrap/assemble.sh" made
 [ "$sum" = "$(program_sum)" ] || { echo "error: the program has changed" >&2; exit 1; }
 mv made "$output"
-echo "$output meets $here/claims/$program.antt"
+echo "$output meets $claims/$program.antt"
