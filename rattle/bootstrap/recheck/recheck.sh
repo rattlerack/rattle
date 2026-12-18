@@ -26,8 +26,9 @@ export LC_ALL=C ANTT=${ANTT:-$root/build/cargo/release/antt} JOBS=${JOBS:-8}
 limits=(--step-limit 400000000000 --memory-limit 256GiB)
 
 if [ -z "${ANTT_CORE:-}" ]; then
-  env -C "$root/../antt" CARGO_TARGET_DIR="$root/build/cargo" cargo build --release --locked --package antt-core
-  ANTT_CORE=$root/build/cargo/release/antt-core
+  source "$root/bootstrap/executable.sh"
+  ANTT_CORE=$(env -C "$root/../antt" cargo build --release --locked --package antt-core \
+    --message-format=json-render-diagnostics | executable antt-core)
 fi
 "$root/bootstrap/mounts/generate.sh"
 mkdir -p "${WORK:=$(mktemp -d)}" && cd "$WORK"

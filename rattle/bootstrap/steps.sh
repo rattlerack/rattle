@@ -6,15 +6,15 @@
 # Each compiler runs under $RUN_UNDER, if that is set. That has to let it write only to its stage's folder,
 # and end all of its processes before it returns.
 
-export LC_ALL=C PATH=$PWD/build/cargo/release:$PATH CARGO_TARGET_DIR=$PWD/build/cargo
+export LC_ALL=C PATH=$PWD/build/cargo/release:$PATH
 RUSTFLAGS=$(grep -o -- '-C[^"]*' bazel/rust.bzl | xargs)
 export RUSTFLAGS RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh
 unset CARGO_ENCODED_RUSTFLAGS
+source bootstrap/executable.sh
 # These would choose another antt, or other limits than the compiler's.
 unset ANTT TIME MAX_TYPE_DEPTH SEARCH_DEPTH MAX_MACRO_DEPTH
 musl=x86_64-unknown-linux-musl
 workspace=build/cargo/image
-image=build/cargo/$musl/release/image
 
 name() {
   echo "${1##*[/:]}"
@@ -54,11 +54,11 @@ require_same_crates() {
 # Its copy of antt's lock file changes only in the allocator.
 build_antt() {
   install -D -m 644 ../antt/Cargo.lock build/cargo/antt/Cargo.lock
-  env -C ../antt cargo build --release --package antt --target $musl "$@" \
+  built=$(env -C ../antt cargo build --release --package antt --target $musl --message-format=json-render-diagnostics "$@" \
     --config "resolver.lockfile-path='$PWD/build/cargo/antt/Cargo.lock'" \
-    --config "patch.crates-io.mimalloc.path='$PWD/bootstrap/image/for-antt'"
+    --config "patch.crates-io.mimalloc.path='$PWD/bootstrap/image/for-antt'" | executable antt)
   require_same_crates build/cargo/antt/Cargo.lock
-  install -D build/cargo/$musl/release/antt build/cargo/release/antt
+  install -D "$built" build/cargo/release/antt
 }
 
 # Writes the three crates that are computed from other sources. Their build files do the same.
@@ -218,16 +218,16 @@ lay_out_image() {
   ln -sfn ../../../compiler/antt-facade $workspace/facade
 }
 
-# From stage 2 on they share one image. So that everyone's is the same, it gets none of the caller's
+# From stage 2 on they share one image, in $image. So that everyone's is the same, it gets none of the caller's
 # variables. Cargo still reads its configuration files.
 build_image() {
   lay_out_image
   require_plain_files build/stage2/{antt.shims,rattle.imports}
   cp build/stage2/{antt.shims,rattle.imports} $workspace
-  env -i -C ../antt PATH="$PATH" HOME="$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} \
+  image=$(env -i -C ../antt PATH="$PATH" HOME="$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} \
     RUSTFLAGS="$RUSTFLAGS" RUSTC_WRAPPER="$RUSTC_WRAPPER" \
-    cargo rustc --release --offline --target $musl --target-dir "$CARGO_TARGET_DIR" \
-    --manifest-path "$PWD/$workspace/Cargo.toml" --bin image -- -Lnative=. -Clink-arg=--build-id=sha1
+    cargo rustc --release --offline --target $musl --message-format=json-render-diagnostics \
+    --manifest-path "$PWD/$workspace/Cargo.toml" --bin image -- -Lnative=. -Clink-arg=--build-id=sha1 | executable image)
   require_same_crates $workspace/Cargo.lock
 }
 
