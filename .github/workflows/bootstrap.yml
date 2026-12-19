@@ -1,0 +1,241 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Runs upstream's rattle/bootstrap.sh, unmodified, on a standard GitHub-hosted runner, from pinned
+# inputs, and records how far it got.
+#
+# The bootstrap runs on upstream's commit. Its compiler and AnTT then go into this branch's adapter
+# commit, where upstream's bootstrap/pack-checked.sh records the proof results with them.
+# On success the job uploads build/rattle, build/antt and build/checked.tar.gz with their SHA-256 and
+# compares them with the digests that the first bootstrap of this commit recorded. Either way it
+# uploads the logs and says in the job summary what stopped it: the time limit, memory, disk or a
+# build error.
+
+name: bootstrap
+
+on:
+  push:
+    branches: [rattlerack]
+  workflow_dispatch:
+    inputs:
+      threads:
+        description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
+        default: "4"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  UPSTREAM_TREE: 9493ee9075eac51400db09d3dbdb5c37357a0a0f
+  ADAPTER_COMMIT: 2d063c379dbf0088998ecf8ab5de4edadd57d70a
+  BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-linux-x86_64
+  BAZEL_SHA256: 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c
+  RUST_TOOLCHAIN: nightly-2026-08-15
+  RUST_MANIFEST_URL: https://static.rust-lang.org/dist/2026-08-15/channel-rust-nightly.toml
+  RUST_MANIFEST_SHA256: 0eee8c54cacbb2a6d8867a9dc9e9cafe936dd45bb6e2f36c8aa3e25b4ddafc38
+  RUSTC_VERSION: "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
+  QRUST_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-linux-x86_64.tar.gz
+  QRUST_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
+  # What the first bootstrap of this commit built.
+  REFERENCE_RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+  REFERENCE_ANTT_SHA256: e705aa3c5268c7c6ad446e7ff17099c51a7e0b9a09ae4ffc241eb52ce96c1c4a
+  REFERENCE_CHECKED_SHA256: 5e7eba556b6e8ea40790132df99c77328b25a58ea0beb02f2bbf1f9613d0f785
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    # GitHub's limit for a job on its hosted runners. The steps below keep their own deadlines inside
+    # it, so that the logs are always uploaded.
+    timeout-minutes: 360
+    env:
+      THREADS: ${{ inputs.threads || '4' }}
+      LOGS: ${{ github.workspace }}/logs
+      SRC: ${{ github.workspace }}/src
+    steps:
+      - name: Record the job's start
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          mkdir -p "$LOGS"
+          {
+            echo "runner $(uname -srm); $(nproc --all) logical CPUs"
+            grep -E '^(MemTotal|SwapTotal)' /proc/meminfo
+            awk -F ': ' '/^model name/ { print "cpu", $2; exit }' /proc/cpuinfo
+            df -k "$GITHUB_WORKSPACE"
+          } | tee "$LOGS/runner.txt"
+
+      - name: Give the build the runner's unused disk
+        # The image's preinstalled SDKs that this build never uses. This is the standard runner's own disk.
+        run: |
+          df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib_before_cleanup", $4 }' | tee -a "$LOGS/runner.txt"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune --all --force > /dev/null
+          df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib_after_cleanup", $4 }' | tee -a "$LOGS/runner.txt"
+
+      - name: Check out this branch
+        uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+
+      - name: Put upstream's commit in place
+        run: |
+          git -C "$SRC" merge-base --is-ancestor "$ADAPTER_COMMIT" HEAD
+          [ "$(git -C "$SRC" rev-parse "$ADAPTER_COMMIT^")" = "$UPSTREAM_COMMIT" ]
+          cp -a "$SRC/.github/bootstrap/measure.sh" "$RUNNER_TEMP/measure.sh"
+          git -C "$SRC" checkout --quiet --detach "$UPSTREAM_COMMIT"
+          [ "$(git -C "$SRC" rev-parse 'HEAD^{tree}')" = "$UPSTREAM_TREE" ]
+          [ -z "$(git -C "$SRC" status --porcelain)" ]
+
+      - name: Let Bazel's sandbox make namespaces
+        # Ubuntu's AppArmor, where the kernel has this switch, refuses unprivileged user namespaces,
+        # which Bazel's linux-sandbox uses.
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          unshare --user --map-root-user true
+
+      - name: Install the pinned tools
+        run: |
+          sudo apt-get install --yes --no-install-recommends time > /dev/null
+          tools=$RUNNER_TEMP/tools
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/bazel" "$BAZEL_URL"
+          echo "$BAZEL_SHA256  $tools/bazel" | sha256sum --check
+          chmod +x "$tools/bazel"
+          echo "$tools" >> "$GITHUB_PATH"
+
+          curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$QRUST_URL"
+          echo "$QRUST_SHA256  $RUNNER_TEMP/qrust.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/qrust.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/quickrust/qrust" setup --no-modify-path --toolchain none
+          echo "$HOME/.qrust/bin" >> "$GITHUB_PATH"
+          export PATH=$HOME/.qrust/bin:$PATH
+
+          # The channel manifest pins every component by its SHA-256.
+          curl -fsSL -o "$RUNNER_TEMP/channel.toml" "$RUST_MANIFEST_URL"
+          echo "$RUST_MANIFEST_SHA256  $RUNNER_TEMP/channel.toml" | sha256sum --check
+          qrust toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --component rustfmt \
+            --target x86_64-unknown-linux-musl
+          (cd "$SRC/antt" && [ "$(rustc --version)" = "$RUSTC_VERSION" ] && cargo --version && rustc --version) |
+            tee -a "$LOGS/runner.txt"
+          (cd "$SRC/rattle" && bazel --version) | tee -a "$LOGS/runner.txt"
+
+      - name: Bootstrap
+        id: bootstrap
+        working-directory: src/rattle
+        # 30 minutes stay for the proof results and the uploads.
+        run: |
+          WATCH=$SRC/rattle/build JOBS=$THREADS OMP_NUM_THREADS=$THREADS CARGO_BUILD_JOBS=$THREADS \
+            "$RUNNER_TEMP/measure.sh" "$LOGS/bootstrap" $((JOB_START + 330 * 60)) -- ./bootstrap.sh
+          install -m 755 build/cargo/release/antt build/antt
+          sha256sum build/rattle build/antt | tee "$LOGS/SHA256SUMS"
+
+      - name: Upload the compiler and AnTT
+        if: steps.bootstrap.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-and-antt
+          path: |
+            src/rattle/build/rattle
+            src/rattle/build/antt
+            logs/SHA256SUMS
+          compression-level: 6
+          if-no-files-found: error
+
+      - name: Record the proof results in the adapter commit
+        id: checked
+        if: steps.bootstrap.outcome == 'success'
+        working-directory: src/rattle
+        run: |
+          git -C "$SRC" checkout --quiet --detach "$ADAPTER_COMMIT"
+          [ -z "$(git -C "$SRC" status --porcelain)" ]
+          echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > user.bazelrc
+          "$RUNNER_TEMP/measure.sh" "$LOGS/pack-checked" $((JOB_START + 350 * 60)) -- bash bootstrap/pack-checked.sh
+          sha256sum build/checked.tar.gz | tee -a "$LOGS/SHA256SUMS"
+
+      - name: Upload the proof results
+        if: steps.checked.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: checked
+          path: |
+            src/rattle/build/checked.tar.gz
+            logs/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Say how far it got and why
+        if: always()
+        run: |
+          {
+            echo "## Bootstrap on ${{ runner.os }} (${{ github.sha }})"
+            echo
+            echo '```'
+            cat "$LOGS/runner.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          outcome() {
+            local result=$1/result.txt
+            [ -f "$result" ] || { echo "not run"; return; }
+            local stopped status low disk
+            stopped=$(sed -n 's/^stopped_by //p' "$result")
+            status=$(sed -n 's/^exit_status //p' "$result")
+            low=$(sed -n 's/^lowest_available_kib //p' "$result")
+            disk=$(sed -n 's/^lowest_disk_free_kib //p' "$result")
+            if [ "$stopped" != no ]; then echo "stopped by $stopped"
+            elif [ "$status" = 0 ]; then echo success
+            elif grep -aqi 'no space left on device' "$1/output.log" || [ "${disk:-0}" -lt 1048576 ]; then
+              echo "disk: exit status $status, lowest free disk ${disk} KiB"
+            elif sudo dmesg 2> /dev/null | grep -qiE 'out of memory|oom-kill'; then
+              echo "memory: the kernel's OOM killer ended a process (exit status $status, lowest MemAvailable $low KiB)"
+            else echo "build error: exit status $status"
+            fi
+          }
+          for step in bootstrap pack-checked; do
+            {
+              echo "### $step: $(outcome "$LOGS/$step")"
+              echo
+              if [ -f "$LOGS/$step/result.txt" ]; then
+                echo '```'
+                cat "$LOGS/$step/result.txt"
+                echo '```'
+                echo
+                echo "Last lines of its output:"
+                echo '```'
+                tail -n 30 "$LOGS/$step/output.log"
+                echo '```'
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ -f "$LOGS/SHA256SUMS" ]; then
+            {
+              echo "### Digests"
+              echo
+              echo "| File | SHA-256 | First bootstrap's | Equal |"
+              echo "|---|---|---|---|"
+              while read -r digest file; do
+                case $file in
+                  build/rattle) reference=$REFERENCE_RATTLE_SHA256 ;;
+                  build/antt) reference=$REFERENCE_ANTT_SHA256 ;;
+                  build/checked.tar.gz) reference=$REFERENCE_CHECKED_SHA256 ;;
+                esac
+                echo "| $file | \`$digest\` | \`$reference\` | $([ "$digest" = "$reference" ] && echo yes || echo no) |"
+              done < "$LOGS/SHA256SUMS"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          sudo dmesg 2> /dev/null | grep -iE 'out of memory|oom-kill' > "$LOGS/oom.txt" || true
+          gzip -9 "$LOGS"/*/output.log 2> /dev/null || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs
+          if-no-files-found: warn
