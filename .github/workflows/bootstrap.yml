@@ -39,8 +39,8 @@ env:
   RUST_MANIFEST_URL: https://static.rust-lang.org/dist/2026-08-15/channel-rust-nightly.toml
   RUST_MANIFEST_SHA256: 0eee8c54cacbb2a6d8867a9dc9e9cafe936dd45bb6e2f36c8aa3e25b4ddafc38
   RUSTC_VERSION: "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
-  QRUST_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-linux-x86_64.tar.gz
-  QRUST_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
+  QUICKRUST_ARCHIVE_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-linux-x86_64.tar.gz
+  QUICKRUST_ARCHIVE_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
   # What the first bootstrap of this commit built.
   REFERENCE_RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
   REFERENCE_ANTT_SHA256: e705aa3c5268c7c6ad446e7ff17099c51a7e0b9a09ae4ffc241eb52ce96c1c4a
@@ -53,7 +53,7 @@ jobs:
     # it, so that the logs are always uploaded.
     timeout-minutes: 360
     env:
-      THREADS: ${{ inputs.threads || '4' }}
+      BOOTSTRAP_JOBS: ${{ inputs.threads || '4' }}
       LOGS: ${{ github.workspace }}/logs
       SRC: ${{ github.workspace }}/src
     steps:
@@ -110,8 +110,8 @@ jobs:
           chmod +x "$tools/bazel"
           echo "$tools" >> "$GITHUB_PATH"
 
-          curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$QRUST_URL"
-          echo "$QRUST_SHA256  $RUNNER_TEMP/qrust.tar.gz" | sha256sum --check
+          curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$QUICKRUST_ARCHIVE_URL"
+          echo "$QUICKRUST_ARCHIVE_SHA256  $RUNNER_TEMP/qrust.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/qrust.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/quickrust/qrust" setup --no-modify-path --toolchain none
           echo "$HOME/.qrust/bin" >> "$GITHUB_PATH"
@@ -131,7 +131,7 @@ jobs:
         working-directory: src/rattle
         # 30 minutes stay for the proof results and the uploads.
         run: |
-          WATCH=$SRC/rattle/build JOBS=$THREADS OMP_NUM_THREADS=$THREADS CARGO_BUILD_JOBS=$THREADS \
+          MEASURE_WATCH=$SRC/rattle/build JOBS=$BOOTSTRAP_JOBS OMP_NUM_THREADS=$BOOTSTRAP_JOBS CARGO_BUILD_JOBS=$BOOTSTRAP_JOBS \
             "$RUNNER_TEMP/measure.sh" "$LOGS/bootstrap" $((JOB_START + 330 * 60)) -- ./bootstrap.sh
           install -m 755 build/cargo/release/antt build/antt
           sha256sum build/rattle build/antt | tee "$LOGS/SHA256SUMS"

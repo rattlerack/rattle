@@ -7,10 +7,10 @@
 #   measure.sh LOG_DIR DEADLINE -- COMMAND...
 #
 # DEADLINE is a Unix time. The command runs in the current folder, in a process group of its own,
-# under /usr/bin/time -v, with its output in LOG_DIR/output.log. Every SAMPLE_SECONDS (default 15) it
+# under /usr/bin/time -v, with its output in LOG_DIR/output.log. Every MEASURE_SAMPLE_SECONDS (default 15) it
 # records the host's MemAvailable, the group's resident memory, the swap in use, the free disk of the
-# current folder's file system, the size of WATCH (a folder, if set) and the last "Stage N" line of the
-# output. It stops the group at DEADLINE, or when MemAvailable falls below MIN_AVAILABLE_KIB (default
+# current folder's file system, the size of MEASURE_WATCH (a folder, if set) and the last "Stage N" line of the
+# output. It stops the group at DEADLINE, or when MemAvailable falls below MEASURE_MIN_AVAILABLE_KIB (default
 # 512 MiB), so that the runner keeps the memory to report and upload what happened.
 #
 # LOG_DIR/result.txt names the outcome. The exit status is the command's; 124 if the deadline stopped
@@ -24,9 +24,9 @@ fail() { echo "error: $*" >&2; exit 2; }
 logs=$(realpath -m "$1") deadline=$2
 shift 3
 [[ $deadline =~ ^[0-9]+$ ]] || fail "DEADLINE is not a Unix time: $deadline"
-min_available_kib=${MIN_AVAILABLE_KIB:-524288}
-interval=${SAMPLE_SECONDS:-15}
-watch=${WATCH:-}
+min_available_kib=${MEASURE_MIN_AVAILABLE_KIB:-524288}
+interval=${MEASURE_SAMPLE_SECONDS:-15}
+watch=${MEASURE_WATCH:-}
 mkdir -p "$logs"
 [ -z "$(ls -A "$logs")" ] || fail "$logs is not empty"
 
