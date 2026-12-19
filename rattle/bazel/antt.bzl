@@ -52,7 +52,7 @@ _library = rule(
         "project": attr.label(allow_single_file = [".json"], mandatory = True),
         "srcs": attr.label_list(allow_files = [".antt"], mandatory = True),
         # With cfg = "exec", Bazel would build antt's crates a second time.
-        "_antt": attr.label(default = "@antt_src//:antt", executable = True, cfg = "target"),
+        "_antt": attr.label(default = "//bazel:antt", executable = True, cfg = "target"),
         "_check": attr.label(default = "//bazel:check_antt.sh", allow_single_file = True, executable = True, cfg = "exec"),
         "_lay_out": attr.label(default = "//bazel:lay_out.sh", allow_single_file = True),
     },

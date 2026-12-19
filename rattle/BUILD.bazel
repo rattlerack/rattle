@@ -20,3 +20,15 @@ filegroup(
     ),
     visibility = ["//visibility:public"],
 )
+
+# A prebuilt antt in build/antt, for --//bazel:antt=//:prebuilt_antt in place of building it from source.
+# Modified by RattleRack contributors, 2026.
+genrule(
+    name = "prebuilt_antt",
+    srcs = ["build/antt"],
+    outs = ["prebuilt/antt"],
+    cmd = "cp $< $@",
+    executable = True,
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)

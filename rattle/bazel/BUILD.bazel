@@ -13,6 +13,15 @@ label_flag(
     visibility = ["//visibility:public"],
 )
 
+# The antt that checks antt libraries: by default built from source, or a prebuilt one such as
+# //:prebuilt_antt. Modified by RattleRack contributors, 2026.
+label_flag(
+    name = "antt",
+    build_setting_default = "@antt_src//:antt",
+    tags = ["manual"],
+    visibility = ["//visibility:public"],
+)
+
 [
     limit(
         name = name,
