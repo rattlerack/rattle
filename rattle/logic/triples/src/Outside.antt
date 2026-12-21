@@ -7,7 +7,7 @@ from Prim.Native.Nat use ℕ
 from RattleDenotation.Operations use Request, await_reply
 from RattleDenotation.Platform use Event, Exchange, SystemRequest, replied, requested
 from RattleGuarantees.Calls use calls_of
-from RattleGuarantees.Guarantee use IsExit
+from RattleGuarantees.Guarantee use IsExit, reads_clock
 from RattleLanguage.Target use is_report
 from RattleLanguage.Value use Value
 from RattleMachine.World use RequestChoice
@@ -27,6 +27,11 @@ FreesReports outside is_free =
     (it : SystemRequest)
     → is_report it.name ≡ true
     → (is_free it ≡ true) × (outside.may_hang it ≡ false)
+
+-- A read of the real or the monotonic clock returns.
+abbrev pub ReturnsClockReads : Outside → Type 0
+ReturnsClockReads outside =
+    (it : SystemRequest) → reads_clock it.name it.arguments ≡ true → outside.may_hang it ≡ false
 
 -- How a program may end without aborting.
 pub data Ending : Type 0 where

@@ -8,7 +8,7 @@ from RattleDenotation.Operations use Builtin
 from RattleDenotation.Platform use Event, Exchange
 from RattleDescriptions.Io.Sessions use AlwaysInSessions, InSessions, Log, Throughout
 from RattleGuarantees.Guarantee use
-    AfterEachCall, AnyIo, Claim, NoIo, OfCalls, apart_from_reports, usual_assumptions
+    AfterEachCall, AnyIo, Claim, NoIo, OfCalls, apart_from_reports, clock_reads_return
 from RattleOwnership.Model use Model
 from std.Bool use Bool, cond, not
 from std.List use List
@@ -56,7 +56,7 @@ claim_of main started = apart_from_reports (record {
   always = MainAlways started main.clauses;
   ensures = OfCalls (MainEnsures started main.clauses);
   may_panic = main.wanted.may_panic;
-  total = cond main.wanted.is_total (some usual_assumptions) none;
+  total = cond main.wanted.is_total (some clock_reads_return) none;
   detaches = not main.wanted.is_total;
   limit = main.wanted.limit;
 })
