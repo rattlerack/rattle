@@ -192,10 +192,13 @@ jobs:
     concurrency:
       group: release-publish
       cancel-in-progress: false
-    env:
-      GH_TOKEN: ${{ github.token }}
-      ASSETS: ${{ github.workspace }}/assets
     steps:
+      - name: Check out the publishing script
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: .github/release
+
       - name: Download the assets
         uses: actions/download-artifact@v4
         with:
@@ -203,54 +206,6 @@ jobs:
           path: assets
 
       - name: Publish the assets the release lacks
-        run: |
-          published=$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.digest)"')
-          for file in "$ASSETS"/*; do
-            name=${file##*/}
-            digest=sha256:$(sha256sum "$file" | cut -d ' ' -f 1)
-            existing=$(awk -v name="$name" '$1 == name { print $2 }' <<< "$published")
-            if [ -z "$existing" ]; then
-              gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" "$file"
-              echo "Published $name ($digest)." | tee -a "$GITHUB_STEP_SUMMARY"
-            elif [ "$existing" = "$digest" ]; then
-              echo "$name is already published with the same digest; it is unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
-            else
-              echo "::error::$name is already published as $existing, and this run built $digest. A published asset is never replaced."
-              exit 1
-            fi
-          done
-
-      - name: Add the new assets to SHA256SUMS
-        run: |
-          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/old" -p SHA256SUMS
-          mkdir -p "$RUNNER_TEMP/new"
-          cp "$RUNNER_TEMP/old/SHA256SUMS" "$RUNNER_TEMP/new/SHA256SUMS"
-          for file in "$ASSETS"/*; do
-            name=${file##*/}
-            digest=$(sha256sum "$file" | cut -d ' ' -f 1)
-            listed=$(awk -v name="$name" '$2 == name { print $1 }' "$RUNNER_TEMP/old/SHA256SUMS")
-            if [ -z "$listed" ]; then
-              echo "$digest  $name" >> "$RUNNER_TEMP/new/SHA256SUMS"
-            elif [ "$listed" != "$digest" ]; then
-              echo "::error::SHA256SUMS lists $name as $listed, and this run has $digest"
-              exit 1
-            fi
-          done
-          if cmp -s "$RUNNER_TEMP/old/SHA256SUMS" "$RUNNER_TEMP/new/SHA256SUMS"; then
-            echo "SHA256SUMS already lists every asset of this run; it is unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/new/SHA256SUMS"
-            echo "SHA256SUMS now also lists:" | tee -a "$GITHUB_STEP_SUMMARY"
-            diff "$RUNNER_TEMP/old/SHA256SUMS" "$RUNNER_TEMP/new/SHA256SUMS" | sed -n 's/^> /    /p' | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Check every asset against SHA256SUMS
-        run: |
-          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/check" -p SHA256SUMS
-          sort -k 2 "$RUNNER_TEMP/check/SHA256SUMS" > "$RUNNER_TEMP/listed"
-          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json assets \
-            --jq '.assets[] | select(.name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' |
-            sort -k 2 > "$RUNNER_TEMP/held"
-          diff "$RUNNER_TEMP/listed" "$RUNNER_TEMP/held" ||
-            { echo "::error::the release's assets and its SHA256SUMS differ (< SHA256SUMS, > the release)"; exit 1; }
-          echo "Every asset of $RELEASE_TAG matches SHA256SUMS ($(wc -l < "$RUNNER_TEMP/listed") files)." | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: src/.github/release/publish.sh "$RELEASE_TAG" assets
