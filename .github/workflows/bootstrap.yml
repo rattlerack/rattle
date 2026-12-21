@@ -11,6 +11,11 @@
 # uploads the logs and says in the job summary what stopped it: the time limit, memory, disk or a
 # build error.
 #
+# Given another commit of this fork, it bootstraps that commit's tree instead, as it stands, and
+# publishes the compiler alone into the release rattle-<the commit's first 12 hex digits>. Neither the
+# tree nor the digests are checked against upstream's, no proof results are recorded, and publishing
+# follows release.yml's rules (.github/release/publish.sh): nothing published is replaced.
+#
 # It runs only when dispatched by hand: a bootstrap takes about five of the job's six hours, and the
 # release reuses its published outputs (release.yml), so no push starts one.
 
@@ -19,6 +24,9 @@ name: bootstrap
 on:
   workflow_dispatch:
     inputs:
+      commit:
+        description: The fork's commit to bootstrap. Any but upstream's is published as the release rattle-<12 hex digits>
+        default: 3237c1496bb7566637d2bacf51c67d8c984d4e56
       threads:
         description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
         default: "4"
@@ -46,6 +54,10 @@ env:
   REFERENCE_RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
   REFERENCE_ANTT_SHA256: e705aa3c5268c7c6ad446e7ff17099c51a7e0b9a09ae4ffc241eb52ce96c1c4a
   REFERENCE_CHECKED_SHA256: 5e7eba556b6e8ea40790132df99c77328b25a58ea0beb02f2bbf1f9613d0f785
+  # The release of upstream's commit, whose third-party notices cover another commit's build when that
+  # commit has the same crates and toolchain.
+  UPSTREAM_RELEASE: ci-3237c14-run-50479588012
+  THIRD_PARTY_NOTICES_SHA256: a9de5c1db827502d985f5fd8c27543d7318b219af0f10d21f481bf538a03e99d
 
 jobs:
   bootstrap:
@@ -55,8 +67,13 @@ jobs:
     timeout-minutes: 360
     env:
       BOOTSTRAP_JOBS: ${{ inputs.threads || '4' }}
+      COMMIT: ${{ inputs.commit }}
       LOGS: ${{ github.workspace }}/logs
       SRC: ${{ github.workspace }}/src
+    outputs:
+      commit: ${{ steps.place.outputs.commit }}
+      release: ${{ steps.place.outputs.release }}
+      staged: ${{ steps.stage.outputs.staged }}
     steps:
       - name: Record the job's start
         run: |
@@ -83,14 +100,34 @@ jobs:
           path: src
           fetch-depth: 0
 
-      - name: Put upstream's commit in place
+      - name: Put the commit in place
+        id: place
         run: |
           git -C "$SRC" merge-base --is-ancestor "$ADAPTER_COMMIT" HEAD
           [ "$(git -C "$SRC" rev-parse "$ADAPTER_COMMIT^")" = "$UPSTREAM_COMMIT" ]
           cp -a "$SRC/.github/bootstrap/measure.sh" "$RUNNER_TEMP/measure.sh"
-          git -C "$SRC" checkout --quiet --detach "$UPSTREAM_COMMIT"
-          [ "$(git -C "$SRC" rev-parse 'HEAD^{tree}')" = "$UPSTREAM_TREE" ]
+          [ -n "$COMMIT" ] || { echo "::error::the input commit is empty"; exit 1; }
+          commit=$(git -C "$SRC" rev-parse --verify --quiet "$COMMIT^{commit}") ||
+            { echo "::error::commit $COMMIT is not in this repository"; exit 1; }
+          [ -n "$(git -C "$SRC" branch --remotes --contains "$commit")" ] ||
+            { echo "::error::commit $commit is on none of this fork's branches"; exit 1; }
+          git -C "$SRC" checkout --quiet --detach "$commit"
           [ -z "$(git -C "$SRC" status --porcelain)" ]
+          echo "BUILT_COMMIT=$commit" >> "$GITHUB_ENV"
+          if [ "$commit" = "$UPSTREAM_COMMIT" ]; then
+            [ "$(git -C "$SRC" rev-parse 'HEAD^{tree}')" = "$UPSTREAM_TREE" ]
+            echo "PINNED=yes" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "PINNED=no" >> "$GITHUB_ENV"
+          # Checked now, so that a run that could not publish stops before the bootstrap's hours.
+          git -C "$SRC" diff --quiet "$UPSTREAM_COMMIT" "$commit" -- antt/Cargo.lock antt/rust-toolchain.toml || {
+            echo "::error::$commit builds other crates or another toolchain than upstream's, whose third-party notices the release would carry"
+            exit 1
+          }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "release=rattle-${commit:0:12}" >> "$GITHUB_OUTPUT"
+          echo "Bootstrapping $commit, to be published as the release rattle-${commit:0:12}." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Let Bazel's sandbox make namespaces
         # Ubuntu's AppArmor, where the kernel has this switch, refuses unprivileged user namespaces,
@@ -149,9 +186,35 @@ jobs:
           compression-level: 6
           if-no-files-found: error
 
+      - name: Put another commit's compiler and its notices together
+        id: stage
+        if: steps.bootstrap.outcome == 'success' && env.PINNED == 'no'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$GITHUB_WORKSPACE/release-assets
+          mkdir -p "$assets"
+          "$SRC/rattle/build/rattle" --help > /dev/null
+          install -m 755 "$SRC/rattle/build/rattle" "$assets/rattle-linux-x86_64"
+          install -m 644 "$SRC/LICENSE" "$SRC/NOTICE" "$assets"
+          # The same crates and toolchain as upstream's, as checked before the bootstrap.
+          gh release download "$UPSTREAM_RELEASE" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/notices" -p THIRD-PARTY-NOTICES.txt
+          echo "$THIRD_PARTY_NOTICES_SHA256  $RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.txt" | sha256sum --strict --check
+          install -m 644 "$RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.txt" "$assets"
+          echo "staged=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload another commit's release assets
+        if: steps.stage.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+          compression-level: 6
+          if-no-files-found: error
+
       - name: Record the proof results in the adapter commit
         id: checked
-        if: steps.bootstrap.outcome == 'success'
+        if: steps.bootstrap.outcome == 'success' && env.PINNED == 'yes'
         working-directory: src/rattle
         run: |
           git -C "$SRC" checkout --quiet --detach "$ADAPTER_COMMIT"
@@ -175,7 +238,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Bootstrap on ${{ runner.os }} (${{ github.sha }})"
+            echo "## Bootstrap of ${BUILT_COMMIT:-$COMMIT} on ${{ runner.os }} (workflow ${{ github.sha }})"
             echo
             echo '```'
             cat "$LOGS/runner.txt"
@@ -214,7 +277,17 @@ jobs:
               fi
             } >> "$GITHUB_STEP_SUMMARY"
           done
-          if [ -f "$LOGS/SHA256SUMS" ]; then
+          if [ -f "$LOGS/SHA256SUMS" ] && [ "$PINNED" = no ]; then
+            {
+              echo "### Digests"
+              echo
+              echo "| File | SHA-256 |"
+              echo "|---|---|"
+              while read -r digest file; do
+                echo "| $file | \`$digest\` |"
+              done < "$LOGS/SHA256SUMS"
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f "$LOGS/SHA256SUMS" ]; then
             {
               echo "### Digests"
               echo
@@ -240,3 +313,51 @@ jobs:
           name: logs
           path: logs
           if-no-files-found: warn
+
+  publish:
+    needs: bootstrap
+    if: needs.bootstrap.outputs.staged == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ needs.bootstrap.outputs.release }}
+      BUILT_COMMIT: ${{ needs.bootstrap.outputs.commit }}
+    steps:
+      - name: Check out the publishing script
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: .github/release
+
+      - name: Download the release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Make the commit's release if it has none
+        run: |
+          if found=$(gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>&1); then
+            echo "The release $RELEASE exists."
+          elif grep -q 'release not found' <<< "$found"; then
+            gh release create "$RELEASE" -R "$GITHUB_REPOSITORY" --target "$BUILT_COMMIT" --prerelease \
+              --title "Rattle ${RELEASE#rattle-}: compiler for x86-64 Linux (unofficial)" \
+              --notes "An experimental, unofficial build of the Rattle compiler for x86-64 Linux (\`rattle-linux-x86_64\`), bootstrapped by this fork's \`bootstrap\` workflow from the fork's commit the tag points at, in run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. It is not affiliated with or endorsed by Rattle's authors. No proof results are recorded for it.
+
+          Licences: Rattle is Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the licence texts of the Rust standard library and the crates built into the compiler. \`SHA256SUMS\` covers every file.
+
+          Experimental research software, provided as is, with no warranty."
+            echo "Made the release $RELEASE." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::could not read the release $RELEASE: $found"
+            exit 1
+          fi
+
+      - name: Publish the assets the release lacks
+        run: src/.github/release/publish.sh "$RELEASE" release-assets
