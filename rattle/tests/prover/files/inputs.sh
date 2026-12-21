@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 # Run by hand, a step refuses a proof that was made with other options, and a verdict refuses one that
 # read an old interface.
@@ -83,6 +84,20 @@ item='pub struct It;'
 edit "$item" "$item impl It { pub fn status() -> u8 { 2 } }" \
   'trait Status { fn status() -> u8; } impl Status for lib::It { fn status() -> u8 { 1 } }
   fn main() -> u8 { lib::It::status() }'
+
+# Only a step that proves nothing keeps the low bits of a number that doesn't fit. What it writes is no proof's: the steps
+# that make or check one refuse the option, and a verdict refuses a theorem that read such an interface.
+echo 'fn main() -> u8 { lib::STATUS }' > "$work/app.rt"
+cast='#[intrinsic = "truncating_cast"] #[lang = "truncating_cast"] fn cast<From, To>(value: From) -> To;'
+library "$cast const fn number(it: u64) -> u64 { it } pub const STATUS: u8 = number(258) as u8;"
+make_interfaces --lossy-casts lib
+library "$cast pub const STATUS: u8 = 1;"
+prove_lib
+prove_app
+refused 'an interface with lossy casts' 'read an interface of .lib.' verdict
+for command in prove_lib prove_app verdict; do
+  refused "$command with lossy casts" 'takes no .--lossy-casts.' $command --lossy-casts lib
+done
 
 # An edit to an ordinary body leaves the interfaces and the app's theorem current.
 echo 'fn main() -> u8 { lib::status() }' > "$work/app.rt"

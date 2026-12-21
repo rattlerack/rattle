@@ -31,7 +31,7 @@ Building a crate also verifies it, including its [`#[test]` functions](../tests/
 
 - **Incremental checking**: `bazel run //PACKAGE:NAME.dev` only rechecks what changed, and adding `-- --only PREFIX` narrows it to specific functions. You still need a normal build to verify the whole program.
 - **Build scripts**: A `rattle_build_script` runs a program before a crate is compiled, as Cargo does with `build.rs`. It can compile C or write Rattle source, and it tells the build what to link [in Cargo's words](REFERENCE.md#build-scripts).
-- **Skipping proofs**: `proved = False` in a rule skips its proofs and its dependencies' proofs, and a verified crate can't depend on it. `rattle build --unproved` also skips proofs, works without Bazel, and supports `--incremental` and `--watch`. Rattle makes no guarantees for these builds, even for safe code.
+- **Skipping proofs**: `proved = False` in a rule skips its proofs and its dependencies' proofs, and a verified crate can't depend on it. `rattle build --unproved` also skips proofs, works without Bazel, and supports `--incremental` and `--watch`. It compiles `n as u8` to keep the low 8 bits of `n`, as Rust does, where a proved build has you prove that `n` fits. Rattle makes no guarantees for these builds, even for safe code.
 
 ## Starting without proofs
 
