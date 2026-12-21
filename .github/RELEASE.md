@@ -18,17 +18,13 @@ where `ASSET` is a name in the table below.
 | `rattle-linux-x86_64` | The compiler, a static executable | Linux on x86-64 with AVX2 |
 | `checked-linux-x86_64.tar.gz` | The recorded proof results of the logic and the library | Linux on x86-64 with AVX2 |
 | `antt-linux-x86_64` | AnTT, the proof checker, a static executable | Linux on x86-64 |
-| `antt-macos-arm64` | AnTT | macOS on arm64 (Apple silicon) |
 | `SHA256SUMS` | The SHA-256 of every other asset, in `sha256sum` format | |
 | `LICENSE`, `NOTICE` | Rattle's licence, Apache-2.0, and its notices | |
 | `THIRD-PARTY-NOTICES.txt` | The licences of the Rust standard library and of the crates built into the executables | |
 
-Rattle supports only x86-64 Linux: its compiler emits x86-64 Linux executables and is bootstrapped
-by compiling itself, so `rattle` and `checked.tar.gz` exist for that platform alone. AnTT is a Rust
-program and is built for each platform listed.
-
-There is no Windows asset: AnTT's memory reservations, signal handling and proof cache use Unix
-interfaces. On Windows, run `antt-linux-x86_64` (and `rattle-linux-x86_64`) under WSL2.
+Linux on x86-64 is the one platform published. Rattle supports only x86-64 Linux: its compiler emits
+x86-64 Linux executables and is bootstrapped by compiling itself. There is no macOS or Windows asset.
+On Windows, run `rattle-linux-x86_64` and `antt-linux-x86_64` under WSL2.
 
 The release also holds `rattle`, `antt` and `checked.tar.gz`, the names under which the bootstrap's
 outputs were first published. They are the same files as `rattle-linux-x86_64`, `antt-linux-x86_64`
@@ -44,19 +40,17 @@ and `checked-linux-x86_64.tar.gz`.
 
 `SHA256SUMS` lists these and every other asset.
 
-A published asset is never replaced. A new platform's assets are added beside the others, and
-`SHA256SUMS` is the one file that is then uploaded again: its new copy holds every line of the old one
-and the lines of the new assets, so a line once in it never changes.
+A published asset is never replaced. When assets are added, `SHA256SUMS` is the one file that is
+uploaded again: its new copy holds every line of the old one and the lines of the new assets, so a
+line once in it never changes.
 
-## How each is made
+## How they are made
 
-| Assets | Made by |
-|---|---|
-| Linux x86-64 | The `bootstrap` workflow: upstream's unmodified `rattle/bootstrap.sh` on GitHub's `ubuntu-latest` runner, and `bootstrap/pack-checked.sh` on this branch's adapter commit for `checked.tar.gz`. The `release` workflow copies them to their platform names after checking their digests; it does not build them again. |
-| `antt-macos-arm64` | The `release` workflow on GitHub's macOS arm64 runner: Cargo builds the `antt` package of upstream's commit from its `Cargo.lock`, with the toolchain `antt/rust-toolchain.toml` names and the Rust flags of `rattle/bazel/rust.bzl`, as the bootstrap builds it. |
-
-The `release` workflow runs when dispatched with a platform, one run per platform. A run for a
-platform whose assets the release already holds builds nothing and changes nothing, and says so.
+The `bootstrap` workflow builds them: upstream's unmodified `rattle/bootstrap.sh` on GitHub's
+`ubuntu-latest` runner, and `bootstrap/pack-checked.sh` on this branch's adapter commit for
+`checked.tar.gz`. The `release` workflow, dispatched with the platform `linux-x86_64`, copies them to
+their platform names after checking their digests; it does not build them again. A run when the
+release already holds them changes nothing, and says so.
 
 ## Compilers of other commits
 
