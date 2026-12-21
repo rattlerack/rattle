@@ -9,11 +9,11 @@ A proved program comes with one statement, `IsVerified`: its crates pass MIR's t
 - **`always` holds at every moment.** It is about the system calls so far, so it also covers a run that aborts or never ends.
 - **A system call is a request and then a reply.** Other threads may run in between, and an exit has no reply, though `always` sees its request. Most claims read only the calls that have completed, through `calls_of`.
 - **`ensures` holds at the end.** Returning from `main` and exiting are held to it alike, since nobody outside can tell them apart. A call that stops the program has to be an exit: it sends nothing, and its one argument is the status.
-- **No system call but `report` is special.** A claim sees each one's name, arguments, buffers and result, and says for itself what it takes `read` or `write` to mean.
+- **No system call but `report` and a read of a clock is special.** A claim sees each one's name, arguments, buffers and result, and says for itself what it takes `read` or `write` to mean.
 - **A claim can rule out a panic,** but not running out of stack.
 - **A panic shows its text by one system call, `report`,** which each platform defines. The type checker demands a panic right after it, so that is part of `IsVerified`, and not of `IsCorrect`. A claim that may panic doesn't see reports, and if it is total it assumes that they return (`apart_from_reports`). Any other claim sees every call.
 - **A claim may have a limit,** which says which system calls a run may request, and whether it may abort for lack of heap. An allocation that reports failure may still fail.
-- **A total claim says that the process ends,** provided that the run is fair. Any system call may block forever. The claim states its other assumptions: which calls return, and which happen only finitely often. The compiler's claims assume only that a report returns, and only if they may panic.
+- **A total claim says that the process ends,** provided that the run is fair. Any system call may block forever. The claim states its other assumptions: which calls return, and which happen only finitely often. The compiler's claims assume only that a read of the real or the monotonic clock returns (`clock_reads_return`), and that a report returns if they may panic.
 - **It also says that every thread returns,** even if `main`'s return didn't stop the others, unless the claim says that it detaches. So no threads deadlock. If the claim assumes that a call returns, no proof checks that the program doesn't make it wait for itself.
 
 ## Reading order
@@ -32,7 +32,7 @@ Those are trusted, as are the table of system calls that a program is linked wit
 ## Limits
 
 - **A program that always runs out of heap or stack meets any `ensures`,** with no panic, and terminates, unless its limit bans the heap's abort and that is how it fails. One whose allocator gives up without asking for memory is an example. So is endless recursion if each call keeps a local in memory, since the addresses run out. The same goes for a program that uses a type that is too large, or nested more than `max_type_depth` deep, or enters a function that has a local of such a type, even in a branch that it doesn't take. Generic code can build such a type at run time, so the type checker can't refuse it. The statement names the build's `CompilationConfig`, and a smaller depth makes it say less.
-- **The compiler's total claims assume nothing of any system call but `report`.** So a program that makes another isn't total.
+- **The compiler's total claims assume nothing of any system call but `report` and a read of the real or the monotonic clock.** So a program that makes another isn't total.
 - A start is shown to exist only for some inputs. Those that don't fit in memory beside the statics have no run, and nothing is claimed of those that the loader rules out, which on Linux take 2 GiB or more.
 - No static of the program may point to one of the loader's.
 - Only the table says which calls stop the program. If it listed one that takes a number and kills the process, that would pass as an exit.

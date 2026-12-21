@@ -18,7 +18,7 @@ from RattleGenerated.Source.Functions {𝓁} use
     SpecOn, callable_of, inside, io_callable_of, outlives_at, parameters_at, result_at
 from RattleGenerated.Source.Generics {𝓁} use Choice, Chosen, Header, choose, function_of
 from RattleGenerated.Source.Types {𝓁} use Context, outside_calls
-from RattleGuarantees.Guarantee use Claim, apart_from_reports, usual_assumptions
+from RattleGuarantees.Guarantee use Claim, apart_from_reports, clock_reads_return
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLinuxInputs.Inputs use Inputs
 from RattleOwnership.Setting {𝓁} use Setting, the_base
@@ -127,7 +127,7 @@ mod _ {κ μ} (is_total never_panics : Bool) (always : MainCall → List Event �
     always = always (record { inputs = inputs });
     ensures = ensures (record { inputs = inputs });
     may_panic = not never_panics;
-    total = cond is_total (some usual_assumptions) none;
+    total = cond is_total (some clock_reads_return) none;
     detaches = not is_total;
     limit = limit;
   })

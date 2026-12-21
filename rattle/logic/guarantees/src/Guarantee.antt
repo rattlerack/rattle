@@ -3,8 +3,8 @@
 
 -- What it means for a program to keep `main`'s contract.
 
-from Prim.Native.Nat use ℕ, ◌%◌, ◌<◌, ◌≤◌
-from Prim.Native.String use String
+from Prim.Native.Nat use Ordering, ℕ, ◌%◌, ◌<◌, ◌≤◌
+from Prim.Native.String use String, compare
 from RattleDenotation.Operations use Builtin, Invocation, call
 from RattleDenotation.Platform use Event, Exchange, SystemRequest, calls_in, requested
 from RattleDenotation.Program use Program
@@ -21,6 +21,7 @@ from RattleMachine.Machine use
     MayEnd, MayHaveTrace, Outcome, Starts, State, aborted, faulted, halted, has_returned, returned,
     running, stopped, trace_of
 from RattleMachine.Thread use Thread
+from native.Bool use ltb
 from native.List use get_elem?
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -137,6 +138,17 @@ pub record IsCorrect {κ μ} (program : Program) (main : FunctionId) (claim : Cl
 -- It assumes nothing of any system call.
 abbrev pub usual_assumptions : Assumptions
 usual_assumptions = record { returns = λ _ _. false; finitely_many = λ _. false }
+
+-- A read of the real clock (0) or the monotonic one (1) by Linux's `clock_gettime`, whose only
+-- number is the clock. Linux answers it without waiting.
+abbrev pub reads_clock : (name : String) (arguments : List ℕ) → Bool
+reads_clock name [ clock ] =
+    elim (compare "clock_gettime" name) [ Ordering.eq ↦ ltb clock 2 | _ ↦ false ]
+reads_clock _ _ = false
+
+-- It assumes that a read of the real or the monotonic clock returns, and nothing of any other call.
+abbrev pub clock_reads_return : Assumptions
+clock_reads_return = record { returns = reads_clock; finitely_many = λ _. false }
 
 abbrev pub NoIo {κ} : List Event → Type κ
 NoIo events = Lift {0, κ} ([] ≡ events)
