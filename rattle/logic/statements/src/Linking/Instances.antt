@@ -150,7 +150,7 @@ with_instances {c} {imports} {exports} {needs} {offers} more later below one own
           (record {
             shares = inside.shares;
             reports = inside.reports;
-            clocks = inside.clocks;
+            prompt = inside.prompt;
             types = inside.types;
             impls = inside.impls;
             statics = inside.statics;
@@ -167,7 +167,7 @@ with_instances {c} {imports} {exports} {needs} {offers} more later below one own
           (record {
             shares = inside.shares;
             reports = inside.reports;
-            clocks = inside.clocks;
+            prompt = inside.prompt;
             types = tt;
             impls = tt;
             statics = tt;

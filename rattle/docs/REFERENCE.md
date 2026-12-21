@@ -131,7 +131,7 @@ AnTT's `docs/primer.md` teaches that language. In this module, `bazel build @ant
 | `requires { P }` | Each function that calls it proves `P`. |
 | `ensures { Q }` | `Q` holds if the function returns. |
 | `#[never_panics]` | It doesn't panic. |
-| `#[total]` | It doesn't panic, and it ends. A system call may block, so total code does no IO, except to read the real or the monotonic clock (`std::os::linux::read_clock`, `Instant::checked_now` and `SystemTime::checked_now`), which returns, or through a foreign function whose axiom says that it returns. |
+| `#[total]` | It doesn't panic, and it ends. A system call may block, so total code does no IO, except for the calls that Linux answers at once, which return: a read of the real or the monotonic clock (`std::os::linux::read_clock`, `Instant::checked_now`, `SystemTime::checked_now`), random bytes (`std::os::linux::read_random`, `std::random::fill_ready`), a wait with a finite timeout (`std::os::linux::wait_ready`) and a read or write that doesn't wait (`std::io::read_ready`, `std::io::write_ready`); or through a foreign function whose axiom says that it returns. |
 | `#[unconfined]` | It may exit and do any IO, such as `println!`. Such a `main` can promise nothing, but may have a `limited_to`. |
 
 Such a function may still do IO through what it is passed or finds in a static, such as a function pointer or a value that it drops. The code that makes that pointer or value needs the permission instead.

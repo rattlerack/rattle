@@ -1,0 +1,24 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Random bytes from Linux's entropy source. Asking for them is a system call, so it needs an unconfined function
+//! or `io` clauses. `fill_ready` asks without waiting, so it returns, and it is total.
+
+use crate::os::linux;
+
+/// `getrandom`'s flag that it answers at once: with `EAGAIN` before Linux's pool is ready.
+const GRND_NONBLOCK: u32 = 1;
+
+/// Fills `buffer` with random bytes, and says whether it did. It is false if Linux refuses, as it does before its
+/// pool is ready, or gives fewer bytes than the buffer holds; a buffer of 256 bytes or fewer is filled whole once
+/// the pool is ready.
+#[unconfined]
+pub fn fill_ready(buffer: &mut [u8]) -> bool
+    requires { 0 < length buffer.old }
+    always io { specs.io.Own (specs.linux.Appends (specs.linux.request "getrandom" [ length buffer.old, 1 ] []) io.old) io.log }
+    ensures io { specs.linux.Appends (specs.linux.request "getrandom" [ length buffer.old, 1 ] []) io.old io.new }
+{
+    let size = buffer.len();
+    let got = linux::read_random(buffer, GRND_NONBLOCK);
+    got > 0 && got as usize == size
+}

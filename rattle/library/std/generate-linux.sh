@@ -107,7 +107,7 @@ name_parts() {
 read_field() {
   local helper="$1 G B (has $1_use refl) partly"
   if [ -n "$total" ]; then
-    [ $1 = the_mut_ptr ] || { echo "a total wrapper can't call $1" >&2; exit 1; }
+    case $1 in the_mut_ptr | the_len) ;; *) echo "a total wrapper can't call $1" >&2; exit 1 ;; esac
     helper="the_total_${1#the_} G B (has the_total_${1#the_}_use refl)"
   fi
   [ $bytes = sent_bytes ] || reads+=$(printf '\n    assigning refl%.0s' 1 2 3)
@@ -354,7 +354,9 @@ prove_case() {
 
   local passes=$passes plain=plain io=io post="plainly G _ $filled answer r" may='may_append x.1 (a.ghost.1).1 _ z.1.0.1'
   local limit=as_named rests="may_rest B t suits (z.1).1"
-  if [ -n "$total" ]; then rule=lending_hanging rests="λ sent hangs. absurd (returns_reading G n0 asked.clock sent hangs)"; fi
+  if [ -n "$total" ]; then
+    rule=lending_hanging rests="λ sent hangs. absurd (returns_promptly G \"$call\" $(list "${models[@]}") ($at_once) sent hangs)"
+  fi
   case $call in
   read) [ -z "$suffix" ] || rule=lending_within may='λ call is fits. may_append_within x.1 (a.ghost.1).1 _ _ z.1.0.1 call is fits.0' ;;
   write) limit=as_on ;;
@@ -463,8 +465,8 @@ wrap() {
   local marks='#[partial]
 #[unconfined]'
   if [ -n "$total" ]; then
-    require clock "number_1 < 2"
-    marks="/// \`$call\` of the real clock (0) or the monotonic one (1), which Linux answers without waiting.
+    require "$prompt_name" "$prompt_clause"
+    marks="/// $doc
 #[unconfined]"
   else
     declarations+="
@@ -512,8 +514,22 @@ while read -r call kind takes rest; do
     if has_start; then rest=${rest//maybe_/}; else rest=${rest//maybe_updates_struct:128/updates_struct:128}; fi
     slice_count=$(each %s $rest | grep -vc takes_ || true)
     fname=$call total= collect wrap $rest
-    # A read of the real or the monotonic clock returns (the logic's ClockReadsReturn), so total code may make it.
-    [ $call != clock_gettime ] || fname=read_clock total=1 collect wrap $rest
+    # A call that Linux answers at once returns (the logic's PromptCallsReturn), so total code may make it in the
+    # form that the wrapper requires; at_once proves that the logic counts that form.
+    case $call in
+    clock_gettime)
+      fname=read_clock total=1 prompt_name=clock prompt_clause="number_1 < 2" at_once='at_once_clock n0 asked.clock' \
+        doc="\`clock_gettime\` of the real clock (0) or the monotonic one (1), which Linux answers without waiting." \
+        collect wrap $rest ;;
+    getrandom)
+      fname=read_random total=1 prompt_name=nonblocking prompt_clause="number_2 % 2 ≡ 1" at_once='at_once_random (length (old_bytes s0)) n1 asked.nonblocking' \
+        doc="\`getrandom\` with \`GRND_NONBLOCK\` (1), which Linux answers without waiting: with \`EAGAIN\` before its pool is ready." \
+        collect wrap $rest ;;
+    poll)
+      fname=wait_ready total=1 prompt_name=bounded prompt_clause="number_3 < 2147483648" at_once='at_once_poll n1 n2 asked.bounded' \
+        doc="\`poll\` with a timeout of at least 0 and below 2 ^ 31 milliseconds, after which Linux answers." \
+        collect wrap $rest ;;
+    esac
   elif [[ $kind = returns_* ]]; then
     skipped+=($call)
   fi

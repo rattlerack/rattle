@@ -56,8 +56,8 @@ pub use streams::{Stderr, StderrLock, Stdout, StdoutLock, stderr, stdout};
 pub use terminal::IsTerminal;
 pub use util::{Empty, Repeat, Sink, copy, empty, read_to_string, repeat, sink};
 pub use vectored::{
-    IoSlice, IoSliceMut, read_vectored, read_vectored_at, read_vectored_with, write_vectored,
-    write_vectored_at, write_vectored_with,
+    IoSlice, IoSliceMut, read_ready, read_vectored, read_vectored_at, read_vectored_with, write_ready,
+    write_vectored, write_vectored_at, write_vectored_with,
 };
 
 pub mod prelude {

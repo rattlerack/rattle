@@ -24,7 +24,7 @@ from RattleMemory.Memory use BlockKind, ThreadId, block_id
 from RattleTriples.Fold use Fold
 from RattleTriples.Locations use covers, located, offset_by
 from RattleTriples.Obligations use Futex, Milestone, Obligation, Stage
-from RattleTriples.Outside use Ending, FreesReports, Outside, ReturnsClockReads, exited, is_of
+from RattleTriples.Outside use Ending, FreesReports, Outside, ReturnsPromptCalls, exited, is_of
 from RattleTriples.Permissions use Permissions
 from RattleTriples.State.Messages use WordHistory, WordShape, first_message, latest_of
 from std.Bool use Bool, cond, false, true
@@ -242,8 +242,8 @@ mod _ ⦃R : Resources⦄ ⦃M : Machine⦄ where
   abbrev pub ReportsAreFree : Type 0
   ReportsAreFree = M.fold.may_abort ≡ true → FreesReports M.outside M.is_free
 
-  abbrev pub ClockReadsReturn : Type 0
-  ClockReadsReturn = ReturnsClockReads M.outside
+  abbrev pub PromptCallsReturn : Type 0
+  PromptCallsReturn = ReturnsPromptCalls M.outside
 
   unfoldable pub has_stake : ThreadId → Stake → Assertion
   has_stake t = variable M.stakes t (half whole)

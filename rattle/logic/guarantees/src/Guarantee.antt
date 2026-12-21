@@ -3,7 +3,7 @@
 
 -- What it means for a program to keep `main`'s contract.
 
-from Prim.Native.Nat use Ordering, ℕ, ◌%◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use Ordering, ℕ, ◌%◌, ◌/◌, ◌<◌, ◌≤◌
 from Prim.Native.String use String, compare
 from RattleDenotation.Operations use Builtin, Invocation, call
 from RattleDenotation.Platform use Event, Exchange, SystemRequest, calls_in, requested
@@ -21,7 +21,7 @@ from RattleMachine.Machine use
     MayEnd, MayHaveTrace, Outcome, Starts, State, aborted, faulted, halted, has_returned, returned,
     running, stopped, trace_of
 from RattleMachine.Thread use Thread
-from native.Bool use ltb
+from native.Bool use eqb, ltb
 from native.List use get_elem?
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], ◌++◌, ◌∷◌
@@ -139,16 +139,47 @@ pub record IsCorrect {κ μ} (program : Program) (main : FunctionId) (claim : Cl
 abbrev pub usual_assumptions : Assumptions
 usual_assumptions = record { returns = λ _ _. false; finitely_many = λ _. false }
 
--- A read of the real clock (0) or the monotonic one (1) by Linux's `clock_gettime`, whose only
--- number is the clock. Linux answers it without waiting.
-abbrev pub reads_clock : (name : String) (arguments : List ℕ) → Bool
-reads_clock name [ clock ] =
-    elim (compare "clock_gettime" name) [ Ordering.eq ↦ ltb clock 2 | _ ↦ false ]
-reads_clock _ _ = false
+-- Whether a call is the one named.
+abbrev pub is_named : (wanted name : String) → Bool
+is_named wanted name = elim (compare wanted name) [ Ordering.eq ↦ true | _ ↦ false ]
 
--- It assumes that a read of the real or the monotonic clock returns, and nothing of any other call.
-abbrev pub clock_reads_return : Assumptions
-clock_reads_return = record { returns = reads_clock; finitely_many = λ _. false }
+-- `clock_gettime`'s only number is the clock: the real one (0) or the monotonic one (1).
+abbrev pub reads_a_clock : List ℕ → Bool
+reads_a_clock [ clock ] = ltb clock 2
+reads_a_clock _ = false
+
+-- `getrandom`'s numbers are the length and the flags, among them `GRND_NONBLOCK` (1).
+abbrev pub never_waits_for_entropy : List ℕ → Bool
+never_waits_for_entropy [ _, flags ] = eqb (flags % 2) 1
+never_waits_for_entropy _ = false
+
+-- `poll`'s numbers are the count of descriptors and the timeout in milliseconds, which is infinite if
+-- it is negative as a 32-bit integer.
+abbrev pub waits_a_while : List ℕ → Bool
+waits_a_while [ _, timeout ] = ltb timeout 2147483648
+waits_a_while _ = false
+
+-- `preadv2`'s and `pwritev2`'s numbers are the descriptor, the count of buffers, the offset, its
+-- upper half and the flags, among them `RWF_NOWAIT` (8), then the buffers' sizes.
+abbrev pub never_waits_for_data : List ℕ → Bool
+never_waits_for_data (_ ∷ _ ∷ _ ∷ _ ∷ flags ∷ _) = eqb (flags / 8 % 2) 1
+never_waits_for_data _ = false
+
+-- The calls that Linux answers without waiting for anything that may never come: a read of the real
+-- or the monotonic clock, `getrandom` with `GRND_NONBLOCK`, `poll` with a finite timeout, and
+-- `preadv2` or `pwritev2` with `RWF_NOWAIT`, which give `EAGAIN` where they would wait and
+-- `EOPNOTSUPP` where the file can't promise not to.
+abbrev pub answers_at_once : (name : String) (arguments : List ℕ) → Bool
+answers_at_once name arguments =
+    cond (is_named "clock_gettime" name) (reads_a_clock arguments)
+      (cond (is_named "getrandom" name) (never_waits_for_entropy arguments)
+        (cond (is_named "poll" name) (waits_a_while arguments)
+          (cond (is_named "preadv2" name || is_named "pwritev2" name) (never_waits_for_data arguments)
+            false)))
+
+-- It assumes that a call that Linux answers at once returns, and nothing of any other call.
+abbrev pub prompt_calls_return : Assumptions
+prompt_calls_return = record { returns = answers_at_once; finitely_many = λ _. false }
 
 abbrev pub NoIo {κ} : List Event → Type κ
 NoIo events = Lift {0, κ} ([] ≡ events)

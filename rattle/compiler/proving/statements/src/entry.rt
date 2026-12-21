@@ -118,7 +118,7 @@ pub(crate) fn define_claim(written: &Written<'_>, summary: &Summary, stated: &mu
         .with(
             "total",
             if summary.may_be_total {
-                quote::some(quote::cite("RattleGuarantees", "Guarantee", "clock_reads_return"))
+                quote::some(quote::cite("RattleGuarantees", "Guarantee", "prompt_calls_return"))
             } else {
                 quote::none()
             },

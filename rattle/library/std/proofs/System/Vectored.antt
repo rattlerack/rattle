@@ -16,6 +16,7 @@ pub mod Slices
 pub mod Transfers
 pub mod Offsets
 pub mod Flags
+pub mod Ready
 pub mod Header
 pub mod Peers
 pub mod Sending
