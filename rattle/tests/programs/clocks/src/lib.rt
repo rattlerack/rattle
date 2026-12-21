@@ -1,0 +1,30 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Total code reads both clocks, since a read of the real or the monotonic clock returns.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::time::{Instant, SystemTime};
+
+/// Whether both clocks answered.
+pub fn both_answer() -> bool
+    always io { ⊤ }
+{
+    Instant::checked_now().is_some() && SystemTime::checked_now().is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::both_answer;
+
+    #[test]
+    #[partial]
+    fn reads_both_clocks()
+        requires io { [] ≡ io.old }
+        always io { ⊤ }
+    {
+        assert!(both_answer());
+    }
+}

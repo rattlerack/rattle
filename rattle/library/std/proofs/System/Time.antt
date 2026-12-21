@@ -4,19 +4,20 @@
 -- What reading a clock gives.
 from RattleGenerated.Prelude use ThisTarget
 mod Time {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌-◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌
 use Rattle.std.crate.needs {𝓁} as needs
 from Rattle.std.specs.System.Fs.Control use clock
 from Rattle.std.specs.System.Io use Exchange, IsAnswer, decode
 from Rattle.std.specs.System.Linux use Appends, Gave, IsCall
 from Rattle.std.specs.System.Time use
-    HasPassed, IsSince, Reads, answer, at_if_ok, decoded, place, reading, system
+    Answers, HasPassed, IsSince, Reads, answer, at_if_ok, decoded, place, read_from, reading, system
 from RattleGenerated.Prelude use Err, Ok, Result
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from native.List use get_or, length, take_of_length-le
 from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use inl, inr
+from std.Option use none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 mod _ (asked : ℕ) (call : Exchange) {old new : List ℕ} {result : ℤ}
@@ -68,22 +69,71 @@ reads _ (it, gave) whole succeeded is_after is_new is_at =
       answered,
       is_at ∙ ap (λ own. place (decoded own)) is_new ∙ is_read _ it.call it.is_call gave whole 0 answered)
 
+-- The clock answered 0, and the reading is what it wrote.
+answers_some : (is_monotonic : Bool) {before after later : List Exchange} {old new bytes : List ℕ} {result : ℤ}
+    {at : ℕ}
+    → (it : Appends (clock is_monotonic) before after) × Gave it.call [ (old, new) ] result
+    → length new ≡ 16
+    → result ≡ pos 0
+    → later ≡ after
+    → bytes ≡ new
+    → at ≡ place (decoded bytes)
+    → Answers is_monotonic before later (some at)
+answers_some _ (it, gave) whole succeeded is_after is_new is_at =
+    let answered = sym gave.0 ∙ succeeded in
+    (record { call = it.call; is_call = it.is_call; is_next = it.is_next ∙ sym is_after },
+      ap some (is_at ∙ ap (λ own. place (decoded own)) is_new ∙ is_read _ it.call it.is_call gave whole 0 answered)
+      ∙ sym (λ i. read_from (record it.call { result = answered i })))
+
+-- The clock gave any other answer, so there is no reading.
+answers_none : (is_monotonic : Bool) {before after later : List Exchange} {old new : List ℕ} {result : ℤ}
+    → (it : Appends (clock is_monotonic) before after) × Gave it.call [ (old, new) ] result
+    → (result ≡ pos 0 → ⊥)
+    → later ≡ after
+    → Answers is_monotonic before later none
+answers_none _ (it, gave) failed is_after =
+    (record { call = it.call; is_call = it.is_call; is_next = it.is_next ∙ sym is_after },
+      at it.call.result refl)
+  where
+    at : (code : ℤ) → it.call.result ≡ code → none ≡ read_from it.call
+    at (pos zero) e = absurd (failed (gave.0 ∙ e))
+    at (pos (suc n)) e = sym (λ i. read_from (record it.call { result = e i }))
+    at (negsuc n) e = sym (λ i. read_from (record it.call { result = e i }))
+
 pub time-clock-impl-Reading-now-io-returns : needs.time-clock-impl-Reading-now-io-returns-goal
 time-clock-impl-Reading-now-io-returns it =
-    let Claim = λ (b : Bool). Reads b it.io.old it.if-is_monotonic.io λ now. place it.decode.result ≡ now in
+    let Claim = λ (b : Bool). Answers b it.io.old it.if-is_monotonic.io (some (place it.decode.result)) in
     let is_at = ap place it.decode.ensures.value in
     record {
       plain = tt;
       io = elim it.if-is_monotonic.branch [
         | inl one ↦
             subst Claim (sym one.if-is_monotonic.is) (
-              reads true one.clock_gettime-answer.ensures.io one.ranges-returned-bytes.bytes-length
+              answers_some true one.read_clock-answer.ensures.io one.ranges-returned-bytes.bytes-length
                 (sym one.answer-is ∙ it.if-answer-ne0.is) one.io-is one.bytes-is is_at)
         | inr other ↦
             subst Claim (sym other.if-is_monotonic.is) (
-              reads false other.clock_gettime-answer-else-is_monotonic.ensures.io
+              answers_some false other.read_clock-answer-else-is_monotonic.ensures.io
                 other.ranges-returned-bytes.bytes-length (sym other.answer-is ∙ it.if-answer-ne0.is) other.io-is
                 other.bytes-is is_at)
+      ];
+    }
+
+pub time-clock-impl-Reading-now-io-returns-then-answer-ne0 :
+    needs.time-clock-impl-Reading-now-io-returns-then-answer-ne0-goal
+time-clock-impl-Reading-now-io-returns-then-answer-ne0 it =
+    let Claim = λ (b : Bool). Answers b it.io.old it.if-is_monotonic.io none in
+    record {
+      plain = tt;
+      io = elim it.if-is_monotonic.branch [
+        | inl one ↦
+            subst Claim (sym one.if-is_monotonic.is) (
+              answers_none true one.read_clock-answer.ensures.io
+                (λ zero. it.if-answer-ne0.is (one.answer-is ∙ zero)) one.io-is)
+        | inr other ↦
+            subst Claim (sym other.if-is_monotonic.is) (
+              answers_none false other.read_clock-answer-else-is_monotonic.ensures.io
+                (λ zero. it.if-answer-ne0.is (other.answer-is ∙ zero)) other.io-is)
       ];
     }
 

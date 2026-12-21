@@ -23,15 +23,15 @@ use Rattle.std.crate.goals {𝓁} as goals
 from Rattle.std.crate.proofs.System.Io.Start {𝓁} use may_start, start_for, start_use, to_start_for
 from Rattle.std.crate.proofs.System.Io.Steps {𝓁} use
     is_false, may_rest, shared_bytes, the_len, the_len_use, the_mut_ptr, the_mut_ptr_use, the_ptr,
-    the_ptr_use
+    the_ptr_use, the_total_mut_ptr, the_total_mut_ptr_use
 from Rattle.std.crate.proofs.System.Linux.Options {𝓁} use
     as_seen, inside, is_zero, lent_as_seen, log_after, may_append_as, mutable_cases, options_use,
     plainly_as, shared_cases
 from Rattle.std.crate.proofs.System.Linux.Queues {𝓁} use
     cut_mutable, cut_shared, its_text, its_type, parts_after, rejoined, with_sent
 from Rattle.std.crate.proofs.System.Linux.Rule {𝓁} use
-    a_string, fills, lending, lending_within, measuring, mutable_bytes, old_bytes, on_numbers,
-    or_empty, sends, sent_bytes, span, updates
+    a_string, fills, lending, lending_hanging, lending_within, measuring, mutable_bytes, old_bytes,
+    on_numbers, or_empty, returns_reading, sends, sent_bytes, span, updates
 from Rattle.std.crate.proofs.System.Linux.Steps {𝓁} use
     appending, as_named, as_on, as_slice, each_after, has_room, may_append, may_append_within,
     measured, nth_lent, outlives_nth, plainly, result_of, slice_is, u32_is, u8_is, usize_is
@@ -16491,6 +16491,105 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
         lending can τ (own_right x.1 (a.ghost.1).1) [ with_u32 n0, filling_struct (span old_bytes s1).start 16 ] ⦃allowed = (z.1).2 (system_call "clock_gettime" _) as_named⦄
           [ n0 ] refl ((omega), tt) asked.may_pass
           can.stops (may_rest B t suits (z.1).1) [ (fills, s1) ] (cc only (size1)) (has_room size1 (omega), tt) (tt, (lasts1, tt)) tt (may_append x.1 (a.ghost.1).1 _ z.1.0.1))
+      r ← obtain "after" itself
+      have [ "after" ] [ "permit", "ends", "alive", "thread" ] itself
+      receiving refl refl (int_typed _ answer r.1)
+      past_copies refl
+      returning refl
+      leaving [ "permit", "ends" ] refl (appending G _ (each_after [ s1 ]) answer r _ x.1 (a.ghost.1).1 λ π plain io. record { plain = plain; io = io })
+
+  pub os-linux-read_clock-by_hand : goals.os-linux-read_clock
+  os-linux-read_clock-by_hand G B x uses _ granted =
+    let fact = fact_among G B.callees goals.os-linux-read_clock-uses uses in
+    let K = known_by G B.callees goals.os-linux-read_clock-uses uses in
+    let instance builtins = G.runtime.builtins in
+    let instance calls = host_calls (fact (of_the_host 6 SupportsSystemCalls) refl) in
+    let has = use_among G B.callees goals.os-linux-read_clock-uses uses in
+    let instance slices = slices_used G B.callees goals.os-linux-read_clock-uses uses refl in
+    implementing src.os-linux-read_clock [] (goal_contract contracts.os-linux-read_clock-contract none B x) K refl refl λ (a, _) τ t lasts suits. do
+      let instance calm = entered B t suits
+      have [ "pre" ] [ "arguments", "requires" ] itself
+      have [] [ "permit" ] itself
+      have [ "arguments" ] [ "0", "1", "_" ] itself
+      z ← learn [ "requires" ] (asked_possible _)
+      let asked = z.1.0
+      let n0 = nth_number a.models 0
+      typed ← typing 0 refl
+      is ← learn [ "0" ] (scalar_out _ _ _)
+      rewriting 0 refl (u32_is typed is)
+      let s1 = nth_lent (a.ghost.0 0) a.models a.values 1
+      let lasts1 = outlives_nth a.ghost.0 1 B.witnesses.during 0 refl lasts
+      update [ "1", "alive" ] [ "1" ] (measuring τ s1 lasts1)
+      is1 ← obtain "1" itself
+      have [ "1" ] [ "1", "alive" ] itself
+      typed ← typing 1 refl
+      let parts1 = slice_is mutable_bytes old_bytes s1
+        (declared_variants (K.has_types core_types.slice-MutSlice-head.id _ refl) (to_args [ int_type u8 ]) refl) typed is1
+      rewriting 1 refl parts1.0
+      let size1 : (span old_bytes s1).size ≡ 16 = omega only asked.buffer_2
+      assigning refl
+      assigning refl
+      assigning refl
+      _ ← invoking τ t (the_total_mut_ptr G B (has the_total_mut_ptr_use refl)) (as_slice mutable_bytes old_bytes s1) [] "field" refl
+        ⊑_static (passed_on B t _ suits) (calls_down B 1) itself
+      is ← obtain "field" itself
+      rewriting_latest refl is
+      have [] [ "sent" ] (itself)
+      have [ "1" ] [ "filled" ] (alone)
+      let can = fact (makes_system_call "clock_gettime" (named "clock_gettime")) refl
+      answer ← performing [ "sent", "filled", "permit", "alive", "thread" ] "after" refl (by_intrinsic refl) (
+        lending_hanging can τ (free_right λ call. granted.calls call refl) [ with_u32 n0, filling_struct (span old_bytes s1).start 16 ] ⦃allowed = (z.1).2 (system_call "clock_gettime" _) as_named⦄
+          [ n0 ] refl ((omega), tt) asked.may_pass
+          can.stops (λ sent hangs. absurd (returns_reading G n0 asked.clock sent hangs)) [ (fills, s1) ] (cc only (size1)) (has_room size1 (omega), tt) (tt, (lasts1, tt)) tt λ _ _. tt)
+      r ← obtain "after" itself
+      have [ "after" ] [ "permit", "ends", "alive", "thread" ] itself
+      receiving refl refl (int_typed _ answer r.1)
+      past_copies refl
+      returning refl
+      leaving [ "permit", "ends" ] refl (plainly G _ (each_after [ s1 ]) answer r)
+
+  pub os-linux-read_clock-io-by_hand : goals.os-linux-read_clock-io
+  os-linux-read_clock-io-by_hand G B x uses _ granted =
+    let fact = fact_among G B.callees goals.os-linux-read_clock-uses uses in
+    let K = known_by G B.callees goals.os-linux-read_clock-uses uses in
+    let instance builtins = G.runtime.builtins in
+    let instance calls = host_calls (fact (of_the_host 6 SupportsSystemCalls) refl) in
+    let has = use_among G B.callees goals.os-linux-read_clock-uses uses in
+    let instance slices = slices_used G B.callees goals.os-linux-read_clock-uses uses refl in
+    implementing src.os-linux-read_clock [] (goal_contract contracts.os-linux-read_clock-io-contract none B x) K refl refl λ (a, _) τ t lasts suits. do
+      let instance calm = entered B t suits
+      have [ "pre" ] [ "arguments", "requires", "permit" ] itself
+      have [ "arguments" ] [ "0", "1", "_" ] itself
+      z ← learn [ "requires" ] (io_asked_possible _ _)
+      let asked = z.1.0.0.plain
+      let n0 = nth_number a.models 0
+      typed ← typing 0 refl
+      is ← learn [ "0" ] (scalar_out _ _ _)
+      rewriting 0 refl (u32_is typed is)
+      let s1 = nth_lent (a.ghost.0 0) a.models a.values 1
+      let lasts1 = outlives_nth a.ghost.0 1 B.witnesses.during 0 refl lasts
+      update [ "1", "alive" ] [ "1" ] (measuring τ s1 lasts1)
+      is1 ← obtain "1" itself
+      have [ "1" ] [ "1", "alive" ] itself
+      typed ← typing 1 refl
+      let parts1 = slice_is mutable_bytes old_bytes s1
+        (declared_variants (K.has_types core_types.slice-MutSlice-head.id _ refl) (to_args [ int_type u8 ]) refl) typed is1
+      rewriting 1 refl parts1.0
+      let size1 : (span old_bytes s1).size ≡ 16 = omega only asked.buffer_2
+      assigning refl
+      assigning refl
+      assigning refl
+      _ ← invoking τ t (the_total_mut_ptr G B (has the_total_mut_ptr_use refl)) (as_slice mutable_bytes old_bytes s1) [] "field" refl
+        ⊑_static (passed_on B t _ suits) (calls_down B 1) itself
+      is ← obtain "field" itself
+      rewriting_latest refl is
+      have [] [ "sent" ] (itself)
+      have [ "1" ] [ "filled" ] (alone)
+      let can = fact (makes_system_call "clock_gettime" (named "clock_gettime")) refl
+      answer ← performing [ "sent", "filled", "permit", "alive", "thread" ] "after" refl (by_intrinsic refl) (
+        lending_hanging can τ (own_right x.1 (a.ghost.1).1) [ with_u32 n0, filling_struct (span old_bytes s1).start 16 ] ⦃allowed = (z.1).2 (system_call "clock_gettime" _) as_named⦄
+          [ n0 ] refl ((omega), tt) asked.may_pass
+          can.stops (λ sent hangs. absurd (returns_reading G n0 asked.clock sent hangs)) [ (fills, s1) ] (cc only (size1)) (has_room size1 (omega), tt) (tt, (lasts1, tt)) tt (may_append x.1 (a.ghost.1).1 _ z.1.0.1))
       r ← obtain "after" itself
       have [ "after" ] [ "permit", "ends", "alive", "thread" ] itself
       receiving refl refl (int_typed _ answer r.1)
