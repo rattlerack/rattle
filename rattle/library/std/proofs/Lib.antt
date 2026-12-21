@@ -120,7 +120,8 @@ pub from Rattle.std.crate.proofs.System.Fs.OtherCalls {𝓁} use
     fs-file-other_calls-impl-File-call_sync-by_hand,
     fs-file-other_calls-impl-File-call_write_at-by_hand
 pub from Rattle.std.crate.proofs.System.Time {𝓁} use
-    time-clock-impl-Reading-now-io-returns, time-clock-impl-Reading-try_realtime-io-returns,
+    time-clock-impl-Reading-now-io-returns, time-clock-impl-Reading-now-io-returns-then-answer-ne0,
+    time-clock-impl-Reading-try_realtime-io-returns,
     time-clock-impl-Reading-try_realtime-io-returns-in_err-checked,
     time-instant-impl-Instant-elapsed-io-returns, time-system-impl-SystemTime-elapsed-io-returns,
     time-system-impl-SystemTime-try_elapsed-io-returns,
@@ -273,7 +274,8 @@ pub from Rattle.std.crate.proofs.System.Linux.Wrappers {𝓁} use
     os-linux-getpeername-io-by_hand, os-linux-time-by_hand, os-linux-time-io-by_hand,
     os-linux-getrandom-by_hand, os-linux-getrandom-io-by_hand, os-linux-uname-by_hand,
     os-linux-uname-io-by_hand, os-linux-clock_gettime-by_hand, os-linux-clock_gettime-io-by_hand,
-    os-linux-clock_getres-by_hand, os-linux-clock_getres-io-by_hand, os-linux-gettimeofday-by_hand,
+    os-linux-read_clock-by_hand, os-linux-read_clock-io-by_hand, os-linux-clock_getres-by_hand,
+    os-linux-clock_getres-io-by_hand, os-linux-gettimeofday-by_hand,
     os-linux-gettimeofday-io-by_hand, os-linux-getcpu-by_hand, os-linux-getcpu-io-by_hand,
     os-linux-getrusage-by_hand, os-linux-getrusage-io-by_hand, os-linux-times-by_hand,
     os-linux-times-io-by_hand, os-linux-getuid-by_hand, os-linux-getuid-io-by_hand,

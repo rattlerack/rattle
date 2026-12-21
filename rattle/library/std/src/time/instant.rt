@@ -19,7 +19,17 @@ impl Instant {
         always io { specs.io.Own (specs.linux.Appends (specs.control.clock true) io.old) io.log }
         ensures io { specs.time.Reads true io.old io.new λ now. specs.time.instant result ≡ now }
     {
-        Instant(Reading::now(true))
+        let Some(reading) = Reading::now(true) else { abort() };
+        Instant(reading)
+    }
+
+    /// Like `now`, but it is `None` if Linux refuses the call. It is total.
+    #[unconfined]
+    pub fn checked_now() -> Option<Instant>
+        always io { specs.io.Own (specs.linux.Appends (specs.control.clock true) io.old) io.log }
+        ensures io { specs.time.Answers true io.old io.new (specs.time.at_if_some specs.time.instant result) }
+    {
+        Some(Instant(Reading::now(true)?))
     }
 
     /// Like `now`, but it is an error if Linux refuses the call.

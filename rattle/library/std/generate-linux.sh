@@ -105,9 +105,14 @@ name_parts() {
 
 # read_field CALLEE TYPE
 read_field() {
+  local helper="$1 G B (has $1_use refl) partly"
+  if [ -n "$total" ]; then
+    [ $1 = the_mut_ptr ] || { echo "a total wrapper can't call $1" >&2; exit 1; }
+    helper="the_total_${1#the_} G B (has the_total_${1#the_}_use refl)"
+  fi
   [ $bytes = sent_bytes ] || reads+=$(printf '\n    assigning refl%.0s' 1 2 3)
   reads+="
-    _ ← invoking τ t ($1 G B (has $1_use refl) partly) (as_slice $2 $bytes s$index) [] \"field\" refl
+    _ ← invoking τ t ($helper) (as_slice $2 $bytes s$index) [] \"field\" refl
       ⊑_static (passed_on B t _ suits) (calls_down B 1) itself
     is ← obtain \"field\" itself
     rewriting_latest refl is"
@@ -348,7 +353,8 @@ prove_case() {
   fi
 
   local passes=$passes plain=plain io=io post="plainly G _ $filled answer r" may='may_append x.1 (a.ghost.1).1 _ z.1.0.1'
-  local limit=as_named
+  local limit=as_named rests="may_rest B t suits (z.1).1"
+  if [ -n "$total" ]; then rule=lending_hanging rests="λ sent hangs. absurd (returns_reading G n0 asked.clock sent hangs)"; fi
   case $call in
   read) [ -z "$suffix" ] || rule=lending_within may='λ call is fits. may_append_within x.1 (a.ghost.1).1 _ _ z.1.0.1 call is fits.0' ;;
   write) limit=as_on ;;
@@ -384,7 +390,7 @@ prove_case() {
     answer ← performing [ \"sent\", \"filled\", \"permit\", \"alive\", \"thread\" ] \"after\" refl (by_intrinsic refl) (
       ${sent_as:+with_sent τ $why _ _ _ cut.1.bytes (}$rule can τ $why $(list "${arguments[@]}") ⦃allowed = (z.1).2 (system_call \"$call\" _) $limit⦄
         $(list "${models[@]}") refl $(nested "${not_empty[@]}") $passes
-        can.stops (may_rest B t suits (z.1).1) $lent $(nested "${forms[@]}")${sent_as:+)} $may)
+        can.stops ($rests) $lent $(nested "${forms[@]}")${sent_as:+)} $may)
     r ← obtain \"after\" itself
     have [ \"after\" ] [ \"permit\", \"ends\", \"alive\", \"thread\" ] itself$rejoin
     receiving refl refl (int_typed _ answer r.1)
@@ -408,7 +414,7 @@ prove_cases() {
 
 # prove SUFFIX: the proof of the plain contract, or of the one named io.
 prove() {
-  local suffix=$1 f=os-linux-$call asked=z.1.0 seen='asked_possible _'
+  local suffix=$1 f=os-linux-$fname asked=z.1.0 seen='asked_possible _'
   local pre='have [ "pre" ] [ "arguments", "requires" ] itself
     have [] [ "permit" ] itself'
   if [ -n "$1" ]; then
@@ -416,6 +422,11 @@ prove() {
     pre='have [ "pre" ] [ "arguments", "requires", "permit" ] itself'
   fi
   [ -n "$requires" ] || seen='observed_possible _'
+  local known=
+  [ -z "$requires" ] || known+="
+    let asked = $asked"
+  [ -n "$total" ] || known+="
+    let partly = is_false B.wanted.is_total (z.1).1"
 
   local text="
 pub $f$1-by_hand : goals.$f$1
@@ -430,9 +441,7 @@ $f$1-by_hand G B x uses _ granted =
     let instance calm = entered B t suits
     $pre
     have [ \"arguments\" ] $(list $(each '"%s"' "${!inputs[@]}" _)) itself
-    z ← learn [ \"requires\" ] ($seen)
-${requires:+    let asked = $asked
-}    let partly = is_false B.wanted.is_total (z.1).1$(prove_cases "$rest" "${splits[@]}")"
+    z ← learn [ \"requires\" ] ($seen)$known$(prove_cases "$rest" "${splits[@]}")"
   sed 's/^./  &/' <<< "$text"
 }
 
@@ -451,15 +460,22 @@ wrap() {
   write) limit='λ _ number_1 _. call_on "write" number_1' ;;
   esac
 
-  declarations+="
+  local marks='#[partial]
+#[unconfined]'
+  if [ -n "$total" ]; then
+    require clock "number_1 < 2"
+    marks="/// \`$call\` of the real clock (0) or the monotonic one (1), which Linux answers without waiting.
+#[unconfined]"
+  else
+    declarations+="
 
     #[system_call = \"$call\"]
     pub unsafe fn $call($(joined ', ' "${operands[@]}" "${last_operands[@]}")) -> isize;"
+  fi
   wrappers+="
 
-#[partial]
-#[unconfined]
-pub$(if_private '(crate)') $(unsafety)fn $call($(joined ', ' "${inputs[@]}")) -> isize$requires
+$marks
+pub$(if_private '(crate)') $(unsafety)fn $fname($(joined ', ' "${inputs[@]}")) -> isize$requires
     ensures { specs.linux.Made $request $changed result }
     panics_only_if { ⊥ }
     spec { λ run. limited_to ($limit) this-clauses run }
@@ -495,7 +511,9 @@ while read -r call kind takes rest; do
     # A tested buffer can't be null either, and an empty set of descriptors does for a null one.
     if has_start; then rest=${rest//maybe_/}; else rest=${rest//maybe_updates_struct:128/updates_struct:128}; fi
     slice_count=$(each %s $rest | grep -vc takes_ || true)
-    collect wrap $rest
+    fname=$call total= collect wrap $rest
+    # A read of the real or the monotonic clock returns (the logic's ClockReadsReturn), so total code may make it.
+    [ $call != clock_gettime ] || fname=read_clock total=1 collect wrap $rest
   elif [[ $kind = returns_* ]]; then
     skipped+=($call)
   fi

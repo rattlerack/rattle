@@ -67,22 +67,22 @@ impl Reading {
         Some(Reading::at(self.offset().checked_sub(duration)?))
     }
 
-    #[partial]
+    /// It is `None` if Linux refuses the call. A read of either clock returns, so this is total.
     #[unconfined]
-    pub(super) fn now(is_monotonic: bool) -> Reading
+    pub(super) fn now(is_monotonic: bool) -> Option<Reading>
         always io { specs.io.Own (specs.linux.Appends (specs.control.clock is_monotonic) io.old) io.log }
-        ensures io { specs.time.Reads is_monotonic io.old io.new λ now. specs.time.place result ≡ now }
+        ensures io { specs.time.Answers is_monotonic io.old io.new (specs.time.at_if_some specs.time.place result) }
     {
         let mut bytes = [0; 16];
         let answer = if is_monotonic {
-            linux::clock_gettime(CLOCK_MONOTONIC, &mut bytes)
+            linux::read_clock(CLOCK_MONOTONIC, &mut bytes)
         } else {
-            linux::clock_gettime(CLOCK_REALTIME, &mut bytes)
+            linux::read_clock(CLOCK_REALTIME, &mut bytes)
         };
         if answer != 0 {
-            abort();
+            return None;
         }
-        Reading::decode(bytes)
+        Some(Reading::decode(bytes))
     }
 
     #[partial]

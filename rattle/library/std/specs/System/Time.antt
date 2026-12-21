@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- A clock's reading as the nanoseconds since the earliest one, which is 2 ^ 63 seconds before its zero.
-from Prim.Native.Nat use min, suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Prim.Native.Nat use min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.core.specs.Numbers.Bits use of_little_endian
 from Rattle.core.specs.Numbers.Int use signed
 from Rattle.core.specs.Numbers.Int.Duration use nanos
@@ -67,6 +67,18 @@ abbrev pub Asks :
     (is_monotonic : Bool) (before after : List Exchange) (Gives : Result ℕ ℕ → Type 0) → Type 0
 Asks is_monotonic before after Gives =
     (it : Appends (clock is_monotonic) before after) × Gives (answer it.call)
+
+-- The reading if the call gave 0, and none for any other answer.
+abbrev pub read_from : Exchange → Option ℕ
+read_from call = elim call.result [ pos zero ↦ some (reading call) | _ ↦ none ]
+
+abbrev pub at_if_some : {T : Type 0} (at : T → ℕ) → Option T → Option ℕ
+at_if_some at (some it) = some (at it)
+at_if_some _ none = none
+
+-- The function asked that clock once, and gives what it read.
+abbrev pub Answers : (is_monotonic : Bool) (before after : List Exchange) (got : Option ℕ) → Type 0
+Answers is_monotonic before after got = (it : Appends (clock is_monotonic) before after) × (got ≡ read_from it.call)
 
 -- And the clock answered.
 abbrev pub Reads : (is_monotonic : Bool) (before after : List Exchange) (Gives : ℕ → Type 0) → Type 0

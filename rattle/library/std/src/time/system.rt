@@ -33,7 +33,17 @@ impl SystemTime {
         always io { specs.io.Own (specs.linux.Appends (specs.control.clock false) io.old) io.log }
         ensures io { specs.time.Reads false io.old io.new λ now. specs.time.system result ≡ now }
     {
-        SystemTime(Reading::now(false))
+        let Some(reading) = Reading::now(false) else { abort() };
+        SystemTime(reading)
+    }
+
+    /// Like `now`, but it is `None` if Linux refuses the call. It is total.
+    #[unconfined]
+    pub fn checked_now() -> Option<SystemTime>
+        always io { specs.io.Own (specs.linux.Appends (specs.control.clock false) io.old) io.log }
+        ensures io { specs.time.Answers false io.old io.new (specs.time.at_if_some specs.time.system result) }
+    {
+        Some(SystemTime(Reading::now(false)?))
     }
 
     #[partial]

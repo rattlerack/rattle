@@ -19,6 +19,8 @@ from RattleAssertions.Quantifiers use exists, given, truth
 from RattleAssertions.Shares use Share, whole
 from RattleDenotation.Operations use system_call
 from RattleDenotation.Platform use Buffer, Event, Footprint, SystemRequest
+from RattleDescriptions.Use {𝓁} use Basics
+from RattleGuarantees.Guarantee use reads_clock
 from RattleIntegers.Integer use ℤ
 from RattleLanguage.Bytes use Bytes, Range, end_of, range
 from RattleLanguage.Options use all, any
@@ -74,7 +76,7 @@ from RattleTypes.Slice {𝓁} use HasSlices
 from RattleTypes.Slice.Arrays {𝓁} use IsArrayAt
 from RattleTypes.Slice.Buffers {𝓁} use AreNumbers, array_bytes, open_bytes
 from RattleTypes.Slice.References {𝓁} use ref_slice_out
-from native.Bool use eqb, ltb
+from native.Bool use eqb, ltb, ltb-eq-true_iff
 from native.List use drop, get_or, length
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
 from std.List use List, [], map, ◌++◌, ◌∷◌
@@ -544,11 +546,25 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
     finish [ "ready", "sent", "filled" ] (
         choosing _ (record { shared = ins.0; old = outs.0; are_sent = ins.1; arrays = outs.1; apart = apart }) itself)
 
-  pub lending_with {ℓ} : {c : Claim} {name : String} {F : Assertion}
+  -- The thread rests in the call only if it may hang.
+  abbrev pub RestsIfHangs : (c : Claim) (name : String) (numbers : List ℕ) (F : Assertion) → Type (𝓁 + 1)
+  RestsIfHangs c name numbers F =
+      (sent : List (List ℕ)) → S.machine.outside.may_hang (request name numbers sent) ≡ true
+      → F ⊢ rests_in_call c
+
+  -- A read of the real or the monotonic clock doesn't hang.
+  pub returns_reading : (G : Basics) (clock : ℕ) → clock < 2
+      → (sent : List (List ℕ)) → S.machine.outside.may_hang (request "clock_gettime" [ clock ] sent) ≡ true → ⊥
+  returns_reading G clock early sent hangs =
+      let reads : reads_clock "clock_gettime" [ clock ] ≡ true = (ltb-eq-true_iff clock 2).1 early in
+      let clash = sym hangs ∙ G.clocks (request "clock_gettime" [ clock ] sent) reads in
+      absurd (cc only clash)
+
+  pub lending_with_hanging {ℓ} : {c : Claim} {name : String} {F : Assertion}
       (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ}) (operands : List Value)
       ⦃allowed : Allows c.fold (system_call name operands)⦄ (numbers : List ℕ)
       → can.row.exits ≡ false
-      → F ⊢ rests_in_call c
+      → RestsIfHangs c name numbers F
       → (these : List (Role × Lent)) (loads : Loads)
       → HoldsList why.before loads
       → (keeps_apart (parameters_of (named name)) (map (as_passed old_bytes) (mutable_of these)) ≡ true
@@ -565,8 +581,8 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
             (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
             (asking name operands)
             (replied τ why asked (mutable_of these) F)
-  lending_with {c} {name} {F} can τ why operands numbers returns rests these loads holds has_footprint room lasts
-        forms may =
+  lending_with_hanging {c} {name} {F} can τ why operands numbers returns rests these loads holds has_footprint
+        room lasts forms may =
       let asked = request name numbers (sent_lists these) in
       let parameters = parameters_of (named name) in
       let shared = shared_of these in
@@ -588,7 +604,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
               (by_right it sent c.thread why returns
                 λ earlier received answer h. may _ (is_call earlier received answer h) h.0)
               none spelled.0 (can.accepts _ (subst (HasForms parameters) (sym spelled.1) forms))).beside
-            F λ _. second _ ⨾ rests)
+            F λ hangs. second _ ⨾ rests _ hangs)
           λ answer.
             let closing : (post_with it sent Kept z.old why.after none answer ∗ F)
                 ∗ opened_shared (halved τ) shared z.shared
@@ -608,6 +624,60 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
                   subst (λ a. IsCall asked (answered a r.0 answer)) is_asked (is_call r.1 r.0 answer r.2)
               finish [ "permit", "ends", "alive", "thread" ] (choosing _ (r.0, r.2.1, replies) itself)
             in shifted closing))
+
+  pub lending_with {ℓ} : {c : Claim} {name : String} {F : Assertion}
+      (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ}) (operands : List Value)
+      ⦃allowed : Allows c.fold (system_call name operands)⦄ (numbers : List ℕ)
+      → can.row.exits ≡ false
+      → F ⊢ rests_in_call c
+      → (these : List (Role × Lent)) (loads : Loads)
+      → HoldsList why.before loads
+      → (keeps_apart (parameters_of (named name)) (map (as_passed old_bytes) (mutable_of these)) ≡ true
+          → HasFootprint can.row operands (footprint_for numbers these) loads)
+      → HaveRoom (mutable_of these)
+      → AllOutlive τ.lifetime (shared_of these) × AllOutlive τ.lifetime (mutable_of these)
+      → HasForms (parameters_of (named name)) (sent_lists these)
+      → let asked = request name numbers (sent_lists these) in
+        ((call : Exchange)
+          → IsCall asked call
+          → AllFit (map (as_passed old_bytes) (mutable_of these)) call.received
+          → why.MayHear call)
+        → Triple c
+            (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
+            (asking name operands)
+            (replied τ why asked (mutable_of these) F)
+  lending_with can τ why operands numbers returns rests =
+      lending_with_hanging can τ why operands numbers returns λ _ _. rests
+
+  pub lending_within_hanging {ℓ} : {c : Claim} {name : String} {F : Assertion}
+      (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ})
+      (arguments : List Argument)
+      ⦃allowed : Allows c.fold (system_call name (operands_of S.declarations.target arguments))⦄
+      (numbers : List ℕ)
+      → map parameter_of arguments ≡ parameters_of (named name)
+      → MayLend arguments
+      → passes (named name) numbers ≡ true
+      → can.row.exits ≡ false
+      → RestsIfHangs c name numbers F
+      → (these : List (Role × Lent))
+      → footprint_of arguments ≡ footprint_for numbers these
+      → HaveRoom (mutable_of these)
+      → AllOutlive τ.lifetime (shared_of these) × AllOutlive τ.lifetime (mutable_of these)
+      → HasForms (parameters_of (named name)) (sent_lists these)
+      → let asked = request name numbers (sent_lists these) in
+        ((call : Exchange)
+          → IsCall asked call
+          → AllFit (map (as_passed old_bytes) (mutable_of these)) call.received
+          → why.MayHear call)
+        → Triple c
+            (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
+            (asking name (operands_of S.declarations.target arguments))
+            (replied τ why asked (mutable_of these) F)
+  lending_within_hanging {name} can τ why arguments numbers same sized passed returns rests these spans =
+      let operands = operands_of S.declarations.target arguments in
+      lending_with_hanging can τ why operands numbers returns rests these no_loads tt λ apart.
+        subst (λ f. HasFootprint can.row operands f no_loads) spans
+          (called_with can arguments same sized (ap (is_defined (named name)) spans ∙ λ i. apart i && passed i)).has_footprint
 
   pub lending_within {ℓ} : {c : Claim} {name : String} {F : Assertion}
       (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ})
@@ -633,11 +703,33 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
             (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
             (asking name (operands_of S.declarations.target arguments))
             (replied τ why asked (mutable_of these) F)
-  lending_within {name} can τ why arguments numbers same sized passed returns rests these spans =
-      let operands = operands_of S.declarations.target arguments in
-      lending_with can τ why operands numbers returns rests these no_loads tt λ apart.
-        subst (λ f. HasFootprint can.row operands f no_loads) spans
-          (called_with can arguments same sized (ap (is_defined (named name)) spans ∙ λ i. apart i && passed i)).has_footprint
+  lending_within can τ why arguments numbers same sized passed returns rests =
+      lending_within_hanging can τ why arguments numbers same sized passed returns λ _ _. rests
+
+  pub lending_hanging {ℓ} : {c : Claim} {name : String} {F : Assertion}
+      (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ})
+      (arguments : List Argument)
+      ⦃allowed : Allows c.fold (system_call name (operands_of S.declarations.target arguments))⦄
+      (numbers : List ℕ)
+      → map parameter_of arguments ≡ parameters_of (named name)
+      → MayLend arguments
+      → passes (named name) numbers ≡ true
+      → can.row.exits ≡ false
+      → RestsIfHangs c name numbers F
+      → (these : List (Role × Lent))
+      → footprint_of arguments ≡ footprint_for numbers these
+      → HaveRoom (mutable_of these)
+      → AllOutlive τ.lifetime (shared_of these) × AllOutlive τ.lifetime (mutable_of these)
+      → HasForms (parameters_of (named name)) (sent_lists these)
+      → let asked = request name numbers (sent_lists these) in
+        ((call : Exchange) → IsCall asked call → why.MayHear call)
+        → Triple c
+            (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
+            (asking name (operands_of S.declarations.target arguments))
+            (replied τ why asked (mutable_of these) F)
+  lending_hanging can τ why arguments numbers same sized passed returns rests these spans room lasts forms may =
+      lending_within_hanging can τ why arguments numbers same sized passed returns rests these spans room lasts forms
+        λ call is_call _. may call is_call
 
   pub lending {ℓ} : {c : Claim} {name : String} {F : Assertion}
       (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ})
@@ -660,6 +752,5 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
             (all_shared (shared_of these) ∗ all_mutable (mutable_of these) ∗ why.before ∗ alive τ ∗ F)
             (asking name (operands_of S.declarations.target arguments))
             (replied τ why asked (mutable_of these) F)
-  lending can τ why arguments numbers same sized passed returns rests these spans room lasts forms may =
-      lending_within can τ why arguments numbers same sized passed returns rests these spans room lasts forms
-        λ call is_call _. may call is_call
+  lending can τ why arguments numbers same sized passed returns rests =
+      lending_hanging can τ why arguments numbers same sized passed returns λ _ _. rests
