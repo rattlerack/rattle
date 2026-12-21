@@ -227,7 +227,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
         (record { satisfied = by_fact ⊑_static }, (record { satisfied = by_fact ⊑_static }, tt))
         (row_for_index tt)
 
-  -- Total code reads it at a lower rank.
+  -- Total code reads them at a lower rank.
   abbrev pub the_total_mut_ptr_use : Use
   the_total_mut_ptr_use =
       calls_rows lower_rank core_contracts.slice-impl-MutSlice-a-T-as_mut_ptr-contract
@@ -248,6 +248,26 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
         (callee_floor B 0) (callee_floor B 1) it (same_floor (callee_floor B 1)) tt
         (record { satisfied = by_fact ⊑_static }, (record { satisfied = by_fact ⊑_static }, tt))
         (row_for_index tt)
+
+  abbrev pub the_total_len_use : Use
+  the_total_len_use =
+      calls_rows lower_rank core_contracts.slice-impl-RefSlice-a-T-3-len-contract
+        core_contracts.slice-impl-RefSlice-a-T-3-len-rows
+
+  pub the_total_len : (G : Basics) (B : Budget)
+      → UseHolds G B.callees the_total_len_use
+      → Declared
+          (record {
+            id = core_contracts.slice-impl-RefSlice-a-T-3-len-contract.id;
+            generic_args = [ int_type u8 ];
+          })
+          (row_of (reading B 1 core_types.slice-RefSlice-head.id usize_type))
+  the_total_len G B it =
+      row_declared G core_contracts.slice-impl-RefSlice-a-T-3-len-contract
+        core_contracts.slice-impl-RefSlice-a-T-3-len-rows lower_rank
+        (record { lifetime-a = []; T = unsigned_source u8 }) B.wanted
+        (callee_floor B 0) (callee_floor B 1) it (same_floor (callee_floor B 1)) tt
+        (record { satisfied = by_fact ⊑_static }, tt) (row_for_index tt)
 
   -- ---- Calling `decode`
 

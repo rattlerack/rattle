@@ -4,7 +4,7 @@
 -- One rule for every wrapper: a system call on any number of borrowed slices.
 from RattleGenerated.Prelude use ThisTarget
 mod Rule {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌<◌, ◌≤◌
 from Prim.Native.String use String
 from Rattle.core.specs.Lemmas.Unsafe.Slices {𝓁} use decoded_length, open_slice
 use Rattle.core.types {𝓁} as core_types
@@ -20,7 +20,7 @@ from RattleAssertions.Shares use Share, whole
 from RattleDenotation.Operations use system_call
 from RattleDenotation.Platform use Buffer, Event, Footprint, SystemRequest
 from RattleDescriptions.Use {𝓁} use Basics
-from RattleGuarantees.Guarantee use reads_clock
+from RattleGuarantees.Guarantee use answers_at_once
 from RattleIntegers.Integer use ℤ
 from RattleLanguage.Bytes use Bytes, Range, end_of, range
 from RattleLanguage.Options use all, any
@@ -552,13 +552,31 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
       (sent : List (List ℕ)) → S.machine.outside.may_hang (request name numbers sent) ≡ true
       → F ⊢ rests_in_call c
 
-  -- A read of the real or the monotonic clock doesn't hang.
-  pub returns_reading : (G : Basics) (clock : ℕ) → clock < 2
-      → (sent : List (List ℕ)) → S.machine.outside.may_hang (request "clock_gettime" [ clock ] sent) ≡ true → ⊥
-  returns_reading G clock early sent hangs =
-      let reads : reads_clock "clock_gettime" [ clock ] ≡ true = (ltb-eq-true_iff clock 2).1 early in
-      let clash = sym hangs ∙ G.clocks (request "clock_gettime" [ clock ] sent) reads in
+  -- A call that Linux answers at once doesn't hang.
+  pub returns_promptly : (G : Basics) (name : String) (numbers : List ℕ)
+      → answers_at_once name numbers ≡ true
+      → (sent : List (List ℕ)) → S.machine.outside.may_hang (request name numbers sent) ≡ true → ⊥
+  returns_promptly G name numbers at_once sent hangs =
+      let clash = sym hangs ∙ G.prompt (request name numbers sent) at_once in
       absurd (cc only clash)
+
+  pub at_once_clock : (clock : ℕ) → clock < 2 → answers_at_once "clock_gettime" [ clock ] ≡ true
+  at_once_clock clock early = (ltb-eq-true_iff clock 2).1 early
+
+  pub at_once_random : (size flags : ℕ) → flags % 2 ≡ 1 → answers_at_once "getrandom" [ size, flags ] ≡ true
+  at_once_random _ _ odd = ap (λ n. eqb n 1) odd
+
+  pub at_once_poll : (count timeout : ℕ) → timeout < 2147483648
+      → answers_at_once "poll" [ count, timeout ] ≡ true
+  at_once_poll _ timeout finite = (ltb-eq-true_iff timeout 2147483648).1 finite
+
+  pub at_once_read_ready : (file count offset flags : ℕ) (sizes : List ℕ) → flags / 8 % 2 ≡ 1
+      → answers_at_once "preadv2" (file ∷ count ∷ [ offset, 0, flags ] ++ sizes) ≡ true
+  at_once_read_ready _ _ _ _ _ nowait = ap (λ n. eqb n 1) nowait
+
+  pub at_once_write_ready : (file count offset flags : ℕ) (sizes : List ℕ) → flags / 8 % 2 ≡ 1
+      → answers_at_once "pwritev2" (file ∷ count ∷ [ offset, 0, flags ] ++ sizes) ≡ true
+  at_once_write_ready _ _ _ _ _ nowait = ap (λ n. eqb n 1) nowait
 
   pub lending_with_hanging {ℓ} : {c : Claim} {name : String} {F : Assertion}
       (can : CanCall name (named name)) (τ : Token) (why : Right {ℓ}) (operands : List Value)

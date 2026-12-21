@@ -14,7 +14,7 @@ Provided that everything under "What is trusted" is right, each run of the execu
 - has no undefined behavior, for any input and any schedule of its threads;
 - meets `main`'s contract;
 - doesn't panic, if that contract says so;
-- ends, if `main` is total and no thread is starved. Any system call that the program makes may block forever, so total code does no IO, except to print a panic and to read the real or the monotonic clock. Linux is assumed not to hold up the runtime's own calls, nor a read of those clocks.
+- ends, if `main` is total and no thread is starved. Any system call that the program makes may block forever, so total code does no IO, except to print a panic and to make a call that Linux answers at once: a read of the real or the monotonic clock, `getrandom` with `GRND_NONBLOCK`, `poll` with a finite timeout, and `preadv2` or `pwritev2` with `RWF_NOWAIT`. Linux is assumed not to hold up the runtime's own calls, nor any of those.
 
 Undefined behavior here is MIR's, which has no aliasing rules and treats the heap as ordinary library code. So an access past the end of a heap allocation, a use after free or a double free is ruled out by the contracts of `core`, `alloc`, `heap`, `global` and `std`, and not by this list.
 

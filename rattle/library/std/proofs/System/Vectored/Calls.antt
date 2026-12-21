@@ -16,6 +16,7 @@ from Rattle.std.crate.proofs.System.Vectored.Opening {𝓁} use
     AreArrays, IsMutable, IsShared, Sending, buffers_at, close_rooms, items_at, later, open_rooms,
     open_sent, opened_rooms, refilled, room_size, to_send
 from Rattle.std.specs.System.Io use bytes_scattered, count_of, joined
+from Rattle.std.specs.System.Linux use request
 from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, ◌-∗◌, ◌∗◌, ◌⊢◌
 from RattleAssertions.Derived {𝓁} use step_to
 from RattleAssertions.Quantifiers use exists, truth
@@ -170,6 +171,15 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
   pub as_shift : {P Q : Assertion} → P ⇛ Q → P ⊢ shift Q
   as_shift {P} {Q} it = shifts P Q λ _ _. in_left _ (in_left _ it)
 
+  -- The thread rests in a call on a list of buffers only if the call may hang. Its numbers are the file,
+  -- the count of buffers, the options and the buffers' sizes.
+  abbrev pub RestsIfListHangs :
+      (c : Claim) (name : String) (file : ℕ) (options : List ℕ) (F : Assertion) → Type (𝓁 + 1)
+  RestsIfListHangs c name file options F =
+      (count : ℕ) (sizes : List ℕ) (sent : List (List ℕ))
+      → S.machine.outside.may_hang (request name (file ∷ count ∷ options ++ sizes) sent) ≡ true
+      → F ⊢ rests_in_call c
+
   on_list {ι} :
       {c : Claim} {name : String} {fills : Bool} {position : Position} {F : Assertion}
       (allowed : (operands : List Value) → Allows c.fold (system_call name operands))
@@ -190,7 +200,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
         → length rooms ≤ 1024
         → AllSpelled it.sent sent
         → all_sent it.sent sent ≡ shown
-        → F ⊢ rests_in_call c
+        → RestsIfListHangs c name file (options_of position offset flags) F
         → ((received : List (List ℕ)) (answer : ℤ)
             → Reply received answer
             → why.MayHear
@@ -289,7 +299,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
                     ⦃holds = (z.0.0, includes_first (Held z.0) why.before)⦄
                     (with_list callable sent c.thread (Held z.0) records) none spelled
                     (can.accepts _ tt)).beside
-                  F λ _. second _ ⨾ rests)
+                  F λ hangs. second _ ⨾ rests _ _ _ hangs)
                 λ answer.
                   let closing : (call_post callable sent old (λ call. Held z.0 ∗ why.after call)
                             none answer
@@ -315,7 +325,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
       exists λ (z : List (List ℕ) × IsWord answer × Counts (length (joined buffers)) answer).
         why.after (a_writev head buffers z.0 answer) ∗ alive τ ∗ F
 
-  pub writev_rule {ι} :
+  pub writev_rule_hanging {ι} :
       {c : Claim} {name : String} {position : Position} {F : Assertion} {κ β : Lifetime}
       (allowed : (operands : List Value) → Allows c.fold (system_call name operands))
       (can : CanCall name (takes_buffers false position)) (T : Name) (τ : Token)
@@ -325,7 +335,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
       → IsShared T κ
       → τ.lifetime ⊑ β
       → τ.lifetime ⊑ κ
-      → F ⊢ rests_in_call c
+      → RestsIfListHangs c name file (options_of position offset flags) F
       → let buffers = map numbers_of models in
         length buffers ≤ 1024
         → ((received : List (List ℕ)) (answer : ℤ)
@@ -338,7 +348,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
               list_operands S.declarations.target file p (length buffers)
               ++ option_operands S.declarations.target position offset flags))
             (after_writev τ why (head_of name position file offset flags) buffers F)
-  writev_rule {c} {name} {position} {F} {κ} {β} allowed can T τ why file offset flags are_known
+  writev_rule_hanging {c} {name} {position} {F} {κ} {β} allowed can T τ why file offset flags are_known
         p models is_item looks outer inner rests is_short may =
       let buffers = map numbers_of models in
       let rooms = map length buffers in
@@ -387,6 +397,33 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
                     update [ "back", "items", "buffers" ] [ "alive" ] (resuming _)
                     finish [ "permit", "alive", "thread" ]
                         (choosing _ (r.0, r.1.1, counts r.0 answer r.1.2) itself)))))
+
+  pub writev_rule {ι} :
+      {c : Claim} {name : String} {position : Position} {F : Assertion} {κ β : Lifetime}
+      (allowed : (operands : List Value) → Allows c.fold (system_call name operands))
+      (can : CanCall name (takes_buffers false position)) (T : Name) (τ : Token)
+      (why : Right {ι}) (file offset flags : ℕ)
+      (are_known : AreOptions false position offset flags) (p : Pointer) (models : List Model)
+      → IsItem (concrete_of T)
+      → IsShared T κ
+      → τ.lifetime ⊑ β
+      → τ.lifetime ⊑ κ
+      → F ⊢ rests_in_call c
+      → let buffers = map numbers_of models in
+        length buffers ≤ 1024
+        → ((received : List (List ℕ)) (answer : ℤ)
+            → Counts (length (joined buffers)) answer
+            → why.MayHear
+                (a_writev (head_of name position file offset flags) buffers received answer))
+        → Triple c
+            (shared_places T β p models ∗ why.before ∗ alive τ ∗ F)
+            (asking name (
+              list_operands S.declarations.target file p (length buffers)
+              ++ option_operands S.declarations.target position offset flags))
+            (after_writev τ why (head_of name position file offset flags) buffers F)
+  writev_rule allowed can T τ why file offset flags are_known p models is_item looks outer inner rests =
+      writev_rule_hanging allowed can T τ why file offset flags are_known p models is_item looks outer inner
+        λ _ _ _ _. rests
 
   abbrev pub Filling : List Model → Type 0
   Filling models = (starts : ℕ → Pointer) × (old : ℕ → Bytes) × AreArrays models starts old
@@ -460,7 +497,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
           ∗ alive τ
           ∗ F
 
-  pub readv_rule {ι} :
+  pub readv_rule_hanging {ι} :
       {c : Claim} {name : String} {position : Position} {F : Assertion} {κ β : Lifetime}
       (allowed : (operands : List Value) → Allows c.fold (system_call name operands))
       (can : CanCall name (takes_buffers true position)) (T : Name) (τ : Token) (why : Right {ι})
@@ -470,7 +507,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
       → IsMutable T κ
       → τ.lifetime ⊑ β
       → τ.lifetime ⊑ κ
-      → F ⊢ rests_in_call c
+      → RestsIfListHangs c name file (options_of position offset flags) F
       → models ++ rear ≡ unlisted now
       → length (unlisted now) ≡ count
       → IsArrayAt T count p
@@ -485,7 +522,7 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
             list_operands S.declarations.target file p (length models)
             ++ option_operands S.declarations.target position offset flags))
           (after_readv τ why (head_of name position file offset flags) γ models rear F)
-  readv_rule {c} {name} {position} {F} {κ} {β} allowed can T τ why file offset flags are_known p
+  readv_rule_hanging {c} {name} {position} {F} {κ} {β} allowed can T τ why file offset flags are_known p
         count γ now models rear is_item is_mutable outer inner rests are_parts is_count is_array
         is_short may =
       let head = head_of name position file offset flags in
@@ -538,3 +575,33 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃builtins : HasBuiltins⦄ ⦃slic
                         choosing _
                           (r.0, z.1, r.1.1, was_read head models z.0 z.1 [] r.0 answer r.1.0 r.1.2)
                           itself)))))
+
+  pub readv_rule {ι} :
+      {c : Claim} {name : String} {position : Position} {F : Assertion} {κ β : Lifetime}
+      (allowed : (operands : List Value) → Allows c.fold (system_call name operands))
+      (can : CanCall name (takes_buffers true position)) (T : Name) (τ : Token) (why : Right {ι})
+      (file offset flags : ℕ) (are_known : flags < 0x200) (p : Pointer) (count γ : ℕ) (now : Model)
+      (models rear : List Model)
+      → IsItem (concrete_of T)
+      → IsMutable T κ
+      → τ.lifetime ⊑ β
+      → τ.lifetime ⊑ κ
+      → F ⊢ rests_in_call c
+      → models ++ rear ≡ unlisted now
+      → length (unlisted now) ≡ count
+      → IsArrayAt T count p
+      → length models ≤ 1024
+      → ((received : List (List ℕ)) (answer : ℤ) (old : ℕ → Bytes)
+          → WasRead models old
+              (a_readv (head_of name position file offset flags) models received answer)
+          → why.MayHear (a_readv (head_of name position file offset flags) models received answer))
+      → Triple c
+          (own (Mut β (Array T count)) (mut γ now) (ptr p) ∗ why.before ∗ alive τ ∗ F)
+          (asking name (
+            list_operands S.declarations.target file p (length models)
+            ++ option_operands S.declarations.target position offset flags))
+          (after_readv τ why (head_of name position file offset flags) γ models rear F)
+  readv_rule allowed can T τ why file offset flags are_known p count γ now models rear is_item is_mutable
+        outer inner rests =
+      readv_rule_hanging allowed can T τ why file offset flags are_known p count γ now models rear is_item
+        is_mutable outer inner λ _ _ _ _. rests

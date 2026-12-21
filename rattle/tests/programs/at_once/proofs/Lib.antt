@@ -1,0 +1,8 @@
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleSpecs.SystemCalls use next_entry, no_entries
+
+-- A `pollfd` that `poll` hasn't answered yet ends in two zeros.
+pub ruleset default_tactic = (auto, next_entry, no_entries)

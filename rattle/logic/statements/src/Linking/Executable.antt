@@ -22,7 +22,7 @@ from RattleDescriptions.Program use
 from RattleDescriptions.Use {𝓁} use Host
 from RattleGuarantees.Calls use calls_of, is_of_report
 from RattleGuarantees.Crates use CrateCode, all_code, link, with_id
-from RattleGuarantees.Guarantee use Assumptions, IsCorrect as KeepsClaim, reads_clock
+from RattleGuarantees.Guarantee use Assumptions, IsCorrect as KeepsClaim, answers_at_once
 from RattleGuarantees.Limit use DoesOnly, KeepsWithin
 from RattleGuarantees.Verified use with_statics
 from RattleIntegers.Integer use pos
@@ -48,7 +48,7 @@ from RattleStatements.Mode {𝓁} use all_but_panics, deepened
 from RattleTriples.Fold use Fold
 from RattleTriples.Measure use Measure
 from RattleTriples.Memory {𝓁} use Protocol
-from RattleTriples.Outside use FreesReports, Outside, ReturnsClockReads, is_of, only_events
+from RattleTriples.Outside use FreesReports, Outside, ReturnsPromptCalls, is_of, only_events
 from RattleTriples.Permissions use Permissions, usual_permissions
 from native.Bool use eqb
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
@@ -98,7 +98,7 @@ permissions_of may_panic clauses =
 
 abbrev pub outside_of : (may_panic : Bool) → Outside
 outside_of may_panic = record usual_outside {
-  may_hang = λ it. not (may_report may_panic it || reads_clock it.name it.arguments);
+  may_hang = λ it. not (may_report may_panic it || answers_at_once it.name it.arguments);
 }
 
 abbrev pub executable_of : (host : Host)
@@ -187,8 +187,8 @@ frees_reports true _ unconfined _ it e = (refl, either_not (is_report it.name) _
 frees_reports true _ (without_io _) _ it e = (e, either_not (is_report it.name) _ e)
 frees_reports true _ _ _ it e = (ap (λ b. not (not b) && b) e, either_not (is_report it.name) _ e)
 
-pub returns_clock_reads : (may_panic : Bool) → ReturnsClockReads (outside_of may_panic)
-returns_clock_reads may_panic it reads = or_not (may_report may_panic it) _ reads
+pub returns_prompt_calls : (may_panic : Bool) → ReturnsPromptCalls (outside_of may_panic)
+returns_prompt_calls may_panic it reads = or_not (may_report may_panic it) _ reads
 
 -- ---- What a claim sees of a trace
 
@@ -293,7 +293,7 @@ mod _ (host : Host) (valid : IsValidTarget host.target) (crates : List CrateCode
       subst (Covers (outside_of may_panic)) (some-injective _ it claimed)
         (record {
           returns = λ call hangs.
-              swapped (reads_clock call.name call.arguments) (may_report may_panic call) ∙ hangs;
+              swapped (answers_at_once call.name call.arguments) (may_report may_panic call) ∙ hangs;
           setbacks = λ _ never. never;
         }))
 

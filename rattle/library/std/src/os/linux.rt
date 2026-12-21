@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Linux's system calls. Each function makes one, with Linux's arguments in Linux's order, and returns its
-//! answer. An answer from -4095 to -1 is minus an error's number. Any call may wait forever, but `read_clock`'s.
+//! answer. An answer from -4095 to -1 is minus an error's number. Any call may wait forever, but those that Linux
+//! answers at once: `read_clock`'s, `read_random`'s and `wait_ready`'s.
 //!
 //! A slice stands for a pointer. If its length is among the request's numbers, as in `read`, it stands for that
 //! size too. `None` is a null pointer, whose number of items has to be 0; Linux may answer it with `EFAULT`.
@@ -2583,6 +2584,26 @@ pub fn time(buffer_1: &mut [u8]) -> isize
 #[unconfined]
 pub fn getrandom(buffer_1: &mut [u8], number_2: u32) -> isize
     requires buffer_1 { 0 < length buffer_1.old }
+    ensures { specs.linux.Made (specs.linux.request "getrandom" [ length buffer_1.old, number_2 ] []) [ (buffer_1.old, buffer_1.new) ] result }
+    panics_only_if { ⊥ }
+    spec { λ run. limited_to (λ _ _ _. call_named "getrandom") this-clauses run }
+
+    always io { specs.io.Own (specs.linux.Appends (specs.linux.request "getrandom" [ length buffer_1.old, number_2 ] []) io.old) io.log }
+    ensures io {
+        (it : specs.linux.Appends (specs.linux.request "getrandom" [ length buffer_1.old, number_2 ] []) io.old io.new)
+        × specs.linux.Gave it.call [ (buffer_1.old, buffer_1.new) ] result
+    }
+{
+    let buffer_1_start = buffer_1.as_mut_ptr();
+    let buffer_1_size = buffer_1.len();
+    unsafe { raw::getrandom(buffer_1_start, buffer_1_size, number_2) }
+}
+
+/// `getrandom` with `GRND_NONBLOCK` (1), which Linux answers without waiting: with `EAGAIN` before its pool is ready.
+#[unconfined]
+pub fn read_random(buffer_1: &mut [u8], number_2: u32) -> isize
+    requires buffer_1 { 0 < length buffer_1.old }
+    requires nonblocking { number_2 % 2 ≡ 1 }
     ensures { specs.linux.Made (specs.linux.request "getrandom" [ length buffer_1.old, number_2 ] []) [ (buffer_1.old, buffer_1.new) ] result }
     panics_only_if { ⊥ }
     spec { λ run. limited_to (λ _ _ _. call_named "getrandom") this-clauses run }
@@ -5520,6 +5541,27 @@ pub fn poll(buffer_1: &mut [u8], number_2: u32, number_3: u32) -> isize
     requires buffer_1_not_empty { 0 < number_2 }
     requires buffer_1 { length buffer_1.old ≡ number_2 * 8 }
     requires buffer_1_form { specs.linux.AreUnanswered buffer_1.old }
+    ensures { specs.linux.Made (specs.linux.request "poll" [ number_2, number_3 ] [ buffer_1.old ]) [ (buffer_1.old, buffer_1.new) ] result }
+    panics_only_if { ⊥ }
+    spec { λ run. limited_to (λ _ _ _ _. call_named "poll") this-clauses run }
+
+    always io { specs.io.Own (specs.linux.Appends (specs.linux.request "poll" [ number_2, number_3 ] [ buffer_1.old ]) io.old) io.log }
+    ensures io {
+        (it : specs.linux.Appends (specs.linux.request "poll" [ number_2, number_3 ] [ buffer_1.old ]) io.old io.new)
+        × specs.linux.Gave it.call [ (buffer_1.old, buffer_1.new) ] result
+    }
+{
+    let buffer_1_start = buffer_1.as_mut_ptr();
+    unsafe { raw::poll(buffer_1_start, number_2, number_3) }
+}
+
+/// `poll` with a timeout of at least 0 and below 2 ^ 31 milliseconds, after which Linux answers.
+#[unconfined]
+pub fn wait_ready(buffer_1: &mut [u8], number_2: u32, number_3: u32) -> isize
+    requires buffer_1_not_empty { 0 < number_2 }
+    requires buffer_1 { length buffer_1.old ≡ number_2 * 8 }
+    requires buffer_1_form { specs.linux.AreUnanswered buffer_1.old }
+    requires bounded { number_3 < 2147483648 }
     ensures { specs.linux.Made (specs.linux.request "poll" [ number_2, number_3 ] [ buffer_1.old ]) [ (buffer_1.old, buffer_1.new) ] result }
     panics_only_if { ⊥ }
     spec { λ run. limited_to (λ _ _ _ _. call_named "poll") this-clauses run }

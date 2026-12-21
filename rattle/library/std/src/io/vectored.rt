@@ -262,6 +262,54 @@ fn write_with_options(
     decode(unsafe { intrinsics::pwritev2(file, buffers.as_ptr(), count, offset, 0, flags) })
 }
 
+/// `read_vectored_with` with `RWF_NOWAIT` (8) among the flags: Linux answers at once, with `EAGAIN` where it
+/// would wait for data and `EOPNOTSUPP` where the file can't promise not to, so total code may call it.
+#[unconfined]
+pub fn read_ready(
+    file: u32,
+    buffers: &mut [IoSliceMut<'_>],
+    offset: usize,
+    flags: u32,
+) -> result::Result<usize, Errno>
+    requires { flags < 0x200 × flags / 8 % 2 ≡ 1 }
+    ensures same_rooms { specs.vectored.AreSame buffers.old buffers.new }
+    ensures at_most { (count : ℕ) → result ≡ Ok count → count ≤ length (specs.vectored.contents buffers.old) }
+    panics_only_if { ⊥ }
+
+    always io { specs.io.Own (specs.io.Scatters "preadv2" file [ offset, 0, flags ] (specs.vectored.sizes (take 1024 buffers.old)) io.old) io.log }
+    ensures io {
+        (it : specs.io.Scatters "preadv2" file [ offset, 0, flags ] (specs.vectored.sizes (take 1024 buffers.old)) io.old io.new)
+        × specs.vectored.StartWith buffers.new it.call
+        × (result ≡ specs.io.decode Ok (λ error. Err (record { field-0 = error })) it.call.result)
+    }
+{
+    let count = usable(buffers.len());
+    decode(unsafe { intrinsics::preadv2(file, buffers.as_mut_ptr(), count, offset, 0, flags) })
+}
+
+/// `write_vectored_with` with `RWF_NOWAIT` (8) among the flags: Linux answers at once, with `EAGAIN` where it
+/// would wait for room and `EOPNOTSUPP` where the file can't promise not to, so total code may call it.
+#[unconfined]
+pub fn write_ready(
+    file: u32,
+    buffers: &[IoSlice<'_>],
+    offset: usize,
+    flags: u32,
+) -> result::Result<usize, Errno>
+    requires { flags < 0x200 × flags / 8 % 2 ≡ 1 }
+    ensures { (count : ℕ) → result ≡ Ok count → count ≤ length (specs.io.joined buffers.now) }
+    panics_only_if { ⊥ }
+
+    always io { specs.io.Own (specs.io.Gathers "pwritev2" file [ offset, 0, flags ] (take 1024 buffers.now) io.old) io.log }
+    ensures io {
+        (it : specs.io.Gathers "pwritev2" file [ offset, 0, flags ] (take 1024 buffers.now) io.old io.new)
+        × (result ≡ specs.io.decode Ok (λ error. Err (record { field-0 = error })) it.call.result)
+    }
+{
+    let count = usable(buffers.len());
+    decode(unsafe { intrinsics::pwritev2(file, buffers.as_ptr(), count, offset, 0, flags) })
+}
+
 pub(crate) fn usable(count: usize) -> usize
     ensures { result ≡ min 1024 count }
 {

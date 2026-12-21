@@ -1,0 +1,120 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Total code makes each call that Linux answers at once: it reads both clocks, asks for random bytes, waits a
+//! while for a descriptor, and reads and writes without waiting. Where Linux would wait, or the file can't promise
+//! not to, the answer is an error.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::io::{self, Errno, IoSlice, IoSliceMut};
+use std::os::linux;
+use std::random;
+use std::time::{Instant, SystemTime};
+
+ghost { from Rattle.std.specs.System.Linux use AreUnanswered };
+
+/// `RWF_NOWAIT`.
+const NOWAIT: u32 = 8;
+/// The offset of a call at the file's cursor.
+const AT_CURSOR: usize = usize::MAX;
+
+/// Whether both clocks answered.
+pub fn clocks_answer() -> bool
+    always io { ⊤ }
+{
+    Instant::checked_now().is_some() && SystemTime::checked_now().is_some()
+}
+
+/// Whether Linux gave 32 random bytes.
+pub fn random_answers() -> bool
+    always io { ⊤ }
+{
+    let mut bytes = [0u8; 32];
+    random::fill_ready(&mut bytes)
+}
+
+/// Waits up to `milliseconds` for the descriptor of `entry`, a `pollfd`, and gives `poll`'s answer.
+pub fn waits(entry: &mut [u8], milliseconds: u32) -> isize
+    requires entry { length entry.old ≡ 8 }
+    requires form { AreUnanswered entry.old }
+    requires finite { milliseconds < 2147483648 }
+    always io { ⊤ }
+{
+    linux::wait_ready(entry, 1, milliseconds)
+}
+
+/// Reads up to 16 bytes of `file` without waiting: their count, or the negated error.
+pub fn reads(file: u32) -> isize
+    always io { ⊤ }
+{
+    let mut bytes = [0u8; 16];
+    let mut buffers = [IoSliceMut::new(&mut bytes)];
+    answer(io::read_ready(file, &mut buffers, AT_CURSOR, NOWAIT))
+}
+
+/// Writes 4096 bytes to `file` without waiting: the count written, or the negated error.
+pub fn writes(file: u32) -> isize
+    always io { ⊤ }
+{
+    let bytes = [0u8; 4096];
+    let buffers = [IoSlice::new(&bytes)];
+    answer(io::write_ready(file, &buffers, AT_CURSOR, NOWAIT))
+}
+
+fn answer(it: Result<usize, Errno>) -> isize {
+    match it {
+        Ok(count) => if count < 4096 { count as isize } else { 4096 },
+        Err(Errno(code)) => -(code as isize),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clocks_answer, random_answers, reads, waits, writes};
+    use std::os::linux;
+
+    const EAGAIN: isize = -11;
+    const EOPNOTSUPP: isize = -95;
+    const POLLIN: u8 = 1;
+
+    #[test]
+    #[partial]
+    fn each_answers_at_once()
+        requires io { [] ≡ io.old }
+        always io { ⊤ }
+    {
+        assert!(clocks_answer());
+        assert!(random_answers());
+
+        let mut ends = [0u8; 8];
+        assert!(linux::pipe2(&mut ends, 0) == 0);
+        assert!(ends[1] == 0 && ends[2] == 0 && ends[3] == 0 && ends[5] == 0 && ends[6] == 0 && ends[7] == 0);
+        let input = ends[0] as u32;
+        let output = ends[4] as u32;
+
+        // Nothing has been written: the wait runs out, and a read gives EAGAIN.
+        let mut entry = [ends[0], 0, 0, 0, POLLIN, 0, 0, 0];
+        assert!(waits(&mut entry, 10) == 0);
+        assert!(reads(input) == EAGAIN);
+
+        // Filling the pipe ends in EAGAIN, not in a wait.
+        let mut last = writes(output);
+        let mut rounds = 0;
+        while last > 0 && rounds < 64 {
+            last = writes(output);
+            rounds += 1;
+        }
+        assert!(last == EAGAIN);
+
+        let mut entry = [ends[0], 0, 0, 0, POLLIN, 0, 0, 0];
+        assert!(waits(&mut entry, 10) == 1);
+        assert!(reads(input) == 16);
+
+        // A timer can't promise to answer at once, so Linux refuses the read.
+        let timer = linux::timerfd_create(1, 0);
+        assert!(0 <= timer && timer < 1024);
+        assert!(reads(timer as u32) == EOPNOTSUPP);
+    }
+}

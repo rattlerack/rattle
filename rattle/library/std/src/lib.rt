@@ -32,6 +32,7 @@ pub mod path;
 pub mod pin;
 pub mod prelude;
 pub mod process;
+pub mod random;
 pub mod rc;
 pub mod rt;
 mod shared;
