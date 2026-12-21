@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! The conditions of `cfg`. The target fixes all but `test`, `debug_assertions`, the features and those that the build names.
 
 use crate::Error;
@@ -88,6 +89,9 @@ pub struct Configuration {
     /// The other conditions that hold: a name, or a name and its value.
     pub options: Vec<(String, Option<String>)>,
     pub has_debug_assertions: bool,
+    /// Whether `as` keeps a number's low bits in every file, as it does in a `.rs` file, when the number doesn't
+    /// fit. Only a build that proves nothing says so.
+    pub has_lossy_casts: bool,
     /// The year of the edition that its `.rs` files are written for.
     pub edition: u16,
     /// What `env!` finds: each name, with its value.
@@ -111,6 +115,7 @@ impl Configuration {
             features: Vec::new(),
             options: Vec::new(),
             has_debug_assertions: true,
+            has_lossy_casts: false,
             edition: Configuration::NEWEST_EDITION,
             variables: Vec::new(),
             out_dir: None,

@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! What each step reads and writes.
 
 use crate::arguments::{Arguments, has_name};
@@ -501,6 +502,7 @@ fn load(
     session.find_tests_below();
     session.set_features(arguments.features_of(arguments.crate_name));
     session.set_debug_assertions(arguments.has_debug_assertions(arguments.crate_name));
+    session.set_lossy_casts(arguments.has_lossy_casts(arguments.crate_name));
     session.set_edition(arguments.edition_of(arguments.crate_name));
     session.set_variables(arguments.variables_of(arguments.crate_name));
     session.set_options(arguments.conditions_of(arguments.crate_name));

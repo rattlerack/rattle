@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Finding a crate's files. The module `a::b` is in `a/b.rt`, `a/b.rs` or `a/b/mod.rs`, beside the root,
 //! unless a `#[path]` says otherwise.
@@ -341,6 +342,11 @@ impl Session {
     /// The same holds here.
     pub fn set_debug_assertions(&mut self, are_on: bool) {
         self.configuration.has_debug_assertions = are_on;
+    }
+
+    /// And here.
+    pub fn set_lossy_casts(&mut self, are_on: bool) {
+        self.configuration.has_lossy_casts = are_on;
     }
 
     /// And here.
