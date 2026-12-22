@@ -7,6 +7,12 @@ and notices are in the folder that its entry names.
 RattleRack contributors have changed this folder since Anthropic released it. Each file that they changed says so, but for
 this one and those that can't hold a comment, which are the JSON files and the lock files.
 
+The Rattle Foundation contributors (https://github.com/rattle-foundation/rattle) wrote some of those changes, and the Open
+Rattle contributors (https://github.com/openrattleorg/rattle) others, under Apache-2.0. The files that they changed name them, those that
+they added have their header, and the history of this repository names the author and the original of each. Copyright 2026
+Rattle Foundation contributors, and Copyright 2026 Open Rattle contributors. Neither is affiliated with Anthropic PBC, with the other
+or with RattleRack, or endorses this.
+
 
 Ported or copied
 
