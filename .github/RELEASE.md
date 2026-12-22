@@ -40,23 +40,18 @@ and `checked-linux-x86_64.tar.gz`.
 
 `SHA256SUMS` lists these and every other asset.
 
-A published asset is never replaced. When assets are added, `SHA256SUMS` is the one file that is
-uploaded again: its new copy holds every line of the old one and the lines of the new assets, so a
+A published asset is never replaced. `SHA256SUMS` changes only by gaining the lines of assets added later, so a
 line once in it never changes.
 
-## How they are made
+## What they were built from
 
-The `bootstrap` workflow builds them: upstream's unmodified `rattle/bootstrap.sh` on GitHub's
-`ubuntu-latest` runner, and `bootstrap/pack-checked.sh` on this branch's adapter commit for
-`checked.tar.gz`. The `release` workflow, dispatched with the platform `linux-x86_64`, copies them to
-their platform names after checking their digests; it does not build them again. A run when the
-release already holds them changes nothing, and says so.
+The compiler and AnTT are what upstream's own, unmodified `rattle/bootstrap.sh` builds from upstream's commit.
+`checked-linux-x86_64.tar.gz` holds the proof results that `bootstrap/pack-checked.sh` recorded with them.
 
 ## Compilers of other commits
 
-The `bootstrap` workflow, dispatched with another commit of this fork as `commit`, bootstraps that
-commit's tree and publishes its compiler into the release `rattle-COMMIT12`, where `COMMIT12` is the
-commit's first 12 hexadecimal digits:
+The compiler of another commit of this fork, bootstrapped from that commit's tree, is in the release
+`rattle-COMMIT12`, where `COMMIT12` is the commit's first 12 hexadecimal digits:
 
     https://github.com/rattlerack/rattle/releases/download/rattle-COMMIT12/ASSET
 
@@ -65,7 +60,7 @@ commit's first 12 hexadecimal digits:
 | `rattle-linux-x86_64` | The compiler, a static executable for Linux on x86-64 with AVX2 |
 | `SHA256SUMS` | The SHA-256 of every other asset |
 | `LICENSE`, `NOTICE` | The commit's licence and notices |
-| `THIRD-PARTY-NOTICES.txt` | As above; the workflow refuses a commit whose `antt/Cargo.lock` or `antt/rust-toolchain.toml` differs from upstream's |
+| `THIRD-PARTY-NOTICES.txt` | As above |
 
 Such a release holds no AnTT and no proof results, and its digests are not compared with any earlier
 build. The same rules hold: nothing published is replaced.
