@@ -319,7 +319,6 @@ Such a program can get a verdict, which is about the code that runs.
 - Comparing two lists can give a literal in one the other's type, and not its default, as when both are `Cow`s or the right one's element type isn't known yet.
 - `needs_drop` is false of a `?Sized` parameter's stand-in.
 - A `Copy` closure that is `FnOnce` only by the supertrait of a `for<'a>` bound is taken for `FnMut`, so it keeps its state between calls.
-- An array pattern's variables are dropped from last to first, even after a `..`.
 - A `Display` impl's `fmt` is gathered whole before a writer sees it. So a writer that caps its output can't stop that impl from filling memory, and one that acts on each write, as an indenter does, gives other output.
 - If only later code shows an operand's type, as in `|x, y| x < y`, it gets the other's. So a later `Deref` coercion can pass over your impl for the two types. That goes for a value whose type comes from a cast to `*const _` too, in safe code as well.
 - If `w` has two impls of `AsRef`, `s.cmp(w.as_ref())` on a `&[u8]` can pick the other one.
@@ -330,7 +329,7 @@ Such a program can get a verdict, which is about the code that runs.
 - Any crate's macro may write `builtin # NAME`. With `option_env` or `with_tests`, the tokens after it count as the caller's own, so the macro can read or change the caller's variables.
 - A dependency can forge a test's entry, by exporting the name `__test_ID`.
 - If an argument changes a `&mut` through a raw pointer, a method that is called on it can get the new target. So can `+=` of a reference.
-- What is left of an array after a pattern is dropped from first to last, and a derived `==` compares fields in their written order.
+- What is left of an array after a pattern is dropped in an order that goes by the elements which that pattern moved. In rustc, those count too that another pattern of the function moves, even one that never runs. A derived `==` compares fields in their written order.
 - A cast between raw pointers doesn't give `_` the other side's target, so later code can decide it, and a copy, a read or a write can have another size.
 - A `move` closure can reborrow captured `&mut`s in place of moving them, if the first arm of a `match` or element of an array is coerced to a later one's type. It then isn't `FnOnce`, so its captures drop at its scope's end, and not in its call.
 - A `move` closure doesn't capture a value that it only matches by an arm like `_ | None`, where `_` comes first, or by a range that takes every value, such as `0..=255`, so that value drops later, with its first owner.
