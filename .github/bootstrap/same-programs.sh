@@ -1,0 +1,102 @@
+#!/bin/bash
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# same-programs.sh OLD NEW BASE WORK: fails unless two compilers write the same programs, byte for byte.
+#
+# OLD is a compiler, and BASE a checkout of the sources that it was bootstrapped from. NEW is the compiler to
+# compare with it. It runs in a checkout of NEW's sources, and WORK is an empty folder.
+#
+# First each compiles the compiler in BASE, at three levels. At O3, as the bootstrap's last stage does, that
+# has to give OLD itself. Then each compiles the test programs that need only the standard library, at five.
+# Only executables are compared, since every other file holds its compiler's hash.
+
+set -euo pipefail
+shopt -s inherit_errexit
+[ $# = 4 ] || { echo "usage: $0 OLD NEW BASE WORK" >&2; exit 2; }
+old=$(realpath "$1") new=$(realpath "$2") base=$(realpath "$3") work=$(realpath "$4")
+tree=$(cd "$(dirname "$0")/../.." && pwd)
+[ -z "$(ls -A "$work")" ] || { echo "error: $work is not empty" >&2; exit 2; }
+declare -A compiler=([old]=$old [new]=$new)
+
+echo "The compiler, from the sources of the old one"
+(
+  cd "$base/rattle"
+  source bootstrap/steps.sh
+  rm -rf build/stage{1..5} build/{old,new}-*
+  mkdir -p build/stage{1,2}
+  export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
+  build_antt --config profile.release.lto=false --config profile.release.codegen-units=16
+  generate_sources
+  compile_with_prover "$old" build/stage2
+  build_image
+  for name in old new; do
+    mkdir -p build/$name-{o3,dev,baseline}
+    optimize "${compiler[$name]}" build/$name-o3 -O3 --profile compiler/cli/rattle/profile.txt
+    optimize "${compiler[$name]}" build/$name-dev
+    compile "${compiler[$name]}" build/$name-baseline compiler/cli/rattle
+    for level in o3 dev baseline; do
+      link "${compiler[$name]}" build/$name-$level rattle --image $image
+      rm build/$name-$level/*.*
+    done
+  done
+  sha256sum "$old" build/{old,new}-*/rattle
+  cmp "$old" build/old-o3/rattle
+  for level in o3 dev baseline; do cmp build/{old,new}-$level/rattle; done
+)
+
+echo "The test programs"
+cd "$tree/rattle"
+source bootstrap/steps.sh
+library=core,os,access,heap,global,alloc,std
+
+# The files of each crate of the library that `rattle build` looks for beside its interface.
+build_library() {
+  local crate name dependency options below
+  for crate in $(crates library/std); do
+    name=$(name "$crate") options=(--library-crates $library --crate-name "$(name "$crate")") below=()
+    for dependency in $(dependencies "$crate"); do
+      dependency=$2/$(name "$dependency")
+      options+=(--interface "$dependency.rti" --codegen-interface "$dependency.rtc")
+    done
+    "$1" interface "${options[@]}" --codegen-output "$2/$name.rtc" --output "$2/$name.rti" "$(root "$crate")"
+    "$1" bodies "${options[@]}" --export-output "$2/$name.rtg" --output "$2/$name.rtb" "$(root "$crate")"
+    "$1" object --baseline "${options[@]}" --output "$2/$name.rto" "$(root "$crate")"
+    for dependency in $(crates "$crate"); do
+      [ "$dependency" = "$crate" ] || below+=("$2/$(name "$dependency").rtb")
+    done
+    "$1" object -O3 --library-crates $library --crate-name "$name" --output "$2/$name.rts" "$2/$name.rtb" "${below[@]}"
+  done
+}
+
+# build_program NAME LEVEL ROOT
+build_program() {
+  local crate crates=() program
+  program=$(tr / _ <<< "${3#tests/}")$(tr -d ' ' <<< "$2")
+  for crate in ${library//,/ }; do crates+=("$crate=$work/$1/$crate.rti"); done
+  "$work/$1.rattle" build --unproved $2 --threads 1 --library-crates $library --crate-name program \
+    --output "$work/$1/programs/$program" "${crates[@]}" "program=$3,core,std" \
+    > "$work/$1/programs/$program.log" 2>&1 || rm -f "$work/$1/programs/$program"
+}
+export -f build_program
+export work library
+
+levels=(--baseline "" "--fuel 0" -O3 "-O3 --whole-program")
+for name in old new; do
+  mkdir -p "$work/$name/programs"
+  install "${compiler[$name]}" "$work/$name.rattle"
+  build_library "${compiler[$name]}" "$work/$name"
+  for root in $(find tests/{library,first_programs,language,dialect,panic} -name 'main.r[ts]' | sort); do
+    for level in "${levels[@]}"; do printf '%s\0' $name "$level" "$root"; done
+  done | xargs -0 -P "$(nproc)" -n 3 bash -c 'build_program "$@"' -
+done
+
+# A program that needs more than the library is refused by both.
+status=0 same=0
+while read -r file; do
+  if cmp "$work"/{old,new}/programs/"$file"; then same=$((same + 1)); else status=1; fi
+done < <(cd "$work" && find {old,new}/programs -type f ! -name '*.log' -printf '%f\n' | sort -u)
+echo "$same executables are the same, of $(find "$work/old/programs" -type f ! -name '*.log' | wc -l) that the old compiler makes"
+# So a mistake in this script can't pass as programs that are all refused.
+[ $same -ge 700 ] || { echo "error: at least 700 were expected" >&2; status=1; }
+exit $status

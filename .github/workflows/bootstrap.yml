@@ -10,6 +10,9 @@
 # The result must not depend on the folder that it is built in. So `rest` runs in two folders, `antt` builds
 # AnTT in another than `first` does, and `compare` fails if any two differ or hold a path of their machine.
 #
+# Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
+# programs that the two compilers write, which have to be the same bytes (same-programs.sh).
+#
 # It publishes nothing. It runs only when dispatched, so no push starts one.
 
 name: bootstrap
@@ -20,12 +23,16 @@ on:
       threads:
         description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
         default: "4"
+      from:
+        description: The release whose compiler to start from, such as rattle-4c4fc398e1ef, or nothing for a whole bootstrap
+      from_sources:
+        description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
 
 permissions:
   contents: read
 
 concurrency:
-  group: bootstrap-${{ github.ref }}
+  group: bootstrap-${{ github.ref }}-${{ inputs.from }}
   cancel-in-progress: false
 
 defaults:
@@ -38,7 +45,91 @@ env:
   CARGO_BUILD_JOBS: ${{ inputs.threads }}
 
 jobs:
+  from:
+    if: inputs.from != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LOGS: ${{ github.workspace }}/logs
+    steps:
+      - name: Record the job's start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Take the published compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: src/.github/bootstrap/take-compiler.sh "$FROM" given
+      - name: Bootstrap from it
+        working-directory: src/rattle
+        run: |
+          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/from" $((JOB_START + 170 * 60)) -- \
+            ./bootstrap.sh "$GITHUB_WORKSPACE/given/rattle-linux-x86_64"
+          mkdir "$GITHUB_WORKSPACE/built"
+          install build/rattle "$GITHUB_WORKSPACE/built"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built-from
+          path: built
+          if-no-files-found: error
+      - name: Try what it says of targets
+        working-directory: src/rattle
+        run: RATTLE=build/rattle tests/config/target.sh "$RUNNER_TEMP/target"
+      - name: Say how it went
+        if: always()
+        run: src/.github/bootstrap/report.sh "$LOGS/from"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-from
+          path: logs
+
+  same-programs:
+    needs: from
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/checkout@v4
+        with:
+          path: base
+          ref: ${{ inputs.from_sources }}
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-from
+          path: built
+      - name: Compare the programs of both compilers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          src/.github/bootstrap/take-compiler.sh "$FROM" given
+          chmod +x built/rattle
+          mkdir work
+          src/.github/bootstrap/same-programs.sh given/rattle-linux-x86_64 built/rattle base work 2>&1 | tee same-programs.log
+          tail -n 12 same-programs.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-same-programs
+          path: |
+            same-programs.log
+            work/*/programs/*.log
+
   first:
+    if: inputs.from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -74,6 +165,7 @@ jobs:
           path: logs
 
   antt:
+    if: inputs.from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
