@@ -115,6 +115,7 @@ mod _ {draft : Draft} (more : Code) (valid : IsValid draft)
                   length-linked_bytes code.detours (at.base + start) at.image more inside);
               is_whole = (code.is_whole,
                   subst⁻¹ (λ p. IsWhole p (length more.bytes)) placed.same_processor is_whole);
+              stubs_are_x86 = code.stubs_are_x86;
               has_text = code.has_text;
               reaches =
                   arrive_shifted at.image code.detours at.base more.relocations start code.reaches;

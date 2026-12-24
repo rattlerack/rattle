@@ -12,7 +12,7 @@ from Rattle.assembler.specs.Loaded use IsUserAddress, displace
 from Rattle.assembler.specs.Machine use
     Core, bit, compared, is_known, negate, set_flags, set_register, source_word, test, wrap
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
-from Rattle.object.types use X86_64, processor-Processor as Processor
+from Rattle.object.types use Aarch64, X86_64, processor-Processor as Processor
 from Rattle.x64_refinement.specs.Instructions use
     AboveOrEqual, Condition, Equal, Jump, NotEqual, Rax, Rcx, Rdx, Rsi
 from Rattle.x64_refinement.specs.Internal.Codegen use word_at, word_source
@@ -63,14 +63,17 @@ one_jump {at} (distance, code, _) =
 one_more_jump : (p : Processor) (count : ℕ)
     → jump_size p * suc count ≡ jump_size p * count + jump_size p
 one_more_jump X86_64 _ = omega
+one_more_jump Aarch64 _ = omega
 
 no_jumps : (p : Processor) → jump_size p * 0 ≡ 0
 no_jumps X86_64 = refl
+no_jumps Aarch64 = refl
 
 lands_at : (p : Processor) (rax entry to table : ℕ)
     → (rax ≡ entry) × (table ≡ to) × (to + jump_size p * entry < 2 ^ 47)
     → wrap (wrap (rax * jump_size p) + table + 0) ≡ to + jump_size p * entry
 lands_at X86_64 _ _ _ _ are = omega only are
+lands_at Aarch64 _ _ _ _ are = omega only are
 
 mod _ (at : Placement) (labels : ℕ → Label) (from : ℕ) where
   entries_size : (count to : ℕ)

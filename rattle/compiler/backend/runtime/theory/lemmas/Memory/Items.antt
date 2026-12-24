@@ -623,7 +623,10 @@ mod _ (mapped : Mapped) where
       let HasText = λ (all : List (Relocation Symbol)).
         Assembled.HasText linked_of.text base (relocate address_of base all code.bytes) in
       let has_text : HasText code.relocations =
-        rw (relocate-shift mapped.program.base offset start code.relocations code.bytes) (record {
+        rw
+          (relocate-shift mapped.program.base offset start code.relocations code.bytes
+            mapped.program.has_bounds.is_aligned.0)
+          (record {
           in_user_space = omega only (is_low, relocated, mapped.program.has_bounds.in_user_space);
           byte = λ i below.
               let address = mapped.program.base + start + i in
@@ -640,6 +643,7 @@ mod _ (mapped : Mapped) where
       record {
         detours = λ _. none;
         is_whole = (omega only, omega only);
+        stubs_are_x86 = λ _ _ _. refl;
         is_inside = omega only (is_low, strings_are_placed);
         has_text = subst⁻¹ HasText (all_direct base code.relocations) has_text;
         reaches = λ k default is_index near _.

@@ -55,7 +55,7 @@ from std.Bool use Bool, cond, false, true
 from std.List use List, [], map, ◌++◌, ◌∷◌
 from std.Logic use inl, inr, ◌≢◌, ◌⊎◌
 use std.Option as Maybe
-from std.Option use none, some, some as Some
+from std.Option use none, none-ne-some, some, some as Some
 from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
 abbrev nowhere : Processor → Linked
@@ -79,6 +79,7 @@ from_empty same at placed =
       is_loaded = record {
         detours = λ _. none;
         is_whole = (placed.is_loaded.is_whole.0, nothing_is_whole at.image.processor);
+        stubs_are_x86 = λ _ _ never. absurd (none-ne-some _ never);
         is_inside = omega only inside;
         has_text = record {
           in_user_space = omega only (inside, at.image.in_user_space);

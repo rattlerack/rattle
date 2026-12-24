@@ -61,6 +61,7 @@ pub nothing_first :
 nothing_first record { bytes = []; relocations = [] } second _ _ = λ linked address _ loaded.
     (record {
       is_whole = (loaded.is_whole.0, nothing_is_whole linked.processor);
+      stubs_are_x86 = loaded.stubs_are_x86;
       detours = loaded.detours;
       is_inside = omega only loaded.is_inside;
       has_text = record {

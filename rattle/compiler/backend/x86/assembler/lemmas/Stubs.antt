@@ -224,6 +224,7 @@ mod _ (image : Linked) (base : ℕ) where
         is_whole =
             subst⁻¹ (λ p. IsWhole p base × IsWhole p (length code.bytes)) is_x86
               (omega only, omega only);
+        stubs_are_x86 = λ _ _ _. is_x86;
         has_text =
             subst⁻¹ (HasText image.text base) (relocate_alike detours start all code.bytes lead)
               parts.0;

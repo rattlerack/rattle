@@ -10,6 +10,7 @@ pub mod Appends
 pub mod Symbols
 pub mod Bytes
 pub mod Lengths
+pub mod Arm64
 pub mod Units
 pub mod Detours
 pub mod AtOnce
