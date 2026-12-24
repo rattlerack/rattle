@@ -1,9 +1,16 @@
+load("//bazel:proofs.bzl", "rattle_logic")
 load("//bazel:rules.bzl", "rattle_library")
 load("//tests:defs.bzl", "theorem_test")
 
+rattle_logic(
+    name = "logic",
+    base = "//compiler:backend_logic",
+    libraries = {"//compiler/backend/arm64/model": "Arm64"},
+)
+
 rattle_library(
     name = "arm64_performs",
-    logic = "//compiler/backend/arm64/theory:logic",
+    logic = ":logic",
     proves_on_build = False,
     threads = 8,
     deps = [
