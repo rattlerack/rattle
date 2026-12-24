@@ -69,14 +69,16 @@ same_locals (first ∷ rest) = ap (λ ids. local_id (symbol_of first) ++ ids) (s
 
 still_meets :
     (code : Code) (fragment : Fragment) → Meets code fragment → Meets (with_stubs code) fragment
-still_meets code _ meets image base loaded = meets image base (without_stubs code loaded)
+still_meets code _ meets image base is_x86 loaded =
+    meets image base is_x86 (without_stubs code is_x86 loaded)
 
 was_loaded : {executable : Executable} {address : ℕ} {targets : List Target} (code : Code)
     → IsLoadedAt executable address (with_stubs code) targets
     → IsLoadedAt executable address code targets
 was_loaded code it = record {
   linked = it.linked;
-  is_loaded = without_stubs code it.is_loaded;
+  is_x86 = it.is_x86;
+  is_loaded = without_stubs code it.is_x86 it.is_loaded;
   reads_text = it.reads_text;
   are_defined = it.are_defined;
 }
@@ -157,7 +159,7 @@ mod _ (old : List Definition) {new : List Definition} (is_new : new ≡ map stub
           record {
             runs = λ linked x86 program declared calls needs symbols loaded.
                 (optimized.1).runs linked x86 program declared calls needs symbols
-                  (without_stubs was.body.code loaded);
+                  (without_stubs was.body.code x86.is_x86 loaded);
           })
     ];
     has_tables = was.has_tables;
@@ -189,7 +191,7 @@ mod _ (old : List Definition) {new : List Definition} (is_new : new ≡ map stub
           record {
             runs = λ linked x86 suits is_absent same no_thunk no_needs loaded.
                 own.runs linked x86 suits is_absent same no_thunk no_needs
-                  (without_stubs it.code loaded);
+                  (without_stubs it.code x86.is_x86 loaded);
           })
     ];
     makes_no_system_call = was.makes_no_system_call;

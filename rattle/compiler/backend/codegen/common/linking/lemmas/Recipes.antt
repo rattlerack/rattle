@@ -89,12 +89,13 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
           (executable_of (loaded_for source choices mapped space) choices.tables (items mapped))
       → Loads (loaded_for source choices mapped space) choices.tables (items mapped)
   loads_tables holds built_in built_in_words = record {
+    is_x86 = refl;
     is_placed = is_placed;
     cache_fits = omega only (tables_fit mapped space is_space, is_space.has_tables);
     depth_fits = fits.depth_fits;
     is_mapped = omega only mapped.program.has_bounds.is_above_null;
     has_text = λ address n found.
-        (image_has_code mapped space (symbols_in choices mapped) address n found).0;
+        ((image_has_code mapped space (symbols_in choices mapped)).1 address n found).0;
     code = λ _ _. is_loaded mapped;
     are_apart = λ _ _ _ _. are_apart mapped;
     are_aligned = λ _ _ it. elim (has_item mapped (is_item mapped it)).starts_a_slot [

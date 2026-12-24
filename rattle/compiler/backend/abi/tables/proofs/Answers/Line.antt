@@ -69,7 +69,8 @@ line-add_all-loop-line-preserved known =
                       Appends known.loop-line.asm known.borrow-add.new
                         (IsListed known.args.config bound line))
                     line-item known.add.ensures.appends));
-          size = omega only (line-holds.size, known.add.ensures.size);
+          size = (known.add.ensures.size.0 ∙ line-holds.size.0,
+              omega only (line-holds.size, known.add.ensures.size));
           made = omega only (line-holds.made, known.add.ensures.made);
           awaits = known.add.ensures.awaits (drop (line-loop.index + 1) lines) (
               subst
@@ -123,7 +124,8 @@ line-name_all-loop-position-preserved known =
       fits = omega only (is_next, is_end, before.fits);
       room = known.name.ensures.room;
       appends = nothing_twice before.appends known.name.ensures.appends;
-      size = omega only (before.size, known.name.ensures.size);
+      size = (known.name.ensures.size.0 ∙ before.size.0,
+          omega only (before.size, known.name.ensures.size));
       named = subst⁻¹ (HasNamed _ _ _) splits (
           known.name.ensures.named (drop (position + 1) lines)
             (subst (λ rest. are_distinct (binds rest) ≡ true) splits

@@ -6,7 +6,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Loaded use HasText, IsLoaded, Linked
 from Rattle.object.specs.Code use Code
-from Rattle.object.types use symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, symbol-Symbol as Symbol
 from RattleLanguage.Options use bind
 from RattleLanguage.Syntax use FunctionId, StaticId, TypeId
 from RattleLanguage.Types use Declarations, instance_of, no_args
@@ -50,6 +50,7 @@ address_for executable (a_static id) = executable.static_address id
 pub record IsLoadedAt (executable : Executable) (address : ℕ) (code : Code) (targets : List Target)
     : Type 0 where
   pub linked : Linked
+  pub is_x86 : linked.processor ≡ X86_64
   pub is_loaded : IsLoaded linked address code
   pub reads_text :
       (at n : ℕ) → HasText linked.text at [ n ] → linked.start ≤ at → executable.byte at ≡ some n
