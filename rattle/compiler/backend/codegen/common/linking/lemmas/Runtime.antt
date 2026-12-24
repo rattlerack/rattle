@@ -221,7 +221,7 @@ any_of_both first second (_ ∷ rest) holds =
     let more = any_of_both first second rest in grind_qf only (holds, more)
 
 mod _ (linked : Linked) (chip : Chip) (follows : Follows chip) (given_linking : Linking)
-    (setting : Setting) (has_code : HasCode setting.image linked)
+    (setting : Setting) (has_code : HasCode chip.processor setting.image linked)
     (runtime : HasRuntime given_linking.executable linked setting)
     (same_bytes : given_linking.executable.byte ≡ setting.image.bytes)
     (given : HasLinkedTables (with_cache given_linking runtime.is_linked) linked setting) where

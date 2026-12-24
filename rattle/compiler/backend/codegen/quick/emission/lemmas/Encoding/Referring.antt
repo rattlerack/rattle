@@ -4,7 +4,7 @@
 -- A line that names a symbol reaches it directly, or by a stub.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.assembler.specs.Follows use HasCode
+from Rattle.assembler.specs.Follows use HoldsText
 from Rattle.assembler.specs.Loaded use HasStub, Linked, Reaches, through
 from Rattle.flat_emission.specs.Lemmas.Encoding.Laying use has_front
 from Rattle.flat_emission.specs.Lemmas.Encoding.Reaching use Has, goes_near
@@ -47,7 +47,7 @@ field_is_near (address_of _ _) = refl
 field_is_near _ = refl
 
 mod _ (label : ℕ → ℕ) (IsAhead : ℕ → Type 0) (host : Host) (image : Image) (linked : Linked)
-    (version : IsVersion3 host) (has_code : HasCode image linked) (start : ℕ)
+    (version : IsVersion3 host) (has_code : HoldsText image linked) (start : ℕ)
     (symbol : Symbol) where
   goes_to : (line : Line) (next to : ℕ)
       → referent_of line ≡ some symbol

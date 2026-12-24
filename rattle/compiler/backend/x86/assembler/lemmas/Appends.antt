@@ -436,6 +436,13 @@ mod _ (draft : Draft) (opcode : List ℕ) where
   length-with_placeholder =
       omega (length-append with_opcode.code.bytes (little_endian 4 0), length-little_endian 4 0)
 
+pub valid_with_placeholder : {draft : Draft} (op : RelativeOp)
+    → IsValid draft
+    → IsValid (with_placeholder draft (opcode_for draft.processor op))
+valid_with_placeholder {draft} op valid =
+    valid_with_word 0 (
+      valid_with_bytes _ (Units.opcode_is_whole draft.processor op) valid)
+
 mod _ {draft : Draft} (opcode : List ℕ) (is_whole : IsWhole draft.processor (length opcode))
     (valid : IsValid draft) where
   valid_with_opcode : IsValid (with_opcode draft opcode)
