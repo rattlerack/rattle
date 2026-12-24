@@ -50,14 +50,31 @@ require_same_crates() {
     ../antt/Cargo.lock "$1" >&2 || { echo "error: $1 has crates that antt's lock file lacks" >&2; exit 1; }
 }
 
-# build_antt OPTION... Cargo runs in antt's folder, which chooses the toolchain.
-# Its copy of antt's lock file changes only in the allocator.
+# Cargo hashes a crate's path into its symbols, and that path is relative only inside the workspace. So this
+# folder is antt's workspace, by links, with the allocator inside it. Otherwise antt would differ with the
+# folder that it is built in.
+lay_out_antt() {
+  local file
+  rm -rf build/cargo/{antt,antt-lock}
+  mkdir -p build/cargo/{antt,antt-lock}
+  for file in ../antt/*; do ln -s "../../../../antt/${file##*/}" build/cargo/antt; done
+  ln -s ../../../bootstrap/image/for-antt build/cargo/antt/allocator
+  # antt's stamp has the lock file beside its manifest. This copy changes in the allocator, so it lies apart.
+  install -m 644 ../antt/Cargo.lock build/cargo/antt-lock/Cargo.lock
+}
+
+# cargo_for_antt COMMAND OPTION... Cargo runs in that folder, whose toolchain file is antt's.
+cargo_for_antt() {
+  env -C build/cargo/antt cargo "$1" --target $musl "${@:2}" \
+    --config "resolver.lockfile-path='$PWD/build/cargo/antt-lock/Cargo.lock'" \
+    --config "patch.crates-io.mimalloc.path='allocator'"
+}
+
+# build_antt OPTION... The executable names its sources by paths that don't depend on the machine.
 build_antt() {
-  install -D -m 644 ../antt/Cargo.lock build/cargo/antt/Cargo.lock
-  env -C ../antt cargo build --release --package antt --target $musl "$@" \
-    --config "resolver.lockfile-path='$PWD/build/cargo/antt/Cargo.lock'" \
-    --config "patch.crates-io.mimalloc.path='$PWD/bootstrap/image/for-antt'"
-  require_same_crates build/cargo/antt/Cargo.lock
+  lay_out_antt
+  cargo_for_antt build --release --package antt -Ztrim-paths --config 'profile.release.trim-paths="all"' "$@"
+  require_same_crates build/cargo/antt-lock/Cargo.lock
   install -D build/cargo/$musl/release/antt build/cargo/release/antt
 }
 
