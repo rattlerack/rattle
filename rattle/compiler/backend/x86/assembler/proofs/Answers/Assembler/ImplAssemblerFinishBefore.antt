@@ -18,20 +18,20 @@ pub assembler-impl-Assembler-finish_before-returns-clause-meets :
 assembler-impl-Assembler-finish_before-returns-clause-meets known =
     IfOk_weaken known.finish-2.result
       {P = λ code.
-        {p : Processor} (All : Fragment)
+        (p : Processor) (All : Fragment)
         → Appends (empty_for p) known.borrow-append.new All
         → MeetsOn p code All}
       {Q = λ code.
-        {p : Processor} (First Rest : Fragment)
+        (p : Processor) (First Rest : Fragment)
         → Appends (empty_for p) known.args.self.old First
         → Appends (empty_for p) known.args.rest.now Rest
         → MeetsOn p code (First ▹ Separately Rest)}
       known.finish-2.ensures.meets
-      λ _ meets {p} _ Rest first rest. meets _ (
+      λ _ meets p _ Rest first rest. meets p _ (
         let is_for : known.borrow-append.new.processor ≡ p =
           known.append.ensures.appends.same_processor ∙ first.same_processor in
         first
         ▸ separately known.in_ok-finish.field-0 Rest
             (subst⁻¹ (λ q. MeetsOn q known.in_ok-finish.field-0 Rest) is_for
-              ((rw known.in_ok-finish.is at known.finish.ensures).meets Rest rest))
+              ((rw known.in_ok-finish.is at known.finish.ensures).meets p Rest rest))
             known.append.ensures.appends)

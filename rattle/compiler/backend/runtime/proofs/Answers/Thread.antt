@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Thread {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod Spawn
@@ -102,7 +103,7 @@ thread-run_program-returns-clause-appends known =
 
 pub thread-start-returns : goal.thread-start-returns-goal
 thread-start-returns known =
-    known.finish_short.ensures.meets
+    known.finish_short.ensures.meets X86_64
       (StartCode known.args.has_clock known.args.main known.args.stack known.args.tables
         known.args.reserve (FillsTables known.args.fills.now.ids known.args.fills.now.holes))
       (rw (← known.new-asm.ensures.value) (

@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Report {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
@@ -10,7 +11,7 @@ from Rattle.runtime.specs.Routines use ReportCode
 from std.Path use refl
 
 pub report-code-returns : goal.report-code-returns-goal
-report-code-returns known = known.finish_short.ensures.meets ReportCode (
+report-code-returns known = known.finish_short.ensures.meets X86_64 ReportCode (
     rw (← known.new-asm.ensures.value) (
       (rw known.at.ensures.value at known.emit.ensures.appends)
       ▸ (rw known.at-2.ensures.value at known.emit-2.ensures.appends)

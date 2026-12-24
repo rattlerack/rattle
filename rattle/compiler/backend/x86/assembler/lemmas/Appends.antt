@@ -640,13 +640,13 @@ mod _ {draft : Draft} (valid : IsValid draft) (here : ℕ) where
 pub finished_meets : {draft : Draft} (fragment : Fragment)
     → IsValid draft
     → length draft.code.bytes < 2 ^ 31
-    → {p : Processor} → Appends (empty_for p) draft fragment
+    → (p : Processor) → Appends (empty_for p) draft fragment
     → MeetsOn p
         (record draft.code {
           bytes = relocate (label_offset draft.labels) 0 draft.jumps draft.code.bytes;
         })
         fragment
-finished_meets {draft} fragment valid is_short appends image base same loaded =
+finished_meets {draft} fragment valid is_short p appends image base same loaded =
     let offset = label_offset draft.labels in
     let size = length-relocate offset 0 draft.jumps draft.code.bytes valid.jumps in
     let has_label : HasLabels image base offset = λ label.

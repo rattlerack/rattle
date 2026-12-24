@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Thunks {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 pub mod Thunk
@@ -38,7 +39,7 @@ thunks-assemble-returns-clause-has_bytes known =
 
 pub thunks-assemble-returns-clause-meets : goal.thunks-assemble-returns-clause-meets-goal
 thunks-assemble-returns-clause-meets known = λ plan starts may_build suits covered.
-    (rw known.in-Ok.is at known.finish-code.ensures).meets _ (
+    (rw known.in-Ok.is at known.finish-code.ensures).meets X86_64 _ (
       opens_frame (plan_of plan known.args.function.now known.args.layouts.now)
         (rw known.take-body.ensures.value.0 at known.open_frame.ensures.appends)
       ▸ known.save_words.ensures.appends (shaped plan known.args.layouts.now)

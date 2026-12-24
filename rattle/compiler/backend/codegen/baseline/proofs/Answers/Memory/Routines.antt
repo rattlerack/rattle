@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Routines {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod CopyRoutine
@@ -61,7 +62,7 @@ memory-routines-all_bytes-returns-clause-appends known = grind (usual, appending
 pub memory-routines-compare_routine-returns : goal.memory-routines-compare_routine-returns-goal
 memory-routines-compare_routine-returns known =
     let made = rw known.new-asm.ensures.value at known.new_label-blocks.ensures.appends in
-    known.finish_short.ensures.meets CompareRoutine (
+    known.finish_short.ensures.meets X86_64 CompareRoutine (
       with_label _ known.label-to_blocks.result made (
         with_label _ known.label-to_words.result known.new_label-words.ensures.appends (
           with_label _ known.label-to_differ.result known.new_label-differ.ensures.appends (
@@ -88,7 +89,7 @@ memory-routines-compare_routine-returns known =
 pub memory-routines-fill_routine-returns : goal.memory-routines-fill_routine-returns-goal
 memory-routines-fill_routine-returns known =
     let first = rw known.new-asm.ensures.value at known.emit.ensures.appends in
-    known.finish_short.ensures.meets FillRoutine
+    known.finish_short.ensures.meets X86_64 FillRoutine
       (first ▸ known.emit-2.ensures.appends ▸ known.all_bytes.ensures.appends)
 
 pub memory-routines-if_block_fits-returns-clause-appends :

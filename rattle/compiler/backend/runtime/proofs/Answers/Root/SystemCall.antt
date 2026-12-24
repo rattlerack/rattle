@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod SystemCall {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
@@ -27,7 +28,7 @@ system_call-returns known =
             let is_not : is_clock ≡ false = grind_qf only w.if-number-eq228.is in
             rw (w.asm-is, is_not) appends_nothing
       ] in
-    let meets = known.finish_short.ensures.meets Code (
+    let meets = known.finish_short.ensures.meets X86_64 Code (
       rw (← known.new-asm.ensures.value) (
         tries ▸ known.clear_if_odd.ensures.appends ▸ known.clear_if_odd-2.ensures.appends
         ▸ known.clear_if_odd-3.ensures.appends ▸ known.clear_if_odd-4.ensures.appends

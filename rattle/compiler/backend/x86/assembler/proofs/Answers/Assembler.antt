@@ -71,9 +71,9 @@ assembler-impl-Assembler-copy_out-returns-clause-meets known =
     rw (known.fields_of-self.is, known.new.ensures.value, known.with_jumps-bytes.ensures.value,
         known.copied.ensures.value, known.copied-2.ensures.value, known.deref.ensures.value,
         known.deref-2.ensures.value, known.deref-3.ensures.value, known.deref-4.ensures.value)
-      λ fragment.
+      λ p fragment.
         finished_meets fragment known.invariant_of-self.invariant.0
-          (rw known.fields_of-self.is at known.requires.short)
+          (rw known.fields_of-self.is at known.requires.short) p
 
 pub assembler-impl-Assembler-emit-returns-clause-appends :
     goal.assembler-impl-Assembler-emit-returns-clause-appends-goal

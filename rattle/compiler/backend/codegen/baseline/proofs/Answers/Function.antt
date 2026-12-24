@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Function {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 pub mod ImplCodegenAEnter
@@ -165,7 +166,7 @@ function-compile_with-returns-clause-is_compiled known =
       record {
         plan = plan;
         meets =
-            (rw known.in-Ok.is at known.finish_before-code.ensures).meets
+            (rw known.in-Ok.is at known.finish_before-code.ensures).meets X86_64
               (PrologueCode plan known.args.id) Rest
               (subst
                 (λ draft.
@@ -195,5 +196,6 @@ function-compile_with-returns-clause-has_bytes known =
       (subst⁻¹ (λ draft. Appends known.borrow-enter-2.new.asm draft (Is Instruction.Ud2)) is_body
         known.emit.ensures.value.1)
       (refl, (rw known.in-Ok.is at known.finish_before-code.ensures).same_processor)
-      (rw known.in-Ok.is at known.finish_before-code.ensures).meets
+      ((rw known.in-Ok.is at known.finish_before-code.ensures).meets
+        known.borrow-prologue.new.asm.processor)
       known.relocations.ensures.are_inside

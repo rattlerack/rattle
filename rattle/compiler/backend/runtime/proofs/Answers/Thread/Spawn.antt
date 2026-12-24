@@ -1,6 +1,7 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Spawn {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
@@ -9,7 +10,7 @@ use Rattle.runtime.crate.needs {𝓁} as goal
 from Rattle.runtime.specs.Routines use SpawnCode
 
 pub thread-spawn-returns : goal.thread-spawn-returns-goal
-thread-spawn-returns known = known.finish_short.ensures.meets (SpawnCode known.args.reserve) (
+thread-spawn-returns known = known.finish_short.ensures.meets X86_64 (SpawnCode known.args.reserve) (
     rw (← known.new-asm.ensures.value) (
       with_label _ known.label-to_child.result known.new_label-child.ensures.appends (
         with_label _ known.label-to_clone_failed.result known.new_label-clone_failed.ensures.appends

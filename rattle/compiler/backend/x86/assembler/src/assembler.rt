@@ -229,7 +229,7 @@ impl Assembler {
         ensures meets {
             IfOk result
               λ code.
-                {p : Processor} (fragment : Fragment)
+                (p : Processor) (fragment : Fragment)
                 → Appends (empty_for p) self.now fragment
                 → MeetsOn p code fragment
         }
@@ -255,7 +255,7 @@ impl Assembler {
         requires complete { IsComplete self.now }
         requires short { size_of self.now ≤ MAX_OFFSET / 4 }
         ensures meets {
-            {p : Processor} (fragment : Fragment)
+            (p : Processor) (fragment : Fragment)
             → Appends (empty_for p) self.now fragment
             → MeetsOn p result fragment
         }
@@ -275,7 +275,7 @@ impl Assembler {
         requires bound { All (λ jump. IsBoundIn self.now.labels jump.target) self.now.jumps }
         requires short { length self.now.code.bytes < 2 ^ 31 }
         ensures meets {
-            {p : Processor} (fragment : Fragment)
+            (p : Processor) (fragment : Fragment)
             → Appends (empty_for p) self.now fragment
             → MeetsOn p result fragment
         }
@@ -296,7 +296,7 @@ impl Assembler {
         requires { IsComplete self.old × IsComplete rest.now }
         ensures same_processor { IfOk result λ _. rest.now.processor ≡ self.old.processor }
         ensures meets {
-            IfOk result λ code. {p : Processor} (First Rest : Fragment)
+            IfOk result λ code. (p : Processor) (First Rest : Fragment)
               → Appends (empty_for p) self.old First
               → Appends (empty_for p) rest.now Rest
               → MeetsOn p code (First ▹ Separately Rest)
