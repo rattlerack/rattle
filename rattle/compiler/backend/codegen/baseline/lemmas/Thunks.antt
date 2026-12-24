@@ -49,8 +49,8 @@ pub meets_less : {it : Code} {Strong Weak : Fragment}
     → Meets it Strong
     → ((at : Placement) (from to : ℕ) → Strong at from to → Weak at from to)
     → Meets it Weak
-meets_less meets implies image base is_loaded =
-    let strong = meets image base is_loaded in
+meets_less meets implies image base is_x86 is_loaded =
+    let strong = meets image base is_x86 is_loaded in
     record {
       offset = strong.offset;
       has_label = strong.has_label;

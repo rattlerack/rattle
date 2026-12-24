@@ -11,8 +11,8 @@ use Rattle.goal_lemmas.specs.Loops as loops
 use Rattle.runtime.crate.needs {𝓁} as goal
 from Rattle.runtime.specs.Routines use FillsHole, FillsHoles, StartsItem, StartsItems
 from RattleLemmas.Proofs.Lists.Parts use drop_next
-from RattleLemmas.Proofs.Rules use common_steps
-from std.List use ◌∷◌
+from native.List use drop_of_length-le
+from std.List use [], ◌∷◌
 from std.Path use subst, subst⁻¹, ◌≡◌
 
 pub fills-fill_all-loop-hole-preserved : goal.fills-fill_all-loop-hole-preserved-goal
@@ -59,7 +59,23 @@ fills-start_all-loop-id-preserved known =
         }
 
 pub fills-fill_all-returns-clause-appends : goal.fills-fill_all-returns-clause-appends-goal
-fills-fill_all-returns-clause-appends known = grind (usual, common_steps, appends_nothing)
+fills-fill_all-returns-clause-appends known =
+    let hole-same : known.into_iter.result ≡ known.args.holes.now = grind_qf in
+    let hole-loop = known.loop-hole.invariant in
+    let hole-ended : known.loop-hole.hole-iterator ≡ [] = grind usual in
+    rw known.end-asm (
+      hole-loop.holds.code known.loop-hole.asm (
+        subst⁻¹ (λ left. Appends known.loop-hole.asm known.loop-hole.asm (FillsHoles left))
+          (drop_of_length-le known.args.holes.now (loops.counted_ended hole-loop hole-same hole-ended))
+          appends_nothing))
 
 pub fills-start_all-returns-clause-appends : goal.fills-start_all-returns-clause-appends-goal
-fills-start_all-returns-clause-appends known = grind (usual, common_steps, appends_nothing)
+fills-start_all-returns-clause-appends known =
+    let id-same : known.into_iter.result ≡ known.args.ids.now = grind_qf in
+    let id-loop = known.loop-id.invariant in
+    let id-ended : known.loop-id.id-iterator ≡ [] = grind usual in
+    rw known.end-asm (
+      id-loop.holds.code known.loop-id.asm (
+        subst⁻¹ (λ left. Appends known.loop-id.asm known.loop-id.asm (StartsItems left))
+          (drop_of_length-le known.args.ids.now (loops.counted_ended id-loop id-same id-ended))
+          appends_nothing))

@@ -21,7 +21,7 @@ from native.List use drop, drop_of_length-le, take
 from std.Bool use true
 from std.List use [], ◌∷◌
 from std.Logic use inl, inr
-from std.Path use subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
+from std.Path use refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
 pub line-add-bind-requires : goal.line-add-bind-requires-goal
 line-add-bind-requires known = grind (usual, elements)
@@ -101,7 +101,7 @@ line-name_all-loop-position-init known = record {
   fits = grind_qf;
   room = known.requires.room;
   appends = appends_nothing;
-  size = omega;
+  size = (refl, omega);
   named =
       subst⁻¹ (HasNamed known.args.asm.old known.args.named.old known.args.unbound.old)
         (drop_of_length-le known.args.lines.now grind_qf) known.requires.none;
