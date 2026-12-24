@@ -109,7 +109,7 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
       → IsLinked linking (linked_of mapped) (setting_at source choices mapped space region)
   unfolding bind
   is_linked region = record {
-    has_code = image_has_code mapped space (symbols_in choices mapped);
+    has_code = (image_has_code mapped space (symbols_in choices mapped)).1;
     entry = λ _. refl;
     static_address = λ _. refl;
     thread_local_offset = λ id item environment layout exists has_environment has_layout.
