@@ -27,6 +27,8 @@ on:
         description: The release whose compiler to start from, such as rattle-4c4fc398e1ef, or nothing for a whole bootstrap
       from_sources:
         description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
+      tests:
+        description: With them, Bazel's names of tests to run with the new compiler, such as //compiler/resolve:resolve_test
 
 permissions:
   contents: read
@@ -72,7 +74,7 @@ jobs:
           MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/from" $((JOB_START + 170 * 60)) -- \
             ./bootstrap.sh "$GITHUB_WORKSPACE/given/rattle-linux-x86_64"
           mkdir "$GITHUB_WORKSPACE/built"
-          install build/rattle "$GITHUB_WORKSPACE/built"
+          install build/rattle build/cargo/release/antt "$GITHUB_WORKSPACE/built"
       - uses: actions/upload-artifact@v4
         with:
           name: built-from
@@ -89,6 +91,40 @@ jobs:
         with:
           name: logs-from
           path: logs
+
+  tests:
+    needs: from
+    if: inputs.tests != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-from
+          path: built
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Run them
+        working-directory: src/rattle
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          read -ra tests <<< "$TESTS"
+          bazel test --define checked=off --curses=no --show_progress_rate_limit=60 -- "${tests[@]}" 2>&1 | tee ../../tests.log
+      - name: Say how it went
+        if: always()
+        run: |
+          { echo '```'; tail -n 40 tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-tests
+          path: tests.log
 
   same-programs:
     needs: from
@@ -250,9 +286,6 @@ jobs:
     needs: rest
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    env:
-      BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-linux-x86_64
-      BAZEL_SHA256: 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c
     steps:
       - uses: actions/checkout@v4
         with:
@@ -261,20 +294,13 @@ jobs:
         with:
           name: built-usual
           path: built
-      - name: Install Bazel, and let its sandbox make namespaces
-        run: |
-          mkdir tools
-          curl -fsSL -o tools/bazel "$BAZEL_URL"
-          echo "$BAZEL_SHA256  tools/bazel" | sha256sum --check
-          chmod +x tools/bazel
-          echo "$PWD/tools" >> "$GITHUB_PATH"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
       - name: Prove the logic and the library, and record the results
         working-directory: src/rattle
         run: |
-          mkdir -p build
-          install -m 755 ../../built/{rattle,antt} build
-          echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > user.bazelrc
           bash bootstrap/pack-checked.sh
           sha256sum build/checked.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
