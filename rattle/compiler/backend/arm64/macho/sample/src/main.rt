@@ -1,0 +1,52 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Writes an executable for macOS on arm64 to its output. On a Mac, that prints `works` and exits with 42, and
+//! `codesign --verify` accepts it.
+//!
+//! It takes something from each segment: the text from the constants, 36 from the variables' bytes, and room past
+//! those, which has to be zero and writable. It calls two functions by the table that macOS fills in.
+
+use arm64_macho::{write, Image, Segment, PAGE};
+use std::io::Write;
+
+const TEXT: &[u8] = b"works\n";
+
+/// The code lies a page after the constants, the variables a page after that, and the table another page on.
+const CODE: [u32; 14] = [
+    0xD280_0020, // mov x0, #1
+    0x90FF_FFE1, // adrp x1, constants
+    0xD280_00C2, // mov x2, #6
+    0x9000_0050, // adrp x16, table
+    0xF940_0210, // ldr x16, [x16]
+    0xD63F_0200, // blr x16, which is `write`
+    0x9000_0029, // adrp x9, variables
+    0xF900_0520, // str x0, [x9, #8]
+    0xF940_0520, // ldr x0, [x9, #8]
+    0xF940_012A, // ldr x10, [x9]
+    0x8B0A_0000, // add x0, x0, x10
+    0x9000_0050, // adrp x16, table
+    0xF940_0610, // ldr x16, [x16, #8]
+    0xD63F_0200, // blr x16, which is `exit`
+];
+
+fn main() {
+    let mut code = Vec::new();
+    for word in CODE {
+        code.extend_from_slice(&word.to_le_bytes());
+    }
+    let variables = [36u8, 0, 0, 0, 0, 0, 0, 0];
+
+    let image = Image {
+        constants: Segment { bytes: TEXT, size: TEXT.len() as u64 },
+        code: Segment { bytes: &code, size: code.len() as u64 },
+        variables: Segment { bytes: &variables, size: 16000 },
+        entry: PAGE,
+        imports: &["write", "exit"],
+        library: None,
+        foreign: &[],
+        name: "sample",
+    };
+    let file = write(&image).unwrap();
+    std::io::stdout().write_all(&file).unwrap();
+}

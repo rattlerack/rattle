@@ -79,6 +79,8 @@ Apache-2.0, as Rattle itself, from which it is made. Its text is in LICENSE.
 - compiler/backend/arm64/model is its description of arm64. We modified src/Execute.antt and src/RicherRuns.antt,
   which now leave out accesses by the stack pointer, and tests, which look at more of the processor's state.
 - logic/macos is its table of macOS's functions, with the proofs about it.
+- compiler/backend/arm64/macho is its writer of Mach-O files, with its specs and proofs. We modified src/lib.rt: its
+  target, and what it says of itself.
 
 
 Followed
