@@ -34,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bootstrap-${{ github.ref }}-${{ inputs.from }}
+  group: bootstrap-${{ github.sha }}-${{ inputs.from }}
   cancel-in-progress: false
 
 defaults:
