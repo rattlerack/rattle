@@ -1,10 +1,14 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
+from Rattle.assembler.specs.Assembler use Appends, Is
+from Rattle.assembler.specs.Bytes use jump_size
+from Rattle.assembler.types use Imul, Rax
+from Rattle.x64_refinement.specs.Internal.Codegen use small
 from RattleGenerated.Prelude use ThisTarget
 mod Cases {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from Rattle.assembler.specs.Lemmas.Appends use appending
+from Rattle.assembler.specs.Lemmas.Appends use appending, for_image
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
@@ -21,7 +25,7 @@ from native.List use drop-take, length
 from native.Nat use add_assoc
 from std.List use [], ◌∷◌
 from std.Logic use inl, inr
-from std.Path use ap, refl, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst⁻¹, ◌∙◌, ◌≡◌
 
 pub statement-cases-compare_word-returns : goal.statement-cases-compare_word-returns-goal
 statement-cases-compare_word-returns known = grind (usual, appending)
@@ -195,3 +199,15 @@ statement-cases-write_table-loop-entry-preserved known = elim known.if-key_at-fi
               });
       })
 ]
+
+pub statement-cases-scale_by_entry-returns : goal.statement-cases-scale_by_entry-returns-goal
+statement-cases-scale_by_entry-returns known =
+    let (same, appends, labels) = known.emit.ensures.value in
+    let is_for = appends.same_processor in
+    (same,
+      for_image (λ p. Is (Imul Rax (small (jump_size p)))) (
+        subst⁻¹
+          (λ p. Appends known.args.pass.old.asm known.args.pass.new.asm (
+            Is (Imul Rax (small (jump_size p)))))
+          is_for (grind (usual, appends))),
+      labels)

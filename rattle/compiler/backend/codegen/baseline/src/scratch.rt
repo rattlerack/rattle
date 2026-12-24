@@ -8,6 +8,7 @@ ghost { from Rattle.assembler.specs.Assembler use empty };
 use crate::frame::Home;
 use crate::scopes::Scopes;
 use assembler::Assembler;
+use object::Processor;
 use recipes::Slots;
 
 #[derive(Drop)]
@@ -57,8 +58,8 @@ impl Scratch {
             };
         };
 
-        buffers.body.clear();
-        buffers.prologue.clear();
+        buffers.body.clear(Processor::X86_64);
+        buffers.prologue.clear(Processor::X86_64);
         buffers.homes.clear();
         buffers.scopes.clear();
         buffers

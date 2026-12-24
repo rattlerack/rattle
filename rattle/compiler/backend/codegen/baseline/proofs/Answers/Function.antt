@@ -194,5 +194,6 @@ function-compile_with-returns-clause-has_bytes known =
     is_not_empty known.in-Ok.field-0
       (subst⁻¹ (λ draft. Appends known.borrow-enter-2.new.asm draft (Is Instruction.Ud2)) is_body
         known.emit.ensures.value.1)
+      (refl, (rw known.in-Ok.is at known.finish_before-code.ensures).same_processor)
       (rw known.in-Ok.is at known.finish_before-code.ensures).meets
       known.relocations.ensures.are_inside

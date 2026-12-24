@@ -5,9 +5,9 @@
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Is, Placement
-from Rattle.assembler.specs.Bytes use encode_for, opcode_for
-from Rattle.assembler.specs.Encoding use encode
-from Rattle.assembler.specs.Instructions use Instruction, Relative, RelativeOp
+from Rattle.assembler.specs.Bytes use encode_for, jump_size, opcode_for
+from Rattle.assembler.specs.Encoding use encode, head, opcode_bytes, relative_opcode, rex_prefix
+from Rattle.assembler.specs.Instructions use Instruction, Jump, Relative, RelativeOp
 use Rattle.assembler.specs.Lemmas.Lengths
 from Rattle.assembler.specs.Loaded use HasText
 from Rattle.object.specs.Code use little_endian
@@ -16,7 +16,7 @@ from Rattle.object.specs.Processor use IsWhole, unit
 from Rattle.object.types use X86_64, processor-Processor as Processor
 from native.List use length, length-append
 from std.List use List, ◌++◌
-from std.Path use subst, ◌≡◌
+from std.Path use refl, subst, ◌≡◌
 
 pub both_whole :
     (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
@@ -80,3 +80,10 @@ adds_reference p bytes op n =
 
 pub few_units : (p : Processor) (n units : ℕ) → IsWhole p n → n / unit p ≤ units → n ≤ 4 * units
 few_units X86_64 _ _ _ few = omega only few
+
+pub nothing_is_whole : (p : Processor) → IsWhole p 0
+nothing_is_whole X86_64 = refl
+
+pub length-jump : (p : Processor) (n : ℕ) → length (encode_for p (Relative Jump n)) ≡ jump_size p
+unfolding encode head opcode_bytes relative_opcode rex_prefix
+length-jump X86_64 n = omega only (length-little_endian 4 n)

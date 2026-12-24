@@ -19,3 +19,12 @@ pub fn unit(processor: Processor) -> u8
         Processor::X86_64 => 1,
     }
 }
+
+#[inline(always)]
+pub fn is_same_processor(a: Processor, b: Processor) -> bool
+    ensures { result ≡ true ↔ a ≡ b }
+{
+    match (a, b) {
+        (Processor::X86_64, Processor::X86_64) => true,
+    }
+}

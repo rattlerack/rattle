@@ -15,7 +15,7 @@ ghost { from std.List use map };
 use crate::instruction::{Instruction, RelativeOp};
 use crate::{bytes, encode};
 use limits::MAX_OFFSET;
-use object::{Code, Field, Processor, Relocation, Symbol};
+use object::{Code, Field, Processor, Relocation, Symbol, is_same_processor};
 use std::marker::Model;
 
 /// A place in the code. A jump may name it before it is bound.
@@ -57,7 +57,7 @@ impl Unbound {
     }
 }
 
-/// There are more than `MAX_OFFSET` bytes of code.
+/// There are more than `MAX_OFFSET` bytes of code, or its parts are for different processors.
 #[derive(Clone, Copy, Debug)]
 pub struct TooLarge {}
 
@@ -92,6 +92,7 @@ impl Assembler {
         RefersToLabel, RefersToSymbol, Separately, empty, empty_for, size_of, ◌▹◌
     };
     ghost { from Rattle.object.specs.Processor use IsWhole };
+    ghost { from Rattle.object.types use processor-Processor as Processor };
     ghost {
       from Rattle.assembler.specs.Labels use Closes, IsComplete, IsMade, IsOpen, Opens, Settles
     };
@@ -115,6 +116,13 @@ impl Assembler {
             jumps: Vec::with_capacity(16),
             labels: Vec::with_capacity(16),
         }
+    }
+
+    #[inline(always)]
+    pub fn processor(&self) -> Processor
+        ensures { result ≡ self.now.processor }
+    {
+        self.processor
     }
 
     #[inline(always)]
@@ -201,10 +209,11 @@ impl Assembler {
         self.labels[label.index] = Some(nearest_offset(self.bytes.len()));
     }
 
-    /// Empties it, and keeps its buffers.
-    pub fn clear(&mut self)
-        ensures { self.new ≡ empty_for self.old.processor }
+    /// Empties it for code of this processor, and keeps its buffers.
+    pub fn clear(&mut self, processor: Processor)
+        ensures { self.new ≡ empty_for processor }
     {
+        self.processor = processor;
         self.bytes.clear();
         self.relocations.clear();
         self.jumps.clear();
@@ -284,8 +293,8 @@ impl Assembler {
     where
         l >= 1,
         logic l
-        requires complete { IsComplete self.old × IsComplete rest.now }
-        requires same_processor { rest.now.processor ≡ self.old.processor }
+        requires { IsComplete self.old × IsComplete rest.now }
+        ensures same_processor { IfOk result λ _. rest.now.processor ≡ self.old.processor }
         ensures meets {
             IfOk result λ code. {p : Processor} (First Rest : Fragment)
               → Appends (empty_for p) self.old First
@@ -297,9 +306,14 @@ impl Assembler {
               λ code. length code.bytes ≡ length self.old.code.bytes + length rest.now.code.bytes
         }
         ensures fits {
-            IsOk result ↔ (length self.old.code.bytes + length rest.now.code.bytes ≤ MAX_OFFSET)
+            IsOk result
+            ↔ (length self.old.code.bytes + length rest.now.code.bytes ≤ MAX_OFFSET)
+              × (rest.now.processor ≡ self.old.processor)
         }
     {
+        if !is_same_processor(rest.processor, self.processor) {
+            return Err(TooLarge {});
+        }
         self.append(&rest.finish()?);
         self.finish()
     }

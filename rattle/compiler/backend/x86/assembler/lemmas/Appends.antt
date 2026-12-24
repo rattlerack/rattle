@@ -77,6 +77,20 @@ with_label fragment label made appends = weaken (made ▸ appends) λ at from to
   code = subst (λ start. fragment label at start to) code.first code.rest;
 }
 
+-- Code that depends on the processor suits the image that it is placed in.
+pub for_image : {old new : Draft} (fragment : Processor → Fragment)
+    → Appends old new (fragment new.processor)
+    → Appends old new (λ at. fragment at.image.processor at)
+for_image {old} {new} fragment appends = record {
+  same_processor = appends.same_processor;
+  keeps = appends.keeps;
+  adds = λ at placed.
+      subst⁻¹
+        (λ p.
+          fragment p at (at.base + length old.code.bytes) (at.base + length new.code.bytes))
+        placed.same_processor (appends.adds at placed);
+}
+
 pub ruleset appending = (◌▸◌, appends_nothing, given)
 
 pub next_turn : {a b c : Draft} (i : ℕ) (fragment : ℕ → Fragment)
@@ -340,7 +354,7 @@ has_some_bytes {old} {new} appends valid takes_room =
       is_loaded = record {
         detours = λ _. none;
         is_inside = omega only (is_empty, resolved_size);
-        is_whole = (zero_is_whole new.processor,
+        is_whole = (Units.nothing_is_whole new.processor,
             subst⁻¹ (IsWhole new.processor) resolved_size valid.is_whole);
         has_text = record {
           in_user_space = omega only (is_empty, size);
@@ -355,9 +369,6 @@ has_some_bytes {old} {new} appends valid takes_room =
     let ends : length new.code.bytes ≤ 0 → 0 + length old.code.bytes < 0 + length new.code.bytes =
       λ is_empty. takes_room at _ _ refl (appends.adds at (placed is_empty)) in
     grind only ends
-  where
-    zero_is_whole : (p : Processor) → IsWhole p 0
-    zero_is_whole X86_64 = refl
 
 pub has_bytes : {old new : Draft} (last : Instruction)
     → Appends old new (Is last)

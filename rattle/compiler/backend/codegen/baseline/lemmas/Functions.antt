@@ -5,9 +5,9 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
-    Appends, Draft, Fragment, Is, IsPlaced, Meets, Placement, Separately, empty, ◌▹◌
+    Appends, Draft, Fragment, Is, IsPlaced, MeetsOn, Placement, Separately, empty_for, ◌▹◌
 from Rattle.assembler.specs.Lemmas.Detours use loaded_directly
-from Rattle.assembler.specs.Lemmas.Lengths use has_bytes
+from Rattle.assembler.specs.Lemmas.Units use has_bytes, nothing_is_whole
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.types use instruction-Instruction as Instruction
 from Rattle.layout.specs.Layouts use IsFor
@@ -17,6 +17,8 @@ from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.mir.types use item-Entry as Entry-variants
 from Rattle.object.specs.Code use AreInside, Code
 from Rattle.object.specs.Lemmas.Relocate use length-relocate
+from Rattle.object.specs.Processor use IsWhole
+from Rattle.object.types use processor-Processor as Processor
 from Rattle.x64_backend.specs.Compiled use HaveShapes, IsCompiledWith
 from Rattle.x64_backend.specs.Emits use Agrees, AreFixed, HasHomes
 from Rattle.x64_backend.specs.Inputs use signature_for
@@ -56,8 +58,9 @@ use std.Option as Maybe
 from std.Option use none, some, some as Some
 from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
-abbrev nowhere : Linked
-nowhere = record {
+abbrev nowhere : Processor → Linked
+nowhere processor = record {
+  processor = processor;
   text = λ _. none;
   address = λ _. 0;
   start = 0;
@@ -66,12 +69,16 @@ nowhere = record {
   in_user_space = omega;
 }
 
-from_empty : {new : Draft} (at : Placement) → IsPlaced at new → IsPlaced at empty
-from_empty at placed =
+from_empty : {new : Draft} {p : Processor}
+    → new.processor ≡ p
+    → (at : Placement) → IsPlaced at new → IsPlaced at (empty_for p)
+from_empty same at placed =
     let inside = placed.is_loaded.is_inside in
     record {
+      same_processor = placed.same_processor ∙ same;
       is_loaded = record {
         detours = λ _. none;
+        is_whole = (placed.is_loaded.is_whole.0, nothing_is_whole at.image.processor);
         is_inside = omega only inside;
         has_text = record {
           in_user_space = omega only (inside, at.image.in_user_space);
@@ -84,29 +91,36 @@ from_empty at placed =
     }
 
 -- Empty code could be loaded in an empty image, which doesn't have the last instruction.
-pub is_not_empty : {first before rest : Draft} {last : Instruction} (code : Code)
+pub is_not_empty : {p : Processor} {first before rest : Draft} {last : Instruction} (code : Code)
     → Appends before rest (Is last)
+    → (first.processor ≡ p) × (rest.processor ≡ p)
     → ((First Rest : Fragment)
-        → Appends empty first First
-        → Appends empty rest Rest
-        → Meets code (First ▹ Separately Rest))
+        → Appends (empty_for p) first First
+        → Appends (empty_for p) rest Rest
+        → MeetsOn p code (First ▹ Separately Rest))
     → AreInside code.relocations (length code.bytes)
     → 0 < length code.bytes
-is_not_empty {last} code ends meets inside =
+is_not_empty {p} {last = last} code ends (first_same, rest_same) meets inside =
     let both =
       meets (λ _ _ _. Unit) (λ at _ to. (start : ℕ) × Is last at start to)
-        (record { keeps = from_empty; adds = λ _ _. tt })
-        (record { keeps = from_empty; adds = λ at placed. (_, ends.adds at placed) }) in
-    let size = length-relocate nowhere.address 0 code.relocations code.bytes inside in
+        (record { same_processor = first_same; keeps = from_empty first_same; adds = λ _ _. tt })
+        (record {
+          same_processor = rest_same;
+          keeps = from_empty rest_same;
+          adds = λ at placed. (_, ends.adds at placed);
+        }) in
+    let size = length-relocate (nowhere p).address 0 code.relocations code.bytes inside in
     let never : length code.bytes ≤ 0 → ⊥ = λ is_empty.
-      let found = both nowhere 0 (
+      let none : length code.bytes ≡ 0 = omega only is_empty in
+      let found = both (nowhere p) 0 refl (
         loaded_directly code (omega only is_empty)
+          (nothing_is_whole p, subst⁻¹ (IsWhole p) none (nothing_is_whole p))
           (record {
             in_user_space = omega only (is_empty, size);
             byte = λ _ is_index. absurd (omega only (is_empty, size, is_index));
           })
           λ _. omega only) in
-      let first_byte = found.meets.rest.meets.1.has_text.byte 0 (has_bytes last) in
+      let first_byte = found.meets.rest.meets.1.has_text.byte 0 (has_bytes p last) in
       cc only first_byte in
     grind only never
 

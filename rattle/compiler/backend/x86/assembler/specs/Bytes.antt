@@ -3,11 +3,12 @@
 
 -- The bytes of each instruction, for each processor.
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌*◌
 from Rattle.assembler.specs.Encoding use encode, number, relative_opcode
 from Rattle.assembler.specs.Instructions use Instruction, LoadAddress, RelativeOp
 from Rattle.base.specs.Text use Bytes
 from Rattle.object.specs.Code use little_endian
+from Rattle.object.specs.Processor use unit
 from Rattle.object.types use
     Address, Near, X86_64, processor-Processor as Processor, relocation-Field as Field
 from std.List use ◌++◌
@@ -22,6 +23,10 @@ opcode_for X86_64 op = relative_opcode op
 -- The same as `encode_for` of that instruction.
 abbrev pub relative_for : Processor → RelativeOp → (distance : ℕ) → Bytes
 relative_for processor op distance = opcode_for processor op ++ little_endian 4 distance
+
+-- A jump to a label always has this size, so a table of jumps can be indexed.
+abbrev pub jump_size : Processor → ℕ
+jump_size processor = 5 * unit processor
 
 -- The field that an instruction's reference to a symbol fills in.
 abbrev pub field_for : Processor → RelativeOp → Field

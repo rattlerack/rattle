@@ -7,7 +7,6 @@ from Prim use omega, rw
 from Prim.Native.Char use code
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌<◌
 from Rattle.assembler.specs.Assembler use Appends, Draft, Fragment, Is, IsValid, Meets, Placement
-from Rattle.assembler.specs.Encoding use encode, head, opcode_bytes, rex_prefix
 from Rattle.assembler.specs.Lemmas.Appends use given, has_bytes, weaken
 from Rattle.assembler.types use instruction-Instruction as Instruction
 from Rattle.layout.specs.Types.Layouts use Layouts
@@ -44,8 +43,7 @@ pub ends_by_returning : {before finished : Draft}
     → Appends before finished (Is Instruction.Ret)
     → IsValid finished
     → 0 < length finished.code.bytes
-unfolding encode head rex_prefix opcode_bytes
-ends_by_returning appends valid = has_bytes Instruction.Ret appends valid omega
+ends_by_returning appends valid = has_bytes Instruction.Ret appends valid
 
 pub meets_less : {it : Code} {Strong Weak : Fragment}
     → Meets it Strong
