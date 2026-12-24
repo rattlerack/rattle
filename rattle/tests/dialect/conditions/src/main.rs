@@ -55,6 +55,8 @@ fn main() {
     let bits = width(#[cfg(windows)] true, 1);
     let list = [1, #[cfg(windows)] 2, #[cfg(unix)] 3];
     assert_eq!(vec![#[cfg(unix)] 1, #[cfg(windows)] 2, 3], list);
+    assert!(cfg!(all(target_arch = "x86_64", target_os = "linux", target_family = "unix", target_vendor = "unknown")));
+    assert!(!cfg!(any(target_arch = "aarch64", target_os = "macos", target_family = "windows", target_vendor = "apple")));
     assert!(match bits { #[cfg(windows)] _ => false, _ => true });
     let name = match Unit::Bar {
         #[cfg(not(debug_assertions))]

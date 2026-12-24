@@ -20,7 +20,7 @@ use crate::names::Names;
 use crate::{Definitions, Error, Interface};
 use base::{ItemId, Span};
 use encoding::{DecodeError, DecodeErrorKind, Decoder, Encode, Encoder};
-use expansion::{Conditions, Configuration, Tests};
+use expansion::{Conditions, Configuration, Platform, Processor, System, Tests};
 use std::collections::HashMap;
 use syntax::{Attribute, ExprKind, File, ItemKind};
 use types::Settings;
@@ -169,7 +169,7 @@ pub enum BuildTarget {
 }
 
 impl BuildTarget {
-    fn named(name: &str) -> Option<BuildTarget> {
+    pub fn named(name: &str) -> Option<BuildTarget> {
         match name {
             "x86_64-linux" => Some(BuildTarget::X64Linux),
             _ => None,
@@ -179,6 +179,15 @@ impl BuildTarget {
     pub fn name(self) -> &'static str {
         match self {
             BuildTarget::X64Linux => "x86_64-linux",
+        }
+    }
+
+    pub fn platform(self) -> Platform {
+        match self {
+            BuildTarget::X64Linux => Platform {
+                processor: Processor::X64,
+                system: System::Linux,
+            },
         }
     }
 }

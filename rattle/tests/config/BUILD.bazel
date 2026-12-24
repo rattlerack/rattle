@@ -222,6 +222,14 @@ logic_test(
     program = "search_depth.sh",
 )
 
+logic_test(
+    name = "target_test",
+    size = "small",
+    compiler = "//bazel:rattle",
+    data = ["//library/core:core_files"],
+    program = "target.sh",
+)
+
 # Each executable takes over 2 GiB, so they run only when named.
 [
     program_test(

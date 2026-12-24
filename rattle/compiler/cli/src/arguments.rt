@@ -5,6 +5,7 @@
 
 use driver::Tests;
 use limits::{CompilationConfig, EffortConfig};
+use resolve::BuildTarget;
 use runtime::RuntimeConfig;
 
 pub const USAGE: &str = "\
@@ -38,6 +39,8 @@ options:
   --incremental             make build run again for each line of its standard input, redoing only
                             what has changed; it prints `ok` or `failed` after each build
   --watch                   the same, but each time that one of its files changes
+  --target NAME             the processor and the operating system to build for (default and only
+                            one: x86_64-linux); every crate has to support it
   --tests                   keep the crate's tests, for the harness to call, and read ForTests.antt
   --if-io-tests INTERFACE   only write an empty file, unless one of the interfaces so given has a
                             test with `io` clauses; this is for those tests' harness
@@ -181,6 +184,7 @@ pub enum Level {
 #[derive(Drop)]
 pub struct Arguments<'a> {
     pub step: Step,
+    pub target: BuildTarget,
     pub crate_name: &'a str,
     pub library_crates: Vec<&'a str>,
     /// Each with its crate's name first.
@@ -239,6 +243,7 @@ impl<'a> Arguments<'a> {
         let mut words = words.iter();
         let mut arguments = Arguments {
             step: parse_step(words.next().map_or("", |word| word.as_str()))?,
+            target: BuildTarget::X64Linux,
             crate_name: "",
             library_crates: Vec::new(),
             features: Vec::new(),
@@ -580,6 +585,7 @@ impl<'a> Arguments<'a> {
 
     fn set(&mut self, option: &str, value: &'a str) -> Result<(), String> {
         match option {
+            "--target" => self.target = parse_target(value)?,
             "--crate-name" => self.crate_name = parse_name(value)?,
             "--library-crates" => self.library_crates = parse_names(value)?,
             "--feature" => self.features.push(parse_feature(value)?),
@@ -821,6 +827,13 @@ fn parse_stack_size(word: &str) -> Result<u64, String> {
         return Err(format!("error: `--stack-size` can be at most {most} bytes"));
     }
     Ok(size)
+}
+
+fn parse_target(word: &str) -> Result<BuildTarget, String> {
+    match BuildTarget::named(word) {
+        Some(target) => Ok(target),
+        None => Err(format!("error: unknown target `{word}`")),
+    }
 }
 
 /// Whether it has AVX-512.

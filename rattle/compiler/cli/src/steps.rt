@@ -438,6 +438,7 @@ fn load(
     if let Some(loaded) = &loaded {
         session.start_from(loaded);
     }
+    session.set_target(arguments.target);
     session.omit_library();
     session.find_tests_below();
     session.set_features(arguments.features_of(arguments.crate_name));
