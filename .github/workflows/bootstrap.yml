@@ -172,7 +172,7 @@ jobs:
           name: contracts
           path: contracts.tar.zst
           compression-level: 0
-          retention-days: 5
+          retention-days: 14
           if-no-files-found: error
 
   # The part `programs` proves the own theorems of the two programs whose verdicts these machines can't hold.
@@ -228,7 +228,7 @@ jobs:
           name: theorems-${{ matrix.part }}
           path: theorems.tar.zst
           compression-level: 0
-          retention-days: 5
+          retention-days: 14
           if-no-files-found: error
       - name: Say how it went
         if: always()
@@ -243,7 +243,8 @@ jobs:
             profile.gz
 
   # A verdict reads the theorems of all the crates below its program. Two of the compiler's need more memory than
-  # these machines have, so they are left to a larger one.
+  # these machines have, so .github/bootstrap/large-verdicts.sh gets them
+  # on a larger one, from the caches of these jobs. This one's has the library's theorems.
   verdicts:
     needs: theorems
     if: ${{ !cancelled() && needs.theorems.result == 'success' }}
@@ -279,10 +280,23 @@ jobs:
             count=$((count + 1))
           done
           test "$count" = 18
+          (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
           python3 ../.github/bootstrap/split_proofs.py verdicts | tee "$RUNNER_TEMP/names"
           bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
             --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
             tee "$GITHUB_WORKSPACE/verdicts.log"
+          bazel shutdown
+          cd "$RUNNER_TEMP"
+          find cache -type f | sort | comm -13 had - > added
+          test -s added
+          tar -cf - -T added | zstd -3 -T0 -o "$GITHUB_WORKSPACE/verdicts.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdicts
+          path: verdicts.tar.zst
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
       - name: Say how it went
         if: always()
         run: |
