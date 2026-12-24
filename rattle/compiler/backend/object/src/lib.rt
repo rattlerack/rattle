@@ -15,6 +15,7 @@ mod directory;
 mod file;
 mod group;
 mod item;
+mod processor;
 mod relocation;
 mod rope;
 mod stored;
@@ -27,6 +28,7 @@ pub use contents::{Contents, Data, Pointer};
 pub use file::BlockTooLarge;
 pub use group::{Group, Kinds, groups};
 pub use item::{Declaration, Definition, Object, foreign_id};
+pub use processor::{Processor, unit};
 pub use relocation::{Field, Relocation, has_near};
 pub use rope::{Rope, RopeBuilder, Run};
 pub use stored::{

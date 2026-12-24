@@ -20,7 +20,7 @@ from Rattle.assembler.types use
     instruction-Address as Address, instruction-Condition as Condition,
     instruction-Instruction as Instruction, instruction-Register as Register,
     instruction-Source as Source, instruction-Width as Width
-from Rattle.object.types use symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, symbol-Symbol as Symbol
 from RattleFunction.Processor use Access, Image, plain
 from RattleLanguage.Bytes use range
 from std.Bool use Bool, cond, false, true
@@ -31,7 +31,7 @@ pub data Runs (image : Image) (readable writable : ℕ → Bool) (Then : (pc : �
     : (pc : ℕ) → Core → Type 0 where
   stops : {pc : ℕ} {s : Core} → Then pc s → Runs image readable writable Then pc s
   goes_on : {at : Placement} {i : Instruction} {from to : ℕ} {s : Core}
-      → HasCode image at.image
+      → HasCode X86_64 image at.image
       → Is i at from to
       → CanExecute i to s
       → Allows (plain readable writable) (access_of i s)
@@ -81,7 +81,7 @@ IsPlain _ = ⊥
 pub record Site : Type 0 where
   pub image : Image
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
 
 -- What that code may touch, and where it has to get to.
 pub record Task : Type 1 where

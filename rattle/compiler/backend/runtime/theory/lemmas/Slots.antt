@@ -12,7 +12,7 @@ from Rattle.assembler.specs.Machine use
 from Rattle.assembler.types use
     Alu, Bits64, Cmp, CompareSwap, Imm, Locked, R10, R8, R9, Rax, Rdi, Rdx, Rsi, Rsp, Store, Swap,
     instruction-Address as Address, instruction-Register as Register
-from Rattle.object.types use LocalsEnd, Settings, symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, LocalsEnd, Settings, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Routines use
     ClearsLocals, ClearsWords, FindsDefaultSize, MakesRoom, MapCode, Releases, TakesFrom
 from Rattle.runtime_theory.specs.Built use locals_size, region_with, settings_address
@@ -52,7 +52,7 @@ HasDefault {linked} it bytes = load 8 (settings_address linked + 16) bytes ≡ i
 pub record IsSwap (image : Image) (word : ℕ) (Then : (old : ℕ) → Goal) (pc : ℕ) (s : Core)
     : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub place : Address
   pub register : Register
   pub next : ℕ
@@ -65,7 +65,7 @@ pub record IsSwap (image : Image) (word : ℕ) (Then : (old : ℕ) → Goal) (pc
 pub record IsExchange (image : Image) (word new : ℕ) (Then : (old : ℕ) → Goal) (pc : ℕ) (s : Core)
     : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub place : Address
   pub register : Register
   pub next : ℕ
@@ -77,7 +77,7 @@ pub record IsExchange (image : Image) (word new : ℕ) (Then : (old : ℕ) → G
 -- It stores 0 in this word, which the thread won't read.
 pub record IsClearing (image : Image) (word : ℕ) (Then : Goal) (pc : ℕ) (s : Core) : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub place : Address
   pub register : Register
   pub next : ℕ

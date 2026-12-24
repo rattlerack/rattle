@@ -63,7 +63,7 @@ pub record Runner (linked : Linked) : Type 1 where
   pub abi : Abi chip
   pub follows : Follows chip
   pub setting : Setting
-  pub has_code : HasCode setting.image linked
+  pub has_code : HasCode chip.processor setting.image linked
 
 mod _ {linked : Linked} (runner : Runner linked) where
   abbrev pub the_processor : Processor

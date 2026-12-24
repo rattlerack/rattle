@@ -17,7 +17,7 @@ use Rattle.linux.specs.Lemmas.Follows.Space as Pages
 from Rattle.object.specs.Contents use pointers_of
 from Rattle.object.specs.Object use Definition
 from Rattle.object.specs.Types.Contents use Contents
-from Rattle.object.types use contents-Contents as Kinds, symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, contents-Contents as Kinds, symbol-Symbol as Symbol
 from Rattle.runtime_theory.specs.Lemmas.Environment use ram_has_bytes, ram_of, segment_is_below
 from Rattle.runtime_theory.specs.Lemmas.Memory.Items use
     Mapped, Owns, all_entries, cache_range, final_ram, first_stack, has_item, image_of, in_an_item,
@@ -72,8 +72,8 @@ mod _ (mapped : Mapped) (space : Space) (symbol_for : Routine → Option Symbol)
   abbrev image : Image
   image = image_of mapped space symbol_for
 
-  pub image_has_code : HasCode (image_of mapped space symbol_for) (linked_of mapped)
-  image_has_code _ _ found = grind_qf only found
+  pub image_has_code : HasCode X86_64 (image_of mapped space symbol_for) (linked_of mapped)
+  image_has_code = (refl, λ _ _ found. grind_qf only found)
 
   pub image_has_bytes :
       (address n : ℕ) → (image_of mapped space symbol_for).bytes address ≡ some n → n < 256

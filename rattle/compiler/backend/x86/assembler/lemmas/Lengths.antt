@@ -1,10 +1,9 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
--- Every instruction has at least one byte, and at most 15.
+-- Every instruction of x86-64 has at least one byte, and at most 15.
 
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
-from Rattle.assembler.specs.Assembler use Is, Placement
 from Rattle.assembler.specs.Encoding use
     based, bits, constant, direct, encode, equal_wide, float, head, immediate, indirect, lea_wide,
     load, locked, memory, move_wide, opcode_bytes, relative_opcode, rex_prefix, shift_by,
@@ -100,6 +99,3 @@ pub opcode_is_brief : (op : RelativeOp) → length (relative_opcode op) ≤ 4
 unfolding relative_opcode
 opcode_is_brief Jump = grind brief_parts
 opcode_is_brief _ = grind brief_parts
-
-pub takes_room : {i : Instruction} {at : Placement} {from to : ℕ} → Is i at from to → from < to
-takes_room {i} code = omega only (code.ends, has_bytes i)

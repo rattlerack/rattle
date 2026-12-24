@@ -57,7 +57,7 @@ has_fragment mapped {runtime} is_linked (index, it, is_index, is_it, routine) =
     let is_item =
       part_is_in (λ (object : Object). object.definitions) mapped.objects is_linked
         (rw is_it at (index_is_in runtime.definitions index it is_index)) in
-    routine.meets (linked_of mapped) _
+    routine.meets (linked_of mapped) _ refl
       (rw routine.has_symbol at (code_is_loaded mapped routine.code is_item routine.is_code))
 
 pub same_size : (launch : Launch) (default : ℕ)

@@ -9,6 +9,7 @@ pub mod Stubs
 pub mod Data
 pub mod Rope
 pub mod Symbol
+pub mod Processor
 pub mod File  -- `src/file.rt` has the round trip
 pub mod Directory
 pub mod Stored

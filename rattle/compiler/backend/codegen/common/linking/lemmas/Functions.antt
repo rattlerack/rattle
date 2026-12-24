@@ -252,7 +252,7 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
             has_code = elim thunk.code [
               | inr startup ↦
                   let loaded =
-                    startup.meets (linked_of mapped) _ (is_loaded mapped startup.it.is_defined) in
+                    startup.meets (linked_of mapped) _ refl (is_loaded mapped startup.it.is_defined) in
                   record {
                     offset = loaded.offset;
                     has_label = loaded.has_label;
@@ -304,7 +304,7 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
       implements = elim it.runs [
         | inl meets ↦ compiled_implements (host_at follows region) id it.plan (record {
           planned = is_planned;
-          has_code = meets (linked_of mapped) _ (is_loaded mapped it.body.is_defined);
+          has_code = meets (linked_of mapped) _ refl (is_loaded mapped it.body.is_defined);
           thunk = has_thunk;
         })
         | inr (has_shapes, when_linked) ↦

@@ -5,13 +5,14 @@
 
 from Prim.Native.Nat use ℕ
 from Prim.Native.String use String
-from Rattle.assembler.specs.Follows use Follows, HasCode
+from Rattle.assembler.specs.Follows use FollowsAtOnce, HasCode
+from Rattle.assembler.specs.Lemmas.AtOnce use in_steps
 from Rattle.assembler.specs.Lemmas.Running use processor_of
 from Rattle.assembler_theory.specs.Lemmas.Chip use x86_chip
 from Rattle.base.specs.Item use item_id
 from Rattle.linux.specs.Settings use launched
 from Rattle.object.specs.Object use Object
-from Rattle.object.types use symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Object use IsRuntime
 from Rattle.runtime.specs.Routines use Hole
 from Rattle.runtime_theory.specs.Built use HasDescriptors
@@ -115,14 +116,14 @@ mod _ (source : Behavior.Source) (host : Processor.Host) (mapped : Mapped) where
     pub Started : (space : Space) → IsSpace mapped space → interface.Tables → Type 0
     pub can_start :
         (space : Space) (is_space : IsSpace mapped space) (region : Region)
-        (follows : Follows (x86_chip host))
+        (follows : FollowsAtOnce (x86_chip host))
         → let own = with_cache interface (cache space is_space) in
-          (has_code : HasCode (image_with space own) (linked_of mapped))
+          (has_code : HasCode X86_64 (image_with space own) (linked_of mapped))
           → CanStartItems {linked = linked_of mapped}
               (record {
                 chip = x86_chip host;
                 abi = abi_for (x86_chip host) own;
-                follows = follows;
+                follows = in_steps follows;
                 setting = setting_of (build_with space own) region;
                 has_code = has_code;
               })

@@ -1,0 +1,82 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Each processor's instructions are of whole units, at least one and at most 15.
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.assembler.specs.Assembler use Is, Placement
+from Rattle.assembler.specs.Bytes use encode_for, opcode_for
+from Rattle.assembler.specs.Encoding use encode
+from Rattle.assembler.specs.Instructions use Instruction, Relative, RelativeOp
+use Rattle.assembler.specs.Lemmas.Lengths
+from Rattle.assembler.specs.Loaded use HasText
+from Rattle.object.specs.Code use little_endian
+from Rattle.object.specs.Lemmas.Relocate use length-little_endian
+from Rattle.object.specs.Processor use IsWhole, unit
+from Rattle.object.types use X86_64, processor-Processor as Processor
+from native.List use length, length-append
+from std.List use List, ◌++◌
+from std.Path use subst, ◌≡◌
+
+pub both_whole :
+    (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
+both_whole X86_64 _ _ _ _ = omega
+
+pub adds_units : (p : Processor) (a b units : ℕ)
+    → IsWhole p b
+    → b / unit p ≤ units
+    → (a + b) / unit p ≤ a / unit p + units
+adds_units X86_64 _ _ _ _ few = omega only few
+
+-- A distance is one word.
+pub word_is_whole : (p : Processor) → IsWhole p 4
+word_is_whole X86_64 = omega
+
+pub instruction_is_whole :
+    (p : Processor) (i : Instruction) → IsWhole p (length (encode_for p i))
+instruction_is_whole X86_64 _ = omega
+
+pub opcode_is_whole : (p : Processor) (op : RelativeOp) → IsWhole p (length (opcode_for p op))
+opcode_is_whole X86_64 _ = omega
+
+pub has_bytes : (p : Processor) (i : Instruction) → 0 < length (encode_for p i)
+has_bytes X86_64 i = Lengths.has_bytes i
+
+pub is_brief : (p : Processor) (i : Instruction) → length (encode_for p i) / unit p ≤ 15
+is_brief X86_64 i = omega only (Lengths.is_brief i)
+
+pub reference_is_brief :
+    (p : Processor) (op : RelativeOp) → (length (opcode_for p op) + 4) / unit p ≤ 15
+reference_is_brief X86_64 op = omega only (Lengths.opcode_is_brief op)
+
+pub takes_room : {i : Instruction} {at : Placement} {from to : ℕ} → Is i at from to → from < to
+takes_room {i} {at} code = omega only (code.ends, has_bytes at.image.processor i)
+
+-- An instruction in a program for x86-64 has x86-64's bytes.
+pub on_x86 : {i : Instruction} {at : Placement} {from to : ℕ}
+    → at.image.processor ≡ X86_64
+    → Is i at from to
+    → HasText at.image.text from (encode i) × (to ≡ from + length (encode i))
+on_x86 {i} {at} {from} {to} is_x86 code =
+    subst (λ p. HasText at.image.text from (encode_for p i) × (to ≡ from + length (encode_for p i)))
+      is_x86 (code.has_text, code.ends)
+
+pub adds_instruction : (p : Processor) (bytes : List ℕ) (i : Instruction)
+    → length (bytes ++ encode_for p i) / unit p ≤ length bytes / unit p + 15
+adds_instruction p bytes i =
+    rw (length-append bytes (encode_for p i))
+      (adds_units p (length bytes) _ 15 (instruction_is_whole p i) (is_brief p i))
+
+pub adds_reference : (p : Processor) (bytes : List ℕ) (op : RelativeOp) (n : ℕ)
+    → length ((bytes ++ opcode_for p op) ++ little_endian 4 n) / unit p ≤ length bytes / unit p + 15
+adds_reference p bytes op n =
+    let size : length ((bytes ++ opcode_for p op) ++ little_endian 4 n)
+        ≡ length bytes + (length (opcode_for p op) + 4) =
+      omega only (length-append (bytes ++ opcode_for p op) (little_endian 4 n),
+        length-append bytes (opcode_for p op), length-little_endian 4 n) in
+    rw size
+      (adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
+        (reference_is_brief p op))
+
+pub few_units : (p : Processor) (n units : ℕ) → IsWhole p n → n / unit p ≤ units → n ≤ 4 * units
+few_units X86_64 _ _ _ few = omega only few

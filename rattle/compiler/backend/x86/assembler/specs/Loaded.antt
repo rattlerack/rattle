@@ -6,10 +6,11 @@
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.base.specs.Text use Bytes
 from Rattle.object.specs.Code use Code, field_value, is_close, is_near, relocate, width
+from Rattle.object.specs.Processor use IsWhole
 from Rattle.object.specs.Stubs use jump_end, or_stub, stub, suits_stub, way_back
 from Rattle.object.types use
-    FarHigh, FarLow, relocation-Field as Field, relocation-Relocation as Relocation,
-    symbol-Symbol as Symbol
+    FarHigh, FarLow, processor-Processor as Processor, relocation-Field as Field,
+    relocation-Relocation as Relocation, symbol-Symbol as Symbol
 from RattleLemmas.Quantifiers use All
 from RattleLemmas.Tests use if◌then◌else◌
 from native.Bool use ltb
@@ -32,6 +33,7 @@ pub record HasText (text : Text) (address : ℕ) (bytes : Bytes) : Type 0 where
 
 -- A linked program in memory.
 pub record Linked : Type 0 where
+  pub processor : Processor
   pub text : Text
   pub address : Symbol → ℕ
   pub start : ℕ
@@ -87,6 +89,7 @@ Arrives image detours base r =
 pub record IsLoaded (image : Linked) (base : ℕ) (code : Code) : Type 0 where
   pub detours : Detours
   pub is_inside : (image.start ≤ base) × (base + length code.bytes ≤ image.end)
+  pub is_whole : IsWhole image.processor base × IsWhole image.processor (length code.bytes)
   pub has_text : HasText image.text base (linked_bytes image detours base code)
   pub reaches : All (Arrives image detours base) code.relocations
 

@@ -13,7 +13,7 @@ from Rattle.assembler.specs.Machine use Core, exchanged, load, set_register
 from Rattle.assembler.types use
     Alu, Cmp, Equal, Imm, Jump, JumpIf, Mem, Mov, NotEqual, R10, R8, R9, Rax, Rbx, Rdi, Rdx, Reg,
     Ret, Rsi, Rsp, instruction-Register as Register
-from Rattle.object.types use LocalsEnd, Settings, symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, LocalsEnd, Settings, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Routines use
     Calls, ClearsLocals, Clones, EndsChild, FindsRegion, FindsStackEnd, MakesRoom, MapsStack,
     OffersTo, RunsChild, SpawnCode, SplitsThreads, UnmapsRegion, offset_from
@@ -44,14 +44,14 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 -- The code here ends the thread, and touches no memory.
 pub record Exits (image : Image) (pc : ℕ) : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub to : ℕ
   pub code : (Is (Mov Rdi (Imm (pos 0))) ▹ Calls 60) at pc to
 
 -- The code here jumps to that.
 pub record JumpsOut (image : Image) (pc : ℕ) (s : Core) : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub label : Label
   pub to : ℕ
   pub code : RefersToLabel (JumpIf Equal) label at pc to

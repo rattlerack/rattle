@@ -5,11 +5,12 @@
 
 from Prim.Native.Nat use ℕ, ◌<◌, ◌^◌
 from Rattle.assembler.specs.Assembler use Is, Placement
-from Rattle.assembler.specs.Follows use Chip, Follows, HasCode, Shows, core_of
+from Rattle.assembler.specs.Follows use Chip, FollowsAtOnce, HasCode, Shows, core_of
 from Rattle.assembler.specs.Lemmas.Running use processor_of
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.specs.Machine use Core, immediate_word, set_register
 from Rattle.assembler.types use Imm, Mov, R11, Rax, Rcx, instruction-Register as Register
+from Rattle.object.types use X86_64
 from Rattle.runtime_theory.specs.Built use IsBuilt
 from Rattle.runtime_theory.specs.Lemmas.Bridge use AreBytes, At, Implies, before_run
 from Rattle.runtime_theory.specs.Lemmas.Requests use CallsLinux, Goal, IsRequest, resume
@@ -47,7 +48,7 @@ pub record IsWaiting (chip : Chip) (image : Image) (scratch : ℕ → Bool) (Nex
 
 pub shows_resumed :
     {chip : Chip} {pc next : ℕ} {s : Core} {before : chip.Registers} (after : Cpu chip.Registers)
-    → Follows chip
+    → FollowsAtOnce chip
     → Shows chip before pc s
     → chip.program_counter after.registers ≡ next
     → ((r : Register)
@@ -169,7 +170,7 @@ mod _ {chip : Chip} {interface : Interface} {linked : Linked}
         after.registers (shows_resumed after built.follows waiting.shows is_next keeps)
 
   leaves_after : {at : Placement} {r : Register} {n : IntN-ℤ} {from to : ℕ}
-      → HasCode image at.image
+      → HasCode X86_64 image at.image
       → Is (Mov r (Imm n)) at from to
       → (registers : chip.Registers) → chip.program_counter registers ≡ from
       → ((after : chip.Registers) (s : Core)

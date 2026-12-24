@@ -7,6 +7,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
 from Rattle.assembler.specs.Encoding use encode, head, opcode_bytes, rex_prefix
 use Rattle.assembler.specs.Lemmas.Running
 from Rattle.assembler.specs.Lemmas.Running use processor_of
+from Rattle.assembler.specs.Lemmas.Units use on_x86
 from Rattle.assembler.specs.Loaded use IsUserAddress
 from Rattle.assembler.types use
     R10, R11, R12, R13, R14, R15, R8, R9, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp, Syscall, Ud2,
@@ -68,9 +69,10 @@ has_two_bytes : {image : Image} {i : Instruction} {pc : ℕ} (it : IsAt image i 
       × ((image.bytes (pc + 1) ≡ some second) × (in_range image.code (pc + 1) ≡ true))
       × (it.next ≡ pc + 2)
 has_two_bytes {pc} it _ is_encoding =
-    let text = rw is_encoding at it.is.has_text in
-    let first = rw (add-zero pc) at (it.has_code _ _ (text.byte 0 omega)) in
-    (rw (first.1, first.0), it.has_code _ _ (text.byte 1 omega), rw is_encoding at it.is.ends)
+    let (is_x86, holds_text) = it.has_code in
+    let (text, ends) = rw is_encoding at (on_x86 is_x86 it.is) in
+    let first = rw (add-zero pc) at (holds_text _ _ (text.byte 0 omega)) in
+    (rw (first.1, first.0), holds_text _ _ (text.byte 1 omega), ends)
 
 encode-Syscall : encode Syscall ≡ [ 0x0F, 0x05 ]
 unfolding encode head rex_prefix opcode_bytes
@@ -294,8 +296,8 @@ plain_is_linux host _ image = record {
       let (first, second, _) = has_two_bytes trap 0x0B encode-Ud2 in
       with_any_call image registers λ _. rw (is_at, first, second.1, second.0);
   overflows = λ registers pc _ has_code text is_at.
-      let first = rw (add-zero pc) at (has_code _ _ (text.byte 0 omega)) in
-      let second = has_code _ _ (text.byte 1 omega) in
+      let first = rw (add-zero pc) at (has_code.1 _ _ (text.byte 0 omega)) in
+      let second = has_code.1 _ _ (text.byte 1 omega) in
       with_any_call image registers λ _. rw (is_at, first.1, first.0, second.1, second.0);
   serves = λ registers _ _ _ call is_at names means.
       let (first, second, _) = has_two_bytes call 0x05 encode-Syscall in
@@ -310,7 +312,7 @@ plain_is_linux host _ image = record {
       ∙ (is_checked image registers
           (is_setting_up (Services.register registers) action is_above names)
           (has_front image action [ 1, 0, 0, 0, 0, 0, 0, 0 ] (drop 8 ignore_action.bytes)
-            λ i inside. has_code _ _ (text.byte i inside)));
+            λ i inside. has_code.1 _ _ (text.byte i inside)));
   resumes = λ _ _ _ _ call is_at resumes.
       (omega only (is_at, resumes.is_next, (has_two_bytes call 0x05 encode-Syscall).2),
         resumes.has_result, keeps_register host resumes);
@@ -379,7 +381,7 @@ mod _ (host : Processor.Host) (abi : Running.Abi (x86_chip host)) (clock : Clock
             rw (is_in_code registers is_at {byte = 0x0F} (has_two_bytes trap 0x0B encode-Ud2).0)
               (it.panics registers pc trap is_at);
         overflows = λ registers pc linked has_code text is_at.
-            let first = rw (add-zero pc) at (has_code _ _ (text.byte 0 omega)) in
+            let first = rw (add-zero pc) at (has_code.1 _ _ (text.byte 0 omega)) in
             rw (is_in_code registers is_at {byte = 0xCC} (rw (first.1, first.0)))
               (it.overflows registers pc linked has_code text is_at);
         serves = λ registers pc words service call is_at names means.

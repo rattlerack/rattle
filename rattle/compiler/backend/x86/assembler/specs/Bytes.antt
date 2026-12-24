@@ -1,0 +1,29 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The bytes of each instruction, for each processor.
+
+from Prim.Native.Nat use ℕ
+from Rattle.assembler.specs.Encoding use encode, number, relative_opcode
+from Rattle.assembler.specs.Instructions use Instruction, LoadAddress, RelativeOp
+from Rattle.base.specs.Text use Bytes
+from Rattle.object.specs.Code use little_endian
+from Rattle.object.types use
+    Address, Near, X86_64, processor-Processor as Processor, relocation-Field as Field
+from std.List use ◌++◌
+
+abbrev pub encode_for : Processor → Instruction → Bytes
+encode_for X86_64 i = encode i
+
+-- What comes before the distance of a relative instruction.
+abbrev pub opcode_for : Processor → RelativeOp → Bytes
+opcode_for X86_64 op = relative_opcode op
+
+-- The same as `encode_for` of that instruction.
+abbrev pub relative_for : Processor → RelativeOp → (distance : ℕ) → Bytes
+relative_for processor op distance = opcode_for processor op ++ little_endian 4 distance
+
+-- The field that an instruction's reference to a symbol fills in.
+abbrev pub field_for : Processor → RelativeOp → Field
+field_for X86_64 (LoadAddress r) = Address (number r)
+field_for X86_64 _ = Near

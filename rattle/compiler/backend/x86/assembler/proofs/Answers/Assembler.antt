@@ -15,9 +15,9 @@ from Rattle.assembler.specs.Lemmas.Joins use appends_code, valid_with_code
 from Rattle.assembler.specs.Lemmas.Labels use
     aimed_with, closes_label, complete_are_bound, empty_is_complete, open_is_unbound, opens_label,
     settles_bound_label
-from Rattle.assembler.specs.Lemmas.Lengths use is_brief, opcode_is_brief
 from Rattle.assembler.specs.Lemmas.Symbols use
     appends_reference, field_is_last, valid_with_reference
+use Rattle.assembler.specs.Lemmas.Units
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
@@ -39,7 +39,7 @@ assembler-impl-Assembler-append-invariant_of-self known = elim known.if-is_short
           rw (bridge.appended known.extend_from_slice.ensures.value, known.bytes.ensures.value,
               way.push_shifted.ensures.value, is_end, way.relocations.ensures.value)
             (valid_with_code known.args.code.now known.invariant_of-self.invariant.0
-                way.relocations.ensures.are_inside,
+                way.relocations.ensures.are_inside (rw known.fields_of-self.is at known.requires),
               known.invariant_of-self.invariant.1));
   }
   | inr way ↦ grind usual
@@ -55,7 +55,7 @@ assembler-impl-Assembler-append-returns-clause-appends known = elim known.if-is_
             known.bytes.ensures.value, way.push_shifted.ensures.value, is_end,
             way.relocations.ensures.value)
           (appends_code known.args.code.now known.invariant_of-self.invariant.0
-            way.relocations.ensures.are_inside))
+            way.relocations.ensures.are_inside (rw known.fields_of-self.is at known.requires)))
   | inr way ↦ grind_qf
 ]
 
@@ -78,14 +78,16 @@ assembler-impl-Assembler-copy_out-returns-clause-meets known =
 pub assembler-impl-Assembler-emit-returns-clause-appends :
     goal.assembler-impl-Assembler-emit-returns-clause-appends-goal
 assembler-impl-Assembler-emit-returns-clause-appends known = rw known.end-self (
-    rw (known.fields_of-self.is, known.encode.ensures.bytes)
-      (appends_instruction known.args.instruction known.encode.ensures.in_range
+    rw (known.fields_of-self.is, known.encode_for.ensures.bytes)
+      (appends_instruction known.args.instruction known.encode_for.ensures.in_range
         known.invariant_of-self.invariant.0))
 
 pub assembler-impl-Assembler-emit-returns-clause-size :
     goal.assembler-impl-Assembler-emit-returns-clause-size-goal
 assembler-impl-Assembler-emit-returns-clause-size known =
-    grind (length-append, is_brief known.args.instruction)
+    grind
+      (Units.adds_instruction known.fields_of-self.processor known.fields_of-self.bytes
+        known.args.instruction)
 
 pub assembler-impl-Assembler-finish_short-copy_out-requires-clause-bound :
     goal.assembler-impl-Assembler-finish_short-copy_out-requires-clause-bound-goal
@@ -98,11 +100,12 @@ pub assembler-impl-Assembler-jump-invariant_of-self :
 assembler-impl-Assembler-jump-invariant_of-self known = elim known.if-is_short.branch [
   | inl way ↦ record {
     invariant =
-        let is_end : known.len-offset.result ≡ length known.borrow-relative_opcode.new = omega in
+        let is_end : known.len-offset.result ≡ length known.borrow-opcode_for.new = omega in
         rw way.self-jumps-is (
           rw (known.four_bytes.ensures.value, way.push.ensures.value,
-              way.relocation_at.ensures.value, is_end, known.relative_opcode.ensures.value)
-            (valid_with_jump _ known.invariant_of-self.invariant.0 known.args.label,
+              way.relocation_at.ensures.value, is_end, known.opcode_for.ensures.value)
+            (valid_with_jump _ (Units.opcode_is_whole _ known.args.op)
+                known.invariant_of-self.invariant.0 known.args.label,
               aimed_with (known.fields_of-self.is 1) _ known.invariant_of-self.invariant.1
                 (rw known.fields_of-self.is at known.requires)));
   }
@@ -113,12 +116,12 @@ pub assembler-impl-Assembler-jump-returns-clause-appends :
     goal.assembler-impl-Assembler-jump-returns-clause-appends-goal
 assembler-impl-Assembler-jump-returns-clause-appends known = elim known.if-is_short.branch [
   | inl way ↦
-      let is_end : known.len-offset.result ≡ length known.borrow-relative_opcode.new = omega in
+      let is_end : known.len-offset.result ≡ length known.borrow-opcode_for.new = omega in
       rw (known.end-self, way.self-jumps-is)
         (rw (known.fields_of-self.is, known.four_bytes.ensures.value, way.push.ensures.value,
-            way.relocation_at.ensures.value, is_end, known.relative_opcode.ensures.value)
+            way.relocation_at.ensures.value, is_end, known.opcode_for.ensures.value)
           (appends_jump known.args.op known.invariant_of-self.invariant.0 known.args.label (
-            rw (← known.relative_opcode.ensures.value)
+            rw (← known.opcode_for.ensures.value)
               (grind (length-append, length-little_endian 4 0)))))
   | inr way ↦ grind_qf
 ]
@@ -126,7 +129,8 @@ assembler-impl-Assembler-jump-returns-clause-appends known = elim known.if-is_sh
 pub assembler-impl-Assembler-jump-returns-clause-size :
     goal.assembler-impl-Assembler-jump-returns-clause-size-goal
 assembler-impl-Assembler-jump-returns-clause-size known =
-    grind (length-append, length-little_endian 4 0, opcode_is_brief known.args.op)
+    grind
+      (Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op 0)
 
 pub assembler-impl-Assembler-label_here-invariant_of-self :
     goal.assembler-impl-Assembler-label_here-invariant_of-self-goal
@@ -193,7 +197,8 @@ assembler-impl-Assembler-place-returns-clause-labels known =
 pub assembler-impl-Assembler-refer-overflow_sub-offset :
     goal.assembler-impl-Assembler-refer-overflow_sub-offset-goal
 assembler-impl-Assembler-refer-overflow_sub-offset known =
-    grind (length-append, length-little_endian 4 0, field_is_last known.args.op)
+    grind (length-append, length-little_endian 4 0,
+      field_is_last known.fields_of-self.processor known.args.op)
 
 pub assembler-impl-Assembler-refer-invariant_of-self :
     goal.assembler-impl-Assembler-refer-invariant_of-self-goal
@@ -204,7 +209,7 @@ assembler-impl-Assembler-refer-invariant_of-self known = elim known.if-is_short.
         rw way.self-relocations-is (
           rw (way.push.ensures.value, rw way.offset.is at way.relocation_at.ensures.value, is_end,
               way.width.ensures.value, way.field_for-field.ensures.value,
-              known.four_bytes.ensures.value, known.relative_opcode.ensures.value)
+              known.four_bytes.ensures.value, known.opcode_for.ensures.value)
             (valid_with_reference known.args.op known.args.symbol
                 known.invariant_of-self.invariant.0,
               known.invariant_of-self.invariant.1));
@@ -222,7 +227,8 @@ assembler-impl-Assembler-refer-returns-clause-appends known =
 pub assembler-impl-Assembler-refer-returns-clause-size :
     goal.assembler-impl-Assembler-refer-returns-clause-size-goal
 assembler-impl-Assembler-refer-returns-clause-size known =
-    grind (length-append, length-little_endian 4 0, opcode_is_brief known.args.op)
+    grind
+      (Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op 0)
 
 pub assembler-push_shifted-loop-relocation-init :
     goal.assembler-push_shifted-loop-relocation-init-goal
@@ -311,3 +317,25 @@ assembler-with_jumps-loop-jump-preserved known =
 
 pub assembler-with_jumps-returns : goal.assembler-with_jumps-returns-goal
 assembler-with_jumps-returns known = grind (usual, common_steps)
+
+pub assembler-impl-Assembler-finish-copy_out-requires-clause-bound :
+    goal.assembler-impl-Assembler-finish-copy_out-requires-clause-bound-goal
+assembler-impl-Assembler-finish-copy_out-requires-clause-bound known =
+    complete_are_bound known.args.self.now known.requires
+      (subst AreAimed (sym known.fields_of-self.is) known.invariant_of-self.invariant.1)
+
+pub assembler-impl-Assembler-finish-returns-clause-whole :
+    goal.assembler-impl-Assembler-finish-returns-clause-whole-goal
+assembler-impl-Assembler-finish-returns-clause-whole known = grind usual
+
+pub assembler-impl-Assembler-finish_short-copy_out-requires-clause-short :
+    goal.assembler-impl-Assembler-finish_short-copy_out-requires-clause-short-goal
+assembler-impl-Assembler-finish_short-copy_out-requires-clause-short known =
+    omega
+      (Units.few_units known.args.self.now.processor _ _
+        (rw (← known.fields_of-self.is) at known.invariant_of-self.invariant.0.is_whole)
+        known.requires.short)
+
+pub assembler-impl-Assembler-finish_short-returns-clause-whole :
+    goal.assembler-impl-Assembler-finish_short-returns-clause-whole-goal
+assembler-impl-Assembler-finish_short-returns-clause-whole known = grind usual
