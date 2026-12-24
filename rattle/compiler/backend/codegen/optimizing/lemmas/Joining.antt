@@ -6,9 +6,11 @@
 from Prim.Native.Nat use ◌<◌, ◌^◌
 from Rattle.assembler.specs.Assembler use Draft, IsPlaced, IsValid, Placement, draft
 from Rattle.assembler.specs.Lemmas.Joins use appends_code, valid_with_code, with_code
+from Rattle.assembler.specs.Lemmas.Units use nothing_is_whole
 from Rattle.o3_interface.specs.Compiled use IsJoinOf
 from Rattle.object.specs.Code use AreInside, Code
 from Rattle.object.specs.Lemmas.Stubs use sizes
+from Rattle.object.types use X86_64
 from native.List use length
 from native.Nat use add-zero
 from std.List use [], ◌∷◌
@@ -19,25 +21,26 @@ IsWhole code = AreInside code.relocations (length code.bytes)
 
 -- Finished code is a draft with no label.
 abbrev as_draft : Code → Draft
-as_draft code = draft code.bytes code.relocations [] []
+as_draft code = draft X86_64 code.bytes code.relocations [] []
 
 is_valid : (code : Code) → IsWhole code → IsValid (as_draft code)
 is_valid _ whole = record {
   relocations = whole;
   jumps = λ _ _ is_index. absurd omega;
+  is_whole = omega only;
   labels = λ _ _ found. absurd cc;
 }
 
 abbrev pub joined : (first second : Code) → Code
-joined first second = (with_code (draft first.bytes first.relocations [] []) second).code
+joined first second = (with_code (draft X86_64 first.bytes first.relocations [] []) second).code
 
 mod _ (first second : Code) (first_whole : IsWhole first) (second_whole : IsWhole second) where
   pub joined_is_whole : IsWhole (joined first second)
-  joined_is_whole = (valid_with_code second (is_valid first first_whole) second_whole).relocations
+  joined_is_whole = (valid_with_code second (is_valid first first_whole) second_whole (omega only)).relocations
 
   pub joined_is_join :
       length (joined first second).bytes < 2 ^ 31 → IsJoinOf first second (joined first second)
-  joined_is_join is_short linked address loaded =
+  joined_is_join is_short linked address is_x86 loaded =
       let at : Placement = record {
         image = linked;
         base = address;
@@ -45,17 +48,19 @@ mod _ (first second : Code) (first_whole : IsWhole first) (second_whole : IsWhol
         has_label = λ _. omega only loaded.is_inside;
       } in
       let placed : IsPlaced at (with_code (as_draft first) second) = record {
+        same_processor = is_x86;
         is_loaded = loaded;
         labels_agree = λ _ _ found. absurd cc;
         is_short = is_short;
       } in
-      let appends = appends_code second (is_valid first first_whole) second_whole in
+      let appends = appends_code second (is_valid first first_whole) second_whole (omega only) in
       ((appends.keeps at placed).is_loaded, appends.adds at placed)
 
 pub nothing_first :
     (first second : Code) → IsWhole first → length first.bytes ≡ 0 → IsJoinOf first second second
-nothing_first record { bytes = []; relocations = [] } second _ _ = λ linked address loaded.
+nothing_first record { bytes = []; relocations = [] } second _ _ = λ linked address _ loaded.
     (record {
+      is_whole = (loaded.is_whole.0, nothing_is_whole linked.processor);
       detours = loaded.detours;
       is_inside = omega only loaded.is_inside;
       has_text = record {

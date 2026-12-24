@@ -56,7 +56,7 @@ mod _ (graph : Graph) (begun last : Lowering) (input : Input) (needs : Needs)
           (record { bytes = []; relocations = [] })
           (mid_of graph)
   unfolding Mid.graph
-  is_lowered_directly floats linked host constants is_linked _ site start is_callee is_first_way
+  is_lowered_directly floats linked host constants _ is_linked _ site start is_callee is_first_way
         starts =
       let f = function_of input.function in
       let address = linked.address (Symbol.Function input.id) in

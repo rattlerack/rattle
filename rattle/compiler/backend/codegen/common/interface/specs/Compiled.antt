@@ -21,7 +21,7 @@ from Rattle.o3_interface.specs.Held use Held, IsMonotone, memory_of
 from Rattle.o3_interface.specs.Lowered use Lowered
 from Rattle.o3_interface.specs.Names use Names
 from Rattle.object.specs.Code use Code
-from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.recipes.specs.Slots use is_plain, needs_for
 from Rattle.recipes.specs.Types.Slots use Slots
 from Rattle.wide_run.specs.Run use Bytes, Floats, Fun, Mem, Refinement
@@ -65,6 +65,7 @@ pub record IsVersion3 (machine : Processor.Host) : Type 0 where
 
 -- A `Host` whose chip is x86-64-v3.
 pub record X86 (linked : Linked) : Type 1 where
+  pub is_x86 : linked.processor ≡ X86_64
   pub machine : Processor.Host
   pub is_version_3 : IsVersion3 machine
   pub follows : Follows (x86_chip machine)
@@ -80,12 +81,14 @@ pub record X86 (linked : Linked) : Type 1 where
   pub has_remainder_routine :
       HasFragment linked (linked.address (Symbol.Runtime Runtime.Remainder)) RemainderRoutine
   pub has_table_runtime :
-      HasTableRuntime linked (x86_chip machine) follows linking setting is_linked.has_code
+      HasTableRuntime linked (x86_chip machine) follows linking setting
+        (is_x86, is_linked.has_code)
 
 abbrev pub host_of : {linked : Linked} → X86 linked → Host linked
 host_of it = record {
   chip = x86_chip it.machine;
   follows = it.follows;
+  same_processor = it.is_x86;
   linking = it.linking;
   setting = it.setting;
   is_linked = it.is_linked;
@@ -210,7 +213,8 @@ mod _ (names : Names) (floats : Floats) where
   IsLowered input needs wrapper f =
       (linked : Linked) (host : Host linked) (constants : ℕ)
       → let address = linked.address (Symbol.Function input.id) in
-        IsLinkedFor host input needs
+        linked.processor ≡ X86_64
+        → IsLinkedFor host input needs
         → IsLoaded linked address wrapper
         → EachDirectCall host input.id (function_of input.function) λ site start.
           Lowered (scene_of host names floats (address + length wrapper.bytes) constants f) f start
@@ -251,5 +255,6 @@ mod _ (names : Names) (floats : Floats) where
 abbrev pub IsJoinOf : (first second whole : Code) → Type 0
 IsJoinOf first second whole =
     (linked : Linked) (address : ℕ)
+    → linked.processor ≡ X86_64
     → IsLoaded linked address whole
     → IsLoaded linked address first × IsLoaded linked (address + length first.bytes) second

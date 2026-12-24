@@ -4,13 +4,15 @@
 -- What the wrapper's code is made from.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
-from Rattle.assembler.specs.Assembler use Appends, Draft, Fragment, HasFragment, Meets, empty
+from Rattle.assembler.specs.Assembler use
+    Appends, Draft, Fragment, HasFragment, MeetsOn, empty, empty_for
 from Rattle.assembler.specs.Loaded use IsLoaded, Linked
 from Rattle.ids.types use At
 from Rattle.o3_graph.specs.Meaning use place_of
 from Rattle.o3_interface.specs.Names use Place, on_stack
 from Rattle.o3_tracking.specs.Shared.Wrapper use Chain, IsPassedOn, can_save, has_storage
 from Rattle.object.specs.Code use Code
+from Rattle.object.types use X86_64, processor-Processor as Processor
 from Rattle.to_mid.specs.Internal.Shared.Wrapping use
     AreSaved, chains_of, home_of, homes_of, weight, wrapper_of
 from Rattle.to_mid.types use
@@ -113,18 +115,24 @@ has_storage_when it has = grind_qf only (has, length-map {B = Chain} it.chains �
 
 -- The fragment ends where the finished code does.
 pub ends_with_code : {draft : Draft} {code : Code} {fragment : Fragment}
-    → ((any : Fragment) → Appends empty draft any → Meets code any)
+    → ((p : Processor) (any : Fragment) → Appends (empty_for p) draft any → MeetsOn p code any)
     → length code.bytes ≡ length draft.code.bytes
     → Appends empty draft fragment
-    → (linked : Linked) (address : ℕ) → IsLoaded linked address code
+    → (linked : Linked) (address : ℕ)
+    → linked.processor ≡ X86_64
+    → IsLoaded linked address code
     → (has : HasFragment linked address fragment) × (has.to ≡ address + length code.bytes)
-ends_with_code {draft} {fragment} meets same_size appends linked address loaded =
+ends_with_code {draft} {fragment} meets same_size appends linked address is_x86 loaded =
     let Ending : Fragment =
       λ at from to. fragment at from to × (to ≡ at.base + length draft.code.bytes) in
     let found =
-      meets Ending
-        (record { keeps = appends.keeps; adds = λ at placed. (appends.adds at placed, refl) })
-        linked address loaded in
+      meets X86_64 Ending
+        (record {
+          same_processor = appends.same_processor;
+          keeps = appends.keeps;
+          adds = λ at placed. (appends.adds at placed, refl);
+        })
+        linked address is_x86 loaded in
     (record {
       offset = found.offset;
       has_label = found.has_label;

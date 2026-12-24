@@ -8,6 +8,7 @@ pub mod Listing
 pub mod Layout
 from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌<◌
 from Rattle.assembler.specs.Follows use Follows
+from Rattle.assembler.specs.Lemmas.AtOnce use in_steps
 from Rattle.assembler.specs.Loaded use HasText, IsLoaded
 from Rattle.assembler_theory.specs.Lemmas.Chip use x86_chip, x86_follows
 from Rattle.o3_interface.specs.Compiled use IsVersion3, X86
@@ -333,13 +334,14 @@ mod _ (program : Program) (id : FunctionId) (code : Code) where
 
     mod _ (machine : Host) (is_version_3 : IsVersion3 machine) where
       follows : Follows (x86_chip machine)
-      follows = x86_follows machine (record {
+      follows = in_steps (x86_follows machine (record {
         has_features = λ core. grind_qf only (is_version_3.has_features core);
         enables_avx = is_version_3.enables_avx;
-      })
+      }))
 
       abbrev x86 : X86 (linked id code)
       x86 = record {
+        is_x86 = refl;
         machine = machine;
         is_version_3 = is_version_3;
         follows = follows;
@@ -352,7 +354,7 @@ mod _ (program : Program) (id : FunctionId) (code : Code) where
         has_remainder_routine = is_remainder_routine (has_routine id code 4 omega);
         has_table_runtime =
             has_table_runtime (linked id code) (x86_chip machine) follows linking setting
-              is_linked.has_code has_runtime refl has_tables;
+              (refl, is_linked.has_code) has_runtime refl has_tables;
       }
 
       abbrev link : Link machine program id code

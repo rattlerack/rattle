@@ -11,6 +11,7 @@ from Rattle.o3_interface.specs.Names use
     Place, in_register, in_xmm, is_register, on_stack, stack_words
 from Rattle.o3_tracking.specs.Shared.Wrapper use Chain, IsPassedOn, Wrapper, WrapperCode, can_save
 from Rattle.object.specs.Code use Code
+from Rattle.object.types use X86_64
 from Rattle.recipes.specs.Slots use asked, offset_of, required, slot_count
 from Rattle.recipes.specs.Types.Slots use Slots
 from Rattle.to_mid.types use
@@ -135,6 +136,7 @@ mod _ (slots : Slots) where
 abbrev pub IsWrapper : Wrapper → Code → Type 0
 IsWrapper it code =
     (linked : Linked) (address : ℕ)
+    → linked.processor ≡ X86_64
     → IsLoaded linked address code
     → (has : HasFragment linked address (WrapperCode it)) × (has.to ≡ address + length code.bytes)
 

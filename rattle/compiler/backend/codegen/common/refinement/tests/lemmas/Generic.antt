@@ -418,7 +418,7 @@ pub measure_is_lowered : (floats : Floats) (input : Input)
     → function_of input.function ≡ measure
     → (shapes_of input.layouts).shape (generic 0) ≡ none
     → IsLowered names floats input needs (wrapper input.id) measuring
-measure_is_lowered floats input is_measure is_open linked host constants is_linked loaded site start
+measure_is_lowered floats input is_measure is_open linked host constants _ is_linked loaded site start
       is_callee is_direct starts =
     let address = linked.address (Symbol.Function input.id) in
     let at = placement linked address input.id loaded in

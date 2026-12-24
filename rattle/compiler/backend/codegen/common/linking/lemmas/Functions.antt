@@ -172,25 +172,28 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
     host_at follows region = record {
       chip = x86_chip host;
       follows = follows;
+      same_processor = refl;
       linking = linking;
       setting = setting_at source choices mapped space region;
       is_linked = is_linked region;
       has_copy_routine =
-          holds.copy_routine.2 (linked_of mapped) _ (is_loaded mapped holds.copy_routine.1);
+          holds.copy_routine.2 (linked_of mapped) _ refl (is_loaded mapped holds.copy_routine.1);
       has_fill_routine =
-          holds.fill_routine.2 (linked_of mapped) _ (is_loaded mapped holds.fill_routine.1);
+          holds.fill_routine.2 (linked_of mapped) _ refl (is_loaded mapped holds.fill_routine.1);
       has_compare_routine =
-          holds.compare_routine.2 (linked_of mapped) _ (is_loaded mapped holds.compare_routine.1);
+          holds.compare_routine.2 (linked_of mapped) _ refl
+            (is_loaded mapped holds.compare_routine.1);
       has_remainder_routine =
-          holds.remainder_routine.2 (linked_of mapped) _
+          holds.remainder_routine.2 (linked_of mapped) _ refl
             (is_loaded mapped holds.remainder_routine.1);
       has_table_runtime =
-          serves.has_runtime (x86_chip host) follows region (is_linked region).has_code
+          serves.has_runtime (x86_chip host) follows region (refl, (is_linked region).has_code)
             (has_tables region);
     }
 
     abbrev x86_at : IsVersion3 host → Follows (x86_chip host) → Region → X86 (linked_of mapped)
     x86_at is_version_3 follows region = record {
+      is_x86 = refl;
       machine = host;
       is_version_3 = is_version_3;
       follows = follows;
