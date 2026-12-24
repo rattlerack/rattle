@@ -22,6 +22,8 @@ from Rattle.assembler.specs.Encoding use
 from Rattle.assembler.specs.Instructions use
     Address, Bits16, Bits32, Bits64, Bits8, Condition, Equal, Rax, Register, Sar, Shl, ShiftOp, Shr, Width,
     Double, FloatOp, Precision, Single, TiesEven, TowardNegative, TowardPositive, TowardZero
+from native.Bool use eqb
+from std.Bool use not, true
 from std.List use [], ◌∷◌
 from std.Option use some
 from std.Path use refl, ◌≡◌
@@ -29,6 +31,10 @@ from std.Path use refl, ◌≡◌
 pub number-lt : (r : Register) → number r < 16
 number-lt Rax = omega
 number-lt _ = omega
+
+-- The model has no access by the stack pointer.
+pub isn't_stack : {n : ℕ} → n < 31 → not (eqb n 31) ≡ true
+isn't_stack low = grind_qf only low
 
 mod _ (d n m : ℕ) (are_numbers : (d < 32) × (n < 32) × (m < 32)) where
   unfolding decode
