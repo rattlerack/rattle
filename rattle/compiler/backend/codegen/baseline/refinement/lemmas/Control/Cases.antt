@@ -263,7 +263,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
       let arrives : wrap (wrap (s.register Rax * size) + displace code.middle distance + 0)
           ≡ to + size * entry =
         lands_at at.image.processor (s.register Rax) entry to (displace code.middle distance)
-          (has_entry, lands ∙ sym binds.1 ∙ sym binds.0, is_low) in
+          (has_entry, lands ∙ binds.1 ∙ sym binds.0, is_low) in
       go loads tt tt refl (
         go code.rest.first tt tt refl (
           go code.rest.rest.first tt tt refl (

@@ -152,6 +152,10 @@ assembler-impl-Assembler-label_here-returns-clause-labels known =
       rw (known.fields_of-self.is, known.push.ensures.value, is_last)
         (settles_bound_label (known.fields_of-self.is 1) _))
 
+pub assembler-impl-Assembler-for_processor-returns-clause-complete :
+    goal.assembler-impl-Assembler-for_processor-returns-clause-complete-goal
+assembler-impl-Assembler-for_processor-returns-clause-complete known = grind_qf empty_is_complete
+
 pub assembler-impl-Assembler-new-returns-clause-complete :
     goal.assembler-impl-Assembler-new-returns-clause-complete-goal
 assembler-impl-Assembler-new-returns-clause-complete known = grind_qf empty_is_complete
@@ -331,10 +335,11 @@ assembler-impl-Assembler-finish-returns-clause-whole known = grind usual
 pub assembler-impl-Assembler-finish_short-copy_out-requires-clause-short :
     goal.assembler-impl-Assembler-finish_short-copy_out-requires-clause-short-goal
 assembler-impl-Assembler-finish_short-copy_out-requires-clause-short known =
-    omega
-      (Units.few_units known.args.self.now.processor _ _
-        (rw (← known.fields_of-self.is) at known.invariant_of-self.invariant.0.is_whole)
-        known.requires.short)
+    rw known.fields_of-self.is (
+      omega
+        (Units.few_units known.fields_of-self.processor _ _
+          known.invariant_of-self.invariant.0.is_whole
+          (rw known.fields_of-self.is at known.requires.short)))
 
 pub assembler-impl-Assembler-finish_short-returns-clause-whole :
     goal.assembler-impl-Assembler-finish_short-returns-clause-whole-goal
