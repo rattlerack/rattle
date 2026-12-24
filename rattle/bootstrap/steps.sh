@@ -78,6 +78,14 @@ build_antt() {
   install -D build/cargo/$musl/release/antt build/cargo/release/antt
 }
 
+# take_antt FILE: has that antt in place of a new one, with the crates that the image needs.
+take_antt() {
+  install -D "$1" build/cargo/release/antt
+  lay_out_antt
+  cargo_for_antt fetch
+  require_same_crates build/cargo/antt-lock/Cargo.lock
+}
+
 # Writes the three crates that are computed from other sources. Their build files do the same.
 generate_sources() {
   mkdir -p build/compiler/{backend/abi/tables/listings,proving/logic-hashes,cli/source-hash}/src

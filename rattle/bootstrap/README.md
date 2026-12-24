@@ -15,6 +15,8 @@ The Rattle compiler is written in Rattle, so something else has to compile it fi
 | 4 | Stage 3 | An O3 build |
 | 5 | Stage 4 | Another O3 build, which must match stage 4 byte for byte |
 
+The stages can be shared between two machines. `./bootstrap.sh --first FOLDER` runs stages 0 and 1, about four fifths of the time, and leaves their two executables in `FOLDER`. `./bootstrap.sh --rest FOLDER` goes on from those, in a checkout of the same commit. AnTT and the compiler are the same bytes in any folder and on any machine.
+
 For stage 1, AnTT runs a small Rattle compiler that is itself written in AnTT. [The reference front end](../reference/README.md) lowers source to MIR, and a simple backend in `backend/` turns that MIR into an executable. This backend is verified against [the same theorem](../compiler/backend/refinement/README.md) as the main compiler, and AnTT checks its proof directly. That theorem assumes that the reference's MIR never faults, which we don't prove.
 
 ## Rechecking proofs

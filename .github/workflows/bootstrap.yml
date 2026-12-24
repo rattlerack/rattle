@@ -1,32 +1,22 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# Runs upstream's rattle/bootstrap.sh, unmodified, on a standard GitHub-hosted runner, from pinned
-# inputs, and records how far it got.
+# Bootstraps the compiler and AnTT of the branch or tag that it is dispatched on, on standard GitHub-hosted
+# runners, from pinned inputs.
 #
-# The bootstrap runs on upstream's commit. Its compiler and AnTT then go into this branch's adapter
-# commit, where upstream's bootstrap/pack-checked.sh records the proof results with them.
-# On success the job uploads build/rattle, build/antt and build/checked.tar.gz with their SHA-256 and
-# compares them with the digests that the first bootstrap of this commit recorded. Either way it
-# uploads the logs and says in the job summary what stopped it: the time limit, memory, disk or a
-# build error.
+# A job there may take 6 hours, and the whole bootstrap takes over 5. So `first` runs its stages 0 and 1, in
+# about 4 hours and a quarter, and `rest` the others, in about one hour (rattle/bootstrap.sh says how).
 #
-# Given another commit of this fork, it bootstraps that commit's tree instead, as it stands, and
-# publishes the compiler alone into the release rattle-<the commit's first 12 hex digits>. Neither the
-# tree nor the digests are checked against upstream's, no proof results are recorded, and publishing
-# follows release.yml's rules (.github/release/publish.sh): nothing published is replaced.
+# The result must not depend on the folder that it is built in. So `rest` runs in two folders, `antt` builds
+# AnTT in another than `first` does, and `compare` fails if any two differ or hold a path of their machine.
 #
-# It runs only when dispatched by hand: a bootstrap takes about five of the job's six hours, and the
-# release reuses its published outputs (release.yml), so no push starts one.
+# It publishes nothing. It runs only when dispatched, so no push starts one.
 
 name: bootstrap
 
 on:
   workflow_dispatch:
     inputs:
-      commit:
-        description: The fork's commit to bootstrap. Any but upstream's is published as the release rattle-<12 hex digits>
-        default: 3237c1496bb7566637d2bacf51c67d8c984d4e56
       threads:
         description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
         default: "4"
@@ -38,326 +28,145 @@ concurrency:
   group: bootstrap-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 env:
-  UPSTREAM_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
-  UPSTREAM_TREE: 9493ee9075eac51400db09d3dbdb5c37357a0a0f
-  ADAPTER_COMMIT: 80646d2f4a626121db7a46f149feac2096ac8676
-  BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-linux-x86_64
-  BAZEL_SHA256: 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c
-  RUST_TOOLCHAIN: nightly-2026-08-15
-  RUST_MANIFEST_URL: https://static.rust-lang.org/dist/2026-08-15/channel-rust-nightly.toml
-  RUST_MANIFEST_SHA256: 0eee8c54cacbb2a6d8867a9dc9e9cafe936dd45bb6e2f36c8aa3e25b4ddafc38
-  RUSTC_VERSION: "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
-  QUICKRUST_ARCHIVE_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-linux-x86_64.tar.gz
-  QUICKRUST_ARCHIVE_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
-  # What the first bootstrap of this commit built.
-  REFERENCE_RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
-  REFERENCE_ANTT_SHA256: e705aa3c5268c7c6ad446e7ff17099c51a7e0b9a09ae4ffc241eb52ce96c1c4a
-  REFERENCE_CHECKED_SHA256: 5e7eba556b6e8ea40790132df99c77328b25a58ea0beb02f2bbf1f9613d0f785
-  # The release of upstream's commit, whose third-party notices cover another commit's build when that
-  # commit has the same crates and toolchain.
-  UPSTREAM_RELEASE: ci-3237c14-run-50479588012
-  THIRD_PARTY_NOTICES_SHA256: a9de5c1db827502d985f5fd8c27543d7318b219af0f10d21f481bf538a03e99d
+  JOBS: ${{ inputs.threads }}
+  OMP_NUM_THREADS: ${{ inputs.threads }}
+  CARGO_BUILD_JOBS: ${{ inputs.threads }}
 
 jobs:
-  bootstrap:
-    runs-on: ubuntu-latest
-    # GitHub's limit for a job on its hosted runners. The steps below keep their own deadlines inside
-    # it, so that the logs are always uploaded.
-    timeout-minutes: 360
+  first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
     env:
-      BOOTSTRAP_JOBS: ${{ inputs.threads || '4' }}
-      COMMIT: ${{ inputs.commit }}
       LOGS: ${{ github.workspace }}/logs
-      SRC: ${{ github.workspace }}/src
-    outputs:
-      commit: ${{ steps.place.outputs.commit }}
-      release: ${{ steps.place.outputs.release }}
-      staged: ${{ steps.stage.outputs.staged }}
     steps:
       - name: Record the job's start
-        run: |
-          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-          mkdir -p "$LOGS"
-          {
-            echo "runner $(uname -srm); $(nproc --all) logical CPUs"
-            grep -E '^(MemTotal|SwapTotal)' /proc/meminfo
-            awk -F ': ' '/^model name/ { print "cpu", $2; exit }' /proc/cpuinfo
-            df -k "$GITHUB_WORKSPACE"
-          } | tee "$LOGS/runner.txt"
-
-      - name: Give the build the runner's unused disk
-        # The image's preinstalled SDKs that this build never uses. This is the standard runner's own disk.
-        run: |
-          df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib_before_cleanup", $4 }' | tee -a "$LOGS/runner.txt"
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-          sudo docker image prune --all --force > /dev/null
-          df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib_after_cleanup", $4 }' | tee -a "$LOGS/runner.txt"
-
-      - name: Check out this branch
-        uses: actions/checkout@v4
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
         with:
           path: src
-          fetch-depth: 0
-
-      - name: Put the commit in place
-        id: place
-        run: |
-          git -C "$SRC" merge-base --is-ancestor "$ADAPTER_COMMIT" HEAD
-          [ "$(git -C "$SRC" rev-parse "$ADAPTER_COMMIT^")" = "$UPSTREAM_COMMIT" ]
-          cp -a "$SRC/.github/bootstrap/measure.sh" "$RUNNER_TEMP/measure.sh"
-          [ -n "$COMMIT" ] || { echo "::error::the input commit is empty"; exit 1; }
-          commit=$(git -C "$SRC" rev-parse --verify --quiet "$COMMIT^{commit}") ||
-            { echo "::error::commit $COMMIT is not in this repository"; exit 1; }
-          [ -n "$(git -C "$SRC" branch --remotes --contains "$commit")" ] ||
-            { echo "::error::commit $commit is on none of this fork's branches"; exit 1; }
-          git -C "$SRC" checkout --quiet --detach "$commit"
-          [ -z "$(git -C "$SRC" status --porcelain)" ]
-          echo "BUILT_COMMIT=$commit" >> "$GITHUB_ENV"
-          if [ "$commit" = "$UPSTREAM_COMMIT" ]; then
-            [ "$(git -C "$SRC" rev-parse 'HEAD^{tree}')" = "$UPSTREAM_TREE" ]
-            echo "PINNED=yes" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "PINNED=no" >> "$GITHUB_ENV"
-          # Checked now, so that a run that could not publish stops before the bootstrap's hours.
-          git -C "$SRC" diff --quiet "$UPSTREAM_COMMIT" "$commit" -- antt/Cargo.lock antt/rust-toolchain.toml || {
-            echo "::error::$commit builds other crates or another toolchain than upstream's, whose third-party notices the release would carry"
-            exit 1
-          }
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "release=rattle-${commit:0:12}" >> "$GITHUB_OUTPUT"
-          echo "Bootstrapping $commit, to be published as the release rattle-${commit:0:12}." | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Let Bazel's sandbox make namespaces
-        # Ubuntu's AppArmor, where the kernel has this switch, refuses unprivileged user namespaces,
-        # which Bazel's linux-sandbox uses.
-        run: |
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-          unshare --user --map-root-user true
-
-      - name: Install the pinned tools
-        run: |
-          sudo apt-get install --yes --no-install-recommends time > /dev/null
-          tools=$RUNNER_TEMP/tools
-          mkdir -p "$tools"
-          curl -fsSL -o "$tools/bazel" "$BAZEL_URL"
-          echo "$BAZEL_SHA256  $tools/bazel" | sha256sum --check
-          chmod +x "$tools/bazel"
-          echo "$tools" >> "$GITHUB_PATH"
-
-          curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$QUICKRUST_ARCHIVE_URL"
-          echo "$QUICKRUST_ARCHIVE_SHA256  $RUNNER_TEMP/qrust.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/qrust.tar.gz" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/quickrust/qrust" setup --no-modify-path --toolchain none
-          echo "$HOME/.qrust/bin" >> "$GITHUB_PATH"
-          export PATH=$HOME/.qrust/bin:$PATH
-
-          # The channel manifest pins every component by its SHA-256.
-          curl -fsSL -o "$RUNNER_TEMP/channel.toml" "$RUST_MANIFEST_URL"
-          echo "$RUST_MANIFEST_SHA256  $RUNNER_TEMP/channel.toml" | sha256sum --check
-          qrust toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --component rustfmt \
-            --target x86_64-unknown-linux-musl
-          (cd "$SRC/antt" && [ "$(rustc --version)" = "$RUSTC_VERSION" ] && cargo --version && rustc --version) |
-            tee -a "$LOGS/runner.txt"
-          (cd "$SRC/rattle" && bazel --version) | tee -a "$LOGS/runner.txt"
-
-      - name: Bootstrap
-        id: bootstrap
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Stages 0 and 1
         working-directory: src/rattle
-        # 30 minutes stay for the proof results and the uploads.
+        # 10 minutes stay for the uploads.
         run: |
-          MEASURE_WATCH=$SRC/rattle/build JOBS=$BOOTSTRAP_JOBS OMP_NUM_THREADS=$BOOTSTRAP_JOBS CARGO_BUILD_JOBS=$BOOTSTRAP_JOBS \
-            "$RUNNER_TEMP/measure.sh" "$LOGS/bootstrap" $((JOB_START + 330 * 60)) -- ./bootstrap.sh
-          install -m 755 build/cargo/release/antt build/antt
-          sha256sum build/rattle build/antt | tee "$LOGS/SHA256SUMS"
-
-      - name: Upload the compiler and AnTT
-        if: steps.bootstrap.outcome == 'success'
-        uses: actions/upload-artifact@v4
+          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/first" $((JOB_START + 290 * 60)) -- \
+            ./bootstrap.sh --first "$GITHUB_WORKSPACE/first"
+      - uses: actions/upload-artifact@v4
         with:
-          name: rattle-and-antt
-          path: |
-            src/rattle/build/rattle
-            src/rattle/build/antt
-            logs/SHA256SUMS
-          compression-level: 6
+          name: first
+          path: first
           if-no-files-found: error
-
-      - name: Put another commit's compiler and its notices together
-        id: stage
-        if: steps.bootstrap.outcome == 'success' && env.PINNED == 'no'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          assets=$GITHUB_WORKSPACE/release-assets
-          mkdir -p "$assets"
-          "$SRC/rattle/build/rattle" --help > /dev/null
-          install -m 755 "$SRC/rattle/build/rattle" "$assets/rattle-linux-x86_64"
-          install -m 644 "$SRC/LICENSE" "$SRC/NOTICE" "$assets"
-          # The same crates and toolchain as upstream's, as checked before the bootstrap.
-          gh release download "$UPSTREAM_RELEASE" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/notices" -p THIRD-PARTY-NOTICES.txt
-          echo "$THIRD_PARTY_NOTICES_SHA256  $RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.txt" | sha256sum --strict --check
-          install -m 644 "$RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.txt" "$assets"
-          echo "staged=true" >> "$GITHUB_OUTPUT"
-
-      - name: Upload another commit's release assets
-        if: steps.stage.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-assets
-          path: release-assets
-          compression-level: 6
-          if-no-files-found: error
-
-      - name: Record the proof results in the adapter commit
-        id: checked
-        if: steps.bootstrap.outcome == 'success' && env.PINNED == 'yes'
-        working-directory: src/rattle
-        run: |
-          git -C "$SRC" checkout --quiet --detach "$ADAPTER_COMMIT"
-          [ -z "$(git -C "$SRC" status --porcelain)" ]
-          echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > user.bazelrc
-          "$RUNNER_TEMP/measure.sh" "$LOGS/pack-checked" $((JOB_START + 350 * 60)) -- bash bootstrap/pack-checked.sh
-          sha256sum build/checked.tar.gz | tee -a "$LOGS/SHA256SUMS"
-
-      - name: Upload the proof results
-        if: steps.checked.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: checked
-          path: |
-            src/rattle/build/checked.tar.gz
-            logs/SHA256SUMS
-          compression-level: 0
-          if-no-files-found: error
-
-      - name: Say how far it got and why
+      - name: Say how it went
         if: always()
-        run: |
-          {
-            echo "## Bootstrap of ${BUILT_COMMIT:-$COMMIT} on ${{ runner.os }} (workflow ${{ github.sha }})"
-            echo
-            echo '```'
-            cat "$LOGS/runner.txt"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          outcome() {
-            local result=$1/result.txt
-            [ -f "$result" ] || { echo "not run"; return; }
-            local stopped status low disk
-            stopped=$(sed -n 's/^stopped_by //p' "$result")
-            status=$(sed -n 's/^exit_status //p' "$result")
-            low=$(sed -n 's/^lowest_available_kib //p' "$result")
-            disk=$(sed -n 's/^lowest_disk_free_kib //p' "$result")
-            if [ "$stopped" != no ]; then echo "stopped by $stopped"
-            elif [ "$status" = 0 ]; then echo success
-            elif grep -aqi 'no space left on device' "$1/output.log" || [ "${disk:-0}" -lt 1048576 ]; then
-              echo "disk: exit status $status, lowest free disk ${disk} KiB"
-            elif sudo dmesg 2> /dev/null | grep -qiE 'out of memory|oom-kill'; then
-              echo "memory: the kernel's OOM killer ended a process (exit status $status, lowest MemAvailable $low KiB)"
-            else echo "build error: exit status $status"
-            fi
-          }
-          for step in bootstrap pack-checked; do
-            {
-              echo "### $step: $(outcome "$LOGS/$step")"
-              echo
-              if [ -f "$LOGS/$step/result.txt" ]; then
-                echo '```'
-                cat "$LOGS/$step/result.txt"
-                echo '```'
-                echo
-                echo "Last lines of its output:"
-                echo '```'
-                tail -n 30 "$LOGS/$step/output.log"
-                echo '```'
-              fi
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
-          if [ -f "$LOGS/SHA256SUMS" ] && [ "$PINNED" = no ]; then
-            {
-              echo "### Digests"
-              echo
-              echo "| File | SHA-256 |"
-              echo "|---|---|"
-              while read -r digest file; do
-                echo "| $file | \`$digest\` |"
-              done < "$LOGS/SHA256SUMS"
-            } >> "$GITHUB_STEP_SUMMARY"
-          elif [ -f "$LOGS/SHA256SUMS" ]; then
-            {
-              echo "### Digests"
-              echo
-              echo "| File | SHA-256 | First bootstrap's | Equal |"
-              echo "|---|---|---|---|"
-              while read -r digest file; do
-                case $file in
-                  build/rattle) reference=$REFERENCE_RATTLE_SHA256 ;;
-                  build/antt) reference=$REFERENCE_ANTT_SHA256 ;;
-                  build/checked.tar.gz) reference=$REFERENCE_CHECKED_SHA256 ;;
-                esac
-                echo "| $file | \`$digest\` | \`$reference\` | $([ "$digest" = "$reference" ] && echo yes || echo no) |"
-              done < "$LOGS/SHA256SUMS"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          sudo dmesg 2> /dev/null | grep -iE 'out of memory|oom-kill' > "$LOGS/oom.txt" || true
-          gzip -9 "$LOGS"/*/output.log 2> /dev/null || true
-
-      - name: Upload the logs
+        run: src/.github/bootstrap/report.sh "$LOGS/first"
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: logs
+          name: logs-first
           path: logs
-          if-no-files-found: warn
 
-  publish:
-    needs: bootstrap
-    if: needs.bootstrap.outputs.staged == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    concurrency:
-      group: release-publish
-      cancel-in-progress: false
+  antt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
-      GH_TOKEN: ${{ github.token }}
-      RELEASE: ${{ needs.bootstrap.outputs.release }}
-      BUILT_COMMIT: ${{ needs.bootstrap.outputs.commit }}
+      FOLDER: another/place/for/the/sources
     steps:
-      - name: Check out the publishing script
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          path: another/place/for/the/sources
+      - uses: ./another/place/for/the/sources/.github/actions/prepare
+        with:
+          source: another/place/for/the/sources
+          logs: logs
+      - name: AnTT alone, with Cargo's own folder elsewhere too
+        run: |
+          mkdir -p antt
+          cd "$FOLDER/rattle"
+          export CARGO_HOME=$RUNNER_TEMP/cargo-home
+          bash -c 'set -euo pipefail; source bootstrap/steps.sh; build_antt'
+          install build/cargo/release/antt "$GITHUB_WORKSPACE/antt/antt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+          if-no-files-found: error
+
+  rest:
+    needs: first
+    strategy:
+      matrix:
+        include:
+          - name: usual
+            folder: src
+          - name: elsewhere
+            folder: another/place/for/the/sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      FOLDER: ${{ matrix.folder }}
+      LOGS: ${{ github.workspace }}/logs
+    steps:
+      - name: Record the job's start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ matrix.folder }}
+      # `uses` takes no expression, so this has a fixed place.
+      - uses: actions/checkout@v4
+        with:
+          path: steps
+          sparse-checkout: .github
+      - uses: ./steps/.github/actions/prepare
+        with:
+          source: ${{ matrix.folder }}
+          logs: logs
+      - uses: actions/download-artifact@v4
+        with:
+          name: first
+          path: first
+      - name: Stages 2 to 5
+        run: |
+          chmod +x first/antt first/bootstrap
+          cd "$FOLDER/rattle"
+          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/rest" $((JOB_START + 170 * 60)) -- \
+            ./bootstrap.sh --rest "$GITHUB_WORKSPACE/first"
+          mkdir "$GITHUB_WORKSPACE/built"
+          install build/rattle build/cargo/release/antt "$GITHUB_WORKSPACE/built"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built-${{ matrix.name }}
+          path: built
+          if-no-files-found: error
+      - name: Say how it went
+        if: always()
+        run: steps/.github/bootstrap/report.sh "$LOGS/rest"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-rest-${{ matrix.name }}
+          path: logs
+
+  compare:
+    needs: [antt, rest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
         with:
           path: src
-          sparse-checkout: .github/release
-
-      - name: Download the release assets
-        uses: actions/download-artifact@v4
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v4
         with:
-          name: release-assets
-          path: release-assets
-
-      - name: Make the commit's release if it has none
+          path: built
+      - name: Compare what each folder gave
         run: |
-          if found=$(gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>&1); then
-            echo "The release $RELEASE exists."
-          elif grep -q 'release not found' <<< "$found"; then
-            gh release create "$RELEASE" -R "$GITHUB_REPOSITORY" --target "$BUILT_COMMIT" --prerelease \
-              --title "Rattle ${RELEASE#rattle-}: compiler for x86-64 Linux (unofficial)" \
-              --notes "An experimental, unofficial build of the Rattle compiler for x86-64 Linux (\`rattle-linux-x86_64\`), bootstrapped by this fork's \`bootstrap\` workflow from the fork's commit the tag points at, in run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. It is not affiliated with or endorsed by Rattle's authors. No proof results are recorded for it.
-
-          Licences: Rattle is Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the licence texts of the Rust standard library and the crates built into the compiler. \`SHA256SUMS\` covers every file.
-
-          Experimental research software, provided as is, with no warranty."
-            echo "Made the release $RELEASE." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error::could not read the release $RELEASE: $found"
-            exit 1
-          fi
-
-      - name: Publish the assets the release lacks
-        run: src/.github/release/publish.sh "$RELEASE" release-assets
+          src/.github/bootstrap/compare.sh built/built-usual/rattle built/built-elsewhere/rattle
+          src/.github/bootstrap/compare.sh built/first/antt built/antt-elsewhere/antt built/built-usual/antt

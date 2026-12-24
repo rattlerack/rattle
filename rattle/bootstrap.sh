@@ -13,12 +13,31 @@
 #
 # Given a compiler, as in `./bootstrap.sh build/rattle`, it has that build stage 1, which is much faster.
 # That compiler is then trusted, and no stage has a theorem.
+#
+# A bootstrap can also run in two parts, on two machines. `./bootstrap.sh --first FOLDER` runs stages 0 and 1,
+# and leaves their antt and compiler in FOLDER. `./bootstrap.sh --rest FOLDER` runs the other stages with those,
+# from the same sources. The result is the same as in one.
 
 set -euo pipefail
 
-given=${1:+$(realpath "$1")}
+usage() { echo "usage: $0 [COMPILER | --first FOLDER | --rest FOLDER]" >&2; exit 2; }
+part=all given=
+case ${1:-} in
+  --first | --rest)
+    [ $# = 2 ] || usage
+    part=${1#--}
+    [ "$part" = rest ] || mkdir -p "$2"
+    between=$(realpath "$2")
+    ;;
+  -*) usage ;;
+  *)
+    [ $# -le 1 ] || usage
+    given=${1:+$(realpath "$1")}
+    ;;
+esac
 cd "$(dirname "$0")"
 source bootstrap/steps.sh
+[ "$part" != rest ] || require_plain_files "$between"/{antt,bootstrap}
 
 rm -rf build/stage{1..5}
 [ "$given" ] || rm -f build/rattle
@@ -28,17 +47,31 @@ mkdir -p build/stage{1..5}
 export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
 
 echo "Stage 0"
-# With a compiler given, antt has little to do, so it isn't worth optimizing fully.
-build_antt ${given:+--config profile.release.lto=false --config profile.release.codegen-units=16}
+if [ "$part" = rest ]; then
+  take_antt "$between/antt"
+else
+  # With a compiler given, antt has little to do, so it isn't worth optimizing fully.
+  build_antt ${given:+--config profile.release.lto=false --config profile.release.codegen-units=16}
+fi
 generate_sources
 bootstrap/mounts/generate.sh
 
 echo "Stage 1"
-if [ "$given" ]; then
+if [ "$part" = rest ]; then
+  install "$between/bootstrap" build/stage1/bootstrap
+elif [ "$given" ]; then
   compile "$given" build/stage1 compiler/cli/bootstrap
   link "$given" build/stage1 bootstrap
 else
   compile_with_antt build/stage1/bootstrap
+fi
+
+if [ "$part" = first ]; then
+  install build/cargo/release/antt "$between/antt"
+  install build/stage1/bootstrap "$between/bootstrap"
+  echo "The first part is done. \`./bootstrap.sh --rest\` goes on from these."
+  sha256sum "$between"/{antt,bootstrap}
+  exit
 fi
 
 echo "Stage 2"
