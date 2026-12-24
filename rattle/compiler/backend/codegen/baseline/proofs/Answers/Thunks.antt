@@ -1,7 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
-from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Thunks {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 pub mod Thunk
@@ -18,6 +17,7 @@ pub mod Convert
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Lemmas.Appends use ◌▸◌
 from Rattle.assembler.specs.Lemmas.Labels use empty_is_complete
+from Rattle.object.types use X86_64
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Lemmas.Thunks use ends_by_returning, opens_frame
 from Rattle.x64_backend.specs.Thunks use plan_of, shaped

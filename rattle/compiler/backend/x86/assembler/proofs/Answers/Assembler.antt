@@ -1,8 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
-from Rattle.limits.specs.TheConstants use MAX_OFFSET
-from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Assembler {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod ImplAssemblerFinishBefore
@@ -23,7 +21,9 @@ use Rattle.assembler.specs.Lemmas.Units
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
+from Rattle.limits.specs.TheConstants use MAX_OFFSET
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian, relocate-next
+from Rattle.object.types use X86_64
 from RattleLemmas.Proofs.Rules use bounds, common_steps, elements
 from native.List use length, length-append
 from native.Numerals use add-one

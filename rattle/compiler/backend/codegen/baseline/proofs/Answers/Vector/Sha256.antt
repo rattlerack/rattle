@@ -5,13 +5,18 @@ from RattleGenerated.Prelude use ThisTarget
 mod Sha256 {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim use rw
 from Prim.Native.Nat use ◌+◌, ◌-◌
+from Rattle.assembler.specs.Assembler use Nothing
 from Rattle.assembler.specs.Lemmas.Appends use appending
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
 use Rattle.x64_backend.crate.needs {𝓁} as goal
-from Rattle.x64_backend.specs.Lemmas.Steps use ◌⊕◌
+from Rattle.x64_backend.specs.Lemmas.Steps use adding, at_depth, emitting, using, ◌⊕◌, ◌⊳◌
+from Rattle.x64_refinement.specs.Instructions use Rbp
+from Rattle.x64_refinement.specs.Internal.Codegen use Using
+from Rattle.x64_refinement.specs.Internal.Frame use below, deeper
+from Rattle.x64_refinement.specs.Internal.Intrinsic.Sha256 use word_in
 from native.Numerals use add-one
-from std.Path use ◌≡◌
+from std.Path use ap, ◌∙◌, ◌≡◌
 
 pub vector-sha256-four_rounds-loop-index-preserved :
     goal.vector-sha256-four_rounds-loop-index-preserved-goal
@@ -61,4 +66,22 @@ pub vector-sha256-round-returns : goal.vector-sha256-round-returns-goal
 vector-sha256-round-returns known = grind (usual, appending)
 
 pub vector-sha256-sha256_rounds-returns : goal.vector-sha256-sha256_rounds-returns-goal
-vector-sha256-sha256_rounds-returns known = grind (usual, appending)
+vector-sha256-sha256_rounds-returns known =
+    let own = rw known.in_ok-variables.is at known.temporary-variables.ensures in
+    let other = rw known.in_ok-sums.is at known.temporary-sums.ensures in
+    let depth = known.args.pass.old.depth in
+    let first = deeper depth 48 8 in
+    let second = deeper first 16 8 in
+    let is_first : known.in_ok-variables.field-0 ≡ below Rbp first =
+      own.address ∙ ap (below Rbp) own.depth in
+    let is_second : known.in_ok-sums.field-0 ≡ below Rbp second =
+      other.address ∙ ap (below Rbp) (other.depth ∙ ap (λ n. deeper n 16 8) own.depth) in
+    let is_fourth = known.word.ensures.value ∙ ap (λ a. word_in a 4) is_first in
+    (grind usual,
+      λ plan.
+        (using {plan = plan} own.emits
+          ⊳ at_depth (λ n. Using plan (deeper n 16 8) Nothing) own.depth (using other.emits)
+          ⊳ (rw is_fourth at (emitting (rw known.in_ok-write.is at known.write.ensures.value)))
+          ⊳ (rw is_second at (emitting (rw known.in_ok-write-2.is at known.write-2.ensures.value)))
+          ⊳ (rw (is_first, is_second) at (adding known.four_rounds.ensures.value))
+          ⊳ (rw is_first at (emitting (rw known.in_ok-read.is at known.read.ensures).emits))).run)

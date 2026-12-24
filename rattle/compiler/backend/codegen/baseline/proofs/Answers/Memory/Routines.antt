@@ -1,7 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
-from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Routines {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod CopyRoutine
@@ -9,6 +8,7 @@ from Prim.Native.Nat use ◌*◌, ◌+◌, ◌-◌
 from Rattle.assembler.specs.Assembler use Appends
 from Rattle.assembler.specs.Lemmas.Appends use appending, appends_nothing, with_label, ◌▸◌
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
+from Rattle.object.types use X86_64
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Routines use way_of
 from Rattle.x64_refinement.specs.Internal.Memory.Routines use CompareRoutine, FillRoutine
