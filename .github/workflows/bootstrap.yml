@@ -1,519 +1,65 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# Bootstraps the compiler and AnTT of the branch or tag that it is dispatched on, on standard GitHub-hosted
-# runners, from pinned inputs.
-#
-# A job there may take 6 hours, and the whole bootstrap takes over 5. So `first` runs its stages 0 and 1, in
-# about 4 hours and a quarter, and `rest` the others, in about one hour (rattle/bootstrap.sh says how).
-#
-# The result must not depend on the folder that it is built in. So `rest` runs in two folders, `antt` builds
-# AnTT in another than `first` does, and `compare` fails if any two differ or hold a path of their machine.
-#
-# Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
-# programs that the two compilers write, which have to be the same bytes (same-programs.sh).
-#
-# It publishes nothing. It runs only when dispatched, so no push starts one.
+# On this branch alone: proves crates, each in a job, with the compiler and AnTT that an earlier run built. It
+# publishes nothing.
 
 name: bootstrap
 
 on:
   workflow_dispatch:
     inputs:
-      threads:
-        description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
-        default: "4"
-      from:
-        description: The release whose compiler to start from, such as rattle-4c4fc398e1ef, or nothing for a whole bootstrap
-      from_sources:
-        description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
+      built_run:
+        description: The run of this workflow whose artifact built-from to use
+        required: true
       tests:
-        description: With them, Bazel's names of tests to run with the new compiler, such as //compiler/resolve:resolve_test
-      proofs:
-        description: Prove all of the compiler's crates too, with the compiler that was built
-        type: boolean
-        default: false
-      broken:
-        description: Break one instruction of the new compiler, to see that the comparison of programs finds it
-        type: boolean
-        default: false
+        description: A JSON list, with Bazel's names of tests for each job
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  group: bootstrap-${{ github.sha }}-${{ inputs.from }}
-  cancel-in-progress: false
+  actions: read
 
 defaults:
   run:
     shell: bash
 
-env:
-  JOBS: ${{ inputs.threads }}
-  OMP_NUM_THREADS: ${{ inputs.threads }}
-  CARGO_BUILD_JOBS: ${{ inputs.threads }}
-
 jobs:
-  from:
-    if: inputs.from != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      LOGS: ${{ github.workspace }}/logs
-    steps:
-      - name: Record the job's start
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: ./src/.github/actions/prepare
-        with:
-          source: src
-          logs: logs
-      - name: Take the published compiler
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FROM: ${{ inputs.from }}
-        run: src/.github/bootstrap/take-compiler.sh "$FROM" given
-      - name: Break the baseline generator's square root on purpose
-        if: inputs.broken
-        working-directory: src/rattle/compiler/backend/x86/assembler/src
-        run: |
-          perl -pi -e 's/(FloatOp::Sqrt => scalar\(out, precision, )0x0F51/${1}0x0F52/' encode.rt
-          git diff --exit-code encode.rt && exit 1 || git diff encode.rt
-      - name: Bootstrap from it
-        working-directory: src/rattle
-        run: |
-          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/from" $((JOB_START + 170 * 60)) -- \
-            ./bootstrap.sh "$GITHUB_WORKSPACE/given/rattle-linux-x86_64"
-          mkdir "$GITHUB_WORKSPACE/built"
-          install build/rattle build/cargo/release/antt "$GITHUB_WORKSPACE/built"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: built-from
-          path: built
-          if-no-files-found: error
-      - name: Try what it says of targets
-        working-directory: src/rattle
-        run: RATTLE=build/rattle tests/config/target.sh "$RUNNER_TEMP/target"
-      - name: Say how it went
-        if: always()
-        run: src/.github/bootstrap/report.sh "$LOGS/from"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-from
-          path: logs
-
-  tests:
-    needs: from
-    if: inputs.tests != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: built-from
-          path: built
-      - uses: ./src/.github/actions/bazel
-        with:
-          source: src
-          built: built
-      - name: Run them
-        working-directory: src/rattle
-        env:
-          TESTS: ${{ inputs.tests }}
-        run: |
-          read -ra tests <<< "$TESTS"
-          # Without validations, a crate's test proves that crate alone, on the contracts of those below it.
-          bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 -- "${tests[@]}" 2>&1 | tee ../../tests.log
-      - name: Say how it went
-        if: always()
-        run: |
-          { echo '```'; tail -n 40 tests.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-tests
-          path: tests.log
-
-  # The contracts of every crate, which all the theorems read. They go to the next jobs as Bazel's cache.
-  contracts:
-    needs: [from, rest]
-    if: ${{ !cancelled() && inputs.proofs && (needs.from.result == 'success' || needs.rest.result == 'success') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
-          path: built
-      - uses: ./src/.github/actions/bazel
-        with:
-          source: src
-          built: built
-      - name: Make the contracts
-        working-directory: src/rattle
-        run: |
-          bazel build --define checked=off --run_validations=false --output_groups=contracts --disk_cache="$RUNNER_TEMP/cache" \
-            --curses=no --show_progress_rate_limit=60 //compiler:proved
-          bazel shutdown
-          tar -C "$RUNNER_TEMP" -cf - cache | zstd -3 -T0 -o "$GITHUB_WORKSPACE/contracts.tar.zst"
-          ls -l "$GITHUB_WORKSPACE/contracts.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: contracts
-          path: contracts.tar.zst
-          compression-level: 0
-          retention-days: 14
-          if-no-files-found: error
-
-  # The part `programs` proves the own theorems of the two programs whose verdicts these machines can't hold.
-  theorems:
-    needs: contracts
-    if: ${{ !cancelled() && needs.contracts.result == 'success' }}
+  prove:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, programs]
+        tests: ${{ fromJSON(inputs.tests) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 290
     env:
-      PART: ${{ matrix.part }}
+      GH_TOKEN: ${{ github.token }}
+      BUILT_RUN: ${{ inputs.built_run }}
+      TESTS: ${{ matrix.tests }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
-          path: built
-      - uses: actions/download-artifact@v4
-        with:
-          name: contracts
+      - run: gh run download "$BUILT_RUN" -R "$GITHUB_REPOSITORY" -n built-from -D built && sha256sum built/*
       - uses: ./src/.github/actions/bazel
         with:
           source: src
           built: built
-      - name: Prove this part
+      - name: Prove
         working-directory: src/rattle
         run: |
-          zstd -dc "$GITHUB_WORKSPACE/contracts.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
-          (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
-          if [ "$PART" = programs ]; then
-            split=(too-large) command=(build --output_groups=theorem)
-          else
-            split=(theorems "$PART" 16) command=(test)
-          fi
-          python3 ../.github/bootstrap/split_proofs.py "${split[@]}" | tee "$RUNNER_TEMP/names"
-          bazel "${command[@]}" --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
-            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
-            tee "$GITHUB_WORKSPACE/theorems.log"
-          bazel shutdown
-          # Only what this part added goes on to the verdicts.
-          cd "$RUNNER_TEMP"
-          find cache -type f | sort | comm -13 had - > added
-          test -s added
-          tar -cf - -T added | zstd -3 -T0 -o "$GITHUB_WORKSPACE/theorems.tar.zst"
-          ls -l "$GITHUB_WORKSPACE/theorems.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: theorems-${{ matrix.part }}
-          path: theorems.tar.zst
-          compression-level: 0
-          retention-days: 14
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: |
-          { echo '```'; tail -n 45 theorems.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          read -ra tests <<< "$TESTS"
+          (while sleep 5; do free -m | awk '/^Mem/ { print $3 }'; done) > ../../memory &
+          watch=$!
+          status=0
+          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --curses=no \
+            --show_progress_rate_limit=60 --keep_going --test_output=errors -- "${tests[@]}" > ../../tests.log 2>&1 || status=$?
+          kill $watch
+          grep -vE '^\(|^Loading|^Analyzing' ../../tests.log | tail -n 400
+          echo "most memory in use: $(sort -n ../../memory | tail -n 1) MB"
+          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: logs-theorems-${{ matrix.part }}
-          path: |
-            theorems.log
-            profile.gz
-
-  # A verdict reads the theorems of all the crates below its program. Two of the compiler's need more memory than
-  # these machines have, so .github/bootstrap/large-verdicts.sh gets them
-  # on a larger one, from the caches of these jobs. This one's has the library's theorems.
-  verdicts:
-    needs: theorems
-    if: ${{ !cancelled() && needs.theorems.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
-          path: built
-      - uses: actions/download-artifact@v4
-        with:
-          name: contracts
-          path: caches/contracts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: theorems-*
-          path: caches
-      - uses: ./src/.github/actions/bazel
-        with:
-          source: src
-          built: built
-      - name: Get the verdicts
-        working-directory: src/rattle
-        run: |
-          count=0
-          for cache in "$GITHUB_WORKSPACE"/caches/*/*.tar.zst; do
-            zstd -dc "$cache" | tar -C "$RUNNER_TEMP" -xf -
-            rm "$cache"
-            count=$((count + 1))
-          done
-          test "$count" = 18
-          (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
-          python3 ../.github/bootstrap/split_proofs.py verdicts | tee "$RUNNER_TEMP/names"
-          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
-            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
-            tee "$GITHUB_WORKSPACE/verdicts.log"
-          bazel shutdown
-          cd "$RUNNER_TEMP"
-          find cache -type f | sort | comm -13 had - > added
-          test -s added
-          tar -cf - -T added | zstd -3 -T0 -o "$GITHUB_WORKSPACE/verdicts.tar.zst"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verdicts
-          path: verdicts.tar.zst
-          compression-level: 0
-          retention-days: 14
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: |
-          { echo '```'; tail -n 30 verdicts.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          { echo 'Not here, since they need more memory:'; (cd src/rattle && python3 ../.github/bootstrap/split_proofs.py too-large); } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-verdicts
-          path: |
-            verdicts.log
-            profile.gz
-
-  same-programs:
-    needs: from
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/checkout@v4
-        with:
-          path: base
-          ref: ${{ inputs.from_sources }}
-      - uses: ./src/.github/actions/prepare
-        with:
-          source: src
-          logs: logs
-      - uses: actions/download-artifact@v4
-        with:
-          name: built-from
-          path: built
-      - name: Compare the programs of both compilers
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FROM: ${{ inputs.from }}
-          BROKEN: ${{ inputs.broken }}
-        run: |
-          src/.github/bootstrap/take-compiler.sh "$FROM" given
-          chmod +x built/rattle
-          mkdir work
-          same=yes
-          src/.github/bootstrap/same-programs.sh given/rattle-linux-x86_64 built/rattle base work > same-programs.log 2>&1 || same=no
-          grep -vE '^note:' same-programs.log | tail -n 40 | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$BROKEN" = true ]; then
-            [ $same = no ] && grep -q ' differ: ' same-programs.log || { echo "error: the broken instruction wasn't found" >&2; exit 1; }
-          else
-            [ $same = yes ]
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-same-programs
-          path: |
-            same-programs.log
-            work/*/programs/*.log
-
-  first:
-    if: inputs.from == ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    env:
-      LOGS: ${{ github.workspace }}/logs
-    steps:
-      - name: Record the job's start
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: ./src/.github/actions/prepare
-        with:
-          source: src
-          logs: logs
-      - name: Stages 0 and 1
-        working-directory: src/rattle
-        # 10 minutes stay for the uploads.
-        run: |
-          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/first" $((JOB_START + 290 * 60)) -- \
-            ./bootstrap.sh --first "$GITHUB_WORKSPACE/first"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: first
-          path: first
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: src/.github/bootstrap/report.sh "$LOGS/first"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-first
-          path: logs
-
-  antt:
-    if: inputs.from == ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      FOLDER: another/place/for/the/sources
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: another/place/for/the/sources
-      - uses: ./another/place/for/the/sources/.github/actions/prepare
-        with:
-          source: another/place/for/the/sources
-          logs: logs
-      - name: AnTT alone, with Cargo's own folder elsewhere too
-        run: |
-          mkdir -p antt
-          cd "$FOLDER/rattle"
-          export CARGO_HOME=$RUNNER_TEMP/cargo-home
-          bash -c 'set -euo pipefail; source bootstrap/steps.sh; build_antt'
-          install build/cargo/release/antt "$GITHUB_WORKSPACE/antt/antt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: antt-elsewhere
-          path: antt
-          if-no-files-found: error
-
-  rest:
-    needs: first
-    strategy:
-      matrix:
-        include:
-          - name: usual
-            folder: src
-          - name: elsewhere
-            folder: another/place/for/the/sources
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      FOLDER: ${{ matrix.folder }}
-      LOGS: ${{ github.workspace }}/logs
-    steps:
-      - name: Record the job's start
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-        with:
-          path: ${{ matrix.folder }}
-      # `uses` takes no expression, so this has a fixed place.
-      - uses: actions/checkout@v4
-        with:
-          path: steps
-          sparse-checkout: .github
-      - uses: ./steps/.github/actions/prepare
-        with:
-          source: ${{ matrix.folder }}
-          logs: logs
-      - uses: actions/download-artifact@v4
-        with:
-          name: first
-          path: first
-      - name: Stages 2 to 5
-        run: |
-          chmod +x first/antt first/bootstrap
-          cd "$FOLDER/rattle"
-          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/rest" $((JOB_START + 170 * 60)) -- \
-            ./bootstrap.sh --rest "$GITHUB_WORKSPACE/first"
-          mkdir "$GITHUB_WORKSPACE/built"
-          install build/rattle build/cargo/release/antt "$GITHUB_WORKSPACE/built"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: built-${{ matrix.name }}
-          path: built
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: steps/.github/bootstrap/report.sh "$LOGS/rest"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-rest-${{ matrix.name }}
-          path: logs
-
-  library:
-    needs: rest
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: built-usual
-          path: built
-      - uses: ./src/.github/actions/bazel
-        with:
-          source: src
-          built: built
-      - name: Prove the logic and the library, and record the results
-        working-directory: src/rattle
-        run: |
-          bash bootstrap/pack-checked.sh
-          sha256sum build/checked.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: checked
-          path: src/rattle/build/checked.tar.gz
-          compression-level: 0
-          if-no-files-found: error
-
-  compare:
-    needs: [antt, rest]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-          sparse-checkout: .github
-      - uses: actions/download-artifact@v4
-        with:
-          path: built
-      - name: Compare what each folder gave
-        run: |
-          src/.github/bootstrap/compare.sh built/built-usual/rattle built/built-elsewhere/rattle
-          src/.github/bootstrap/compare.sh built/first/antt built/antt-elsewhere/antt built/built-usual/antt
+          name: log-${{ strategy.job-index }}
+          path: tests.log
