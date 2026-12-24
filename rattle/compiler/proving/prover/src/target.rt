@@ -8,7 +8,7 @@ ghost { from Rattle.prover.specs.Verdict use for_the_build };
 
 use crate::contracts::owed::is_declaration;
 use crate::headers::crate_attribute;
-use crate::{Crate, Error};
+use crate::{Crate, Error, platform};
 use antt::{Location, Module, Signature, SubtermsMut, Term};
 use base::{ItemPath, Name};
 use quote::cite;
@@ -33,8 +33,7 @@ pub fn for_the_build<level l>(term: Term) -> Term
     logic l
     ensures { term_of result ≡ (for_the_build {l}) (term_of term) }
 {
-    let target = cite("RattleLanguage", "Target", "x86_64");
-    let instance = cite("RattleGlue", "Linking", "targeting").apply(target);
+    let instance = cite("RattleGlue", "Linking", "targeting").apply(platform::target());
     Term::LetInstance(Box::new(instance), Box::new(term))
 }
 

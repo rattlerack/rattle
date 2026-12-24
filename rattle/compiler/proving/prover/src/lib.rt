@@ -30,6 +30,7 @@ mod instances;
 mod layers;
 mod layouts;
 mod link;
+mod platform;
 mod prover;
 mod select;
 mod source;

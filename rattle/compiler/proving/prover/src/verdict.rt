@@ -29,6 +29,7 @@ use crate::layers::stack;
 use crate::layouts::{Shown, crate_is_typed, explain_untyped};
 use crate::link::routines::Routines;
 use crate::link::slices::{add_slices, cut_to_slices};
+use crate::platform;
 use crate::select::find_missing;
 use crate::target::{all_for_the_build, for_the_build};
 use crate::verdict::staged::{Host, define_crates, is_verified, program_path, quote_limits};
@@ -366,10 +367,10 @@ fn statement<level l>(
         .child(main_crate)
         .child("contracts");
     claim(routines)
-        .apply(cite("RattleLanguage", "Target", "x86_64"))
+        .apply(platform::target())
         .apply(quote_limits(limits))
-        .apply(cite("RattleLinux", "SystemCalls", "linux_calls"))
-        .apply(cite("RattleLinuxInputs", "Inputs", "linux_loader"))
+        .apply(platform::system_calls())
+        .apply(platform::loader())
         .apply(code)
         .apply(quote_id(main_of(main_crate)))
         .apply(Term::global(&contracts, "main-guarantee"))

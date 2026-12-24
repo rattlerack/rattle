@@ -28,7 +28,7 @@ use pool::Pool;
 use prover::{
     Computed, Contracts, Interfaces, Layers, Layouts, Logic, Prover, Selection, Theorem, all_layers,
 };
-use resolve::Expansion;
+use resolve::{BuildTarget, Expansion};
 use runtime::RuntimeConfig;
 use types::Items;
 
@@ -696,6 +696,10 @@ fn known_logic_of(arguments: &Arguments<'_>) -> Result<(KnownLogic, Vec<Files>),
 fn start(arguments: &Arguments<'_>) -> Result<(Prover, KnownLogic), String>
     panics_only_if { AnttMayPanic }
 {
+    // The prover states every theorem for this target. Another one has to reach it first.
+    match arguments.target {
+        BuildTarget::X64Linux => {}
+    }
     base::start_claims();
     if arguments.contracts.len() < arguments.interfaces.len() {
         return Err(String::from("error: this step needs `--contracts` for each `--interface`"));
