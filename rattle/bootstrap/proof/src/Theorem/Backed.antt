@@ -4,7 +4,7 @@
 -- The parts of the backend give what the runtime's theorem asks of one.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌^◌
-from Rattle.assembler.specs.Follows use Follows
+from Rattle.assembler.specs.Follows use FollowsAtOnce
 from Rattle.assembler.specs.Running use the_processor
 from Rattle.assembler_theory.specs.Lemmas.Chip use x86_chip
 from Rattle.base.specs.Item use item_id
@@ -203,7 +203,7 @@ mod _ (source : Source) (ids : List StaticId) (hints : Hints)
           (linked.can_link.can_lay_out.are_placeable i d inside).0.0
 
     mod _ (run : Behavior.Source) (same_program : run.program ≡ given.program)
-        (chip : Processor.Host) (follows : Follows (x86_chip chip)) (mapped : Mapped)
+        (chip : Processor.Host) (follows : FollowsAtOnce (x86_chip chip)) (mapped : Mapped)
         (same_objects : mapped.objects ≡ [ object ])
         (same_instances : mapped.instances ≡ no_instances)
         (offsets : HasOffsets
@@ -364,7 +364,8 @@ mod _ (source : Source) (ids : List StaticId) (hints : Hints)
               f
       implements space region _ site start _ is_entry =
           let (offset, by_words, found) = was_entered space site _ is_entry.is_call.is_at in
-          simulates (host_in space region) site start offset by_words found
+          simulates (host_in space region) ⦃is_x86 = record { same = refl }⦄ site start offset by_words
+            found
             (rw same_program (has_function site.callee offset found)) is_entry
 
       backed : (entry : Symbol)

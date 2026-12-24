@@ -24,6 +24,7 @@ from RattleMiniProof.Arithmetic.Operands use unsigned_is
 from RattleMiniProof.Arithmetic.Terms use IsLong, long_also, long_of_denotes
 from RattleMiniProof.Invariant use Activation
 from RattleMiniProof.Machine.Meaning use CanCompute, value
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Machine.Scene use Denotes, Is, Scene
 from RattleMiniProof.Objects.Claims use IsOf
 from RattleMiniProof.Operands.Reading use reads
@@ -142,7 +143,7 @@ same_type _ own ty n (scalar (Ty.int other)) is_integer is_of =
 same_type _ _ _ _ _ is_integer _ = absurd (cc only is_integer)
 
 pub bits_found :
-    {linked : Linked} {this : Activation linked} (view : View this) (a : Operand)
+    {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ (view : View this) (a : Operand)
     (found : Bool × Number) (it : Value) (n : ℕ)
     → bits_of this.host.places this.context this.plan this.site.result_type a ≡ some found
     → Mir.read this.context view.locals a ≡ some it

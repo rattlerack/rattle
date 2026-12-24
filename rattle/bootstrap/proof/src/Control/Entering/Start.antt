@@ -18,11 +18,12 @@ from RattleLanguage.Syntax use Function, local_types
 from RattleMini.Frames use Plan
 from RattleMiniProof.Host use Host, runner_of
 from RattleMiniProof.Invariant use Activation, IsPlanFor, Scope
+from RattleMiniProof.Machine.Placed use IsX86
 from std.Bool use true
 from std.Option use some
 from std.Path use ◌≡◌
 
-mod _ {linked : Linked} (host : Host linked) (site : CallSite)
+mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (site : CallSite)
     (start : State (the_processor (runner_of host)))
     (is_entry : IsOwnEntry (the_processor (runner_of host)) host.setting site start) where
   -- What is known before the call.
@@ -66,7 +67,7 @@ mod _ {linked : Linked} (host : Host linked) (site : CallSite)
     has_room = entered.has_room;
   }
 
-abbrev pub outermost : {linked : Linked} (this : Activation linked) → Scope this
+abbrev pub outermost : {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ → Scope this
 outermost this = record {
   top = this.plan.homes_end;
   blocks = no_slots;

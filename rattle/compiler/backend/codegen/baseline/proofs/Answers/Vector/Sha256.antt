@@ -81,7 +81,7 @@ vector-sha256-sha256_rounds-returns known =
       λ plan.
         (using {plan = plan} own.emits
           ⊳ at_depth (λ n. Using plan (deeper n 16 8) Nothing) own.depth (using other.emits)
-          ⊳ (rw is_fourth at (emitting (rw known.in_ok-write.is at known.write.ensures.value)))
-          ⊳ (rw is_second at (emitting (rw known.in_ok-write-2.is at known.write-2.ensures.value)))
-          ⊳ (rw (is_first, is_second) at (adding known.four_rounds.ensures.value))
-          ⊳ (rw is_first at (emitting (rw known.in_ok-read.is at known.read.ensures).emits))).run)
+          ⊳ (rw is_fourth at (emitting {plan = plan} (rw known.in_ok-write.is at known.write.ensures.value)))
+          ⊳ (rw is_second at (emitting {plan = plan} (rw known.in_ok-write-2.is at known.write-2.ensures.value)))
+          ⊳ (rw (is_first, is_second) at (adding {plan = plan} known.four_rounds.ensures.value))
+          ⊳ (rw is_first at (emitting {plan = plan} (rw known.in_ok-read.is at known.read.ensures).emits))).run)

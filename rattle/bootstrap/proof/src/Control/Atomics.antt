@@ -64,7 +64,7 @@ from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use
     Activation, At, Described, HasRegisters, Heap, IsFrame, Ready, Scope, encoding_in, frame_pointer
 from RattleMiniProof.Machine.Placed use
-    first_of, moved_to, past, past-join, rest_of, size_of-nothing
+    IsX86, first_of, moved_to, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.X64.Steps use step
 from RattleTrees.Proofs.Tree use pure-bind
 from RattleTrees.Tree use ◌>>=◌
@@ -118,7 +118,7 @@ are_read read_one (a ∷ operands) values found =
 abbrev or_uninit : Option Bytes → Bytes
 or_uninit new = elim new [ some bytes ↦ bytes | none ↦ λ _. uninit ]
 
-mod _ {linked : Linked} (this : Activation linked) (scope : Scope this) (target : Local)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local)
     (home : Home) (is_home : this.plan.home target ≡ some home) (goal : Goal (runner_of this.host))
     (locals : Locals) (h : Heap) (rest : Flow → Computation) where
   abbrev next : Value → Computation
@@ -556,7 +556,7 @@ mod _ {linked : Linked} (this : Activation linked) (scope : Scope this) (target 
         operates values code from s is_code at ready goes_on (are_read _ operands values found))
 
 pub atomic_runs :
-    {linked : Linked} (this : Activation linked) (scope : Scope this) (target : Local) (home : Home)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local) (home : Home)
     (name : Intrinsic) (operands : List Operand) (code : Code)
     → IsAtomic name
     → this.plan.home target ≡ some home

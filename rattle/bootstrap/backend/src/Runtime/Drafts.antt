@@ -5,7 +5,7 @@
 
 from Prim.Native.Nat use ◌+◌, ◌^◌
 from Rattle.assembler.specs.Assembler use Draft, empty, label_offset
-from Rattle.assembler.specs.Encoding use encode, relative_opcode
+from Rattle.assembler.specs.Bytes use encode_for, opcode_for
 from Rattle.assembler.specs.Labels use is_unbound
 from Rattle.assembler.specs.Lemmas.Appends use with_binding, with_bytes, with_jump
 from Rattle.assembler.specs.Lemmas.Symbols use with_reference
@@ -21,20 +21,20 @@ from std.List use [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 
 abbrev pub has_room : Draft → Bool
-has_room draft = ltb (length draft.code.bytes + 16) (2 ^ 31)
+has_room draft = ltb (length draft.code.bytes + 32) (2 ^ 31)
 
 unfoldable pub appended : Fragment → Draft → Option Draft
 appended Nothing draft = some draft
 appended (first ▹ rest) draft = bind (appended first draft) (appended rest)
 appended (When true it) draft = appended it draft
 appended (When false _) draft = some draft
-appended (Is i) draft = only_if (fits i) (with_bytes draft (encode i))
+appended (Is i) draft = only_if (fits i) (with_bytes draft (encode_for draft.processor i))
 appended (WithLabel it) draft =
     appended (it (length draft.labels)) (record draft { labels = draft.labels ++ [ none ] })
 appended (Binds label) draft =
     only_if (has_room draft && is_unbound (get_elem? draft.labels label)) (with_binding draft label)
 appended (RefersToLabel op label) draft =
-    only_if (has_room draft) (with_jump draft (relative_opcode op) label)
+    only_if (has_room draft) (with_jump draft (opcode_for draft.processor op) label)
 appended (RefersToSymbol op symbol) draft = some (with_reference draft op symbol)
 
 abbrev pub finished : Draft → Code

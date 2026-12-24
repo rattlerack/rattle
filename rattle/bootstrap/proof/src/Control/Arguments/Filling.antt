@@ -26,7 +26,7 @@ from RattleMiniProof.Control.Claims use IsAt
 from RattleMiniProof.Control.Passing use IsInside, put_runs, stored_elsewhere, word_for
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, Heap, IsLaidOut, Scope, frame_pointer, stack_pointer
-from RattleMiniProof.Machine.Placed use first_of, past, past-join, rest_of, size_of-nothing
+from RattleMiniProof.Machine.Placed use IsX86, first_of, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.X64.Steps use step
 from native.Bool use eqb, ltb
 from native.List use length
@@ -66,7 +66,7 @@ sets_other r other word s differs =
 abbrev pub IsDone : (index : ℕ) → Register → Type 0
 IsDone index r = ((rank r < index) × (rank r < 6)) ⊎ (rank r ≡ 7)
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   abbrev pub AreInside : List Passed → Type 0
   AreInside [] = Unit
   AreInside (it ∷ rest) = IsInside this it × AreInside rest
@@ -97,7 +97,7 @@ mod _ {linked : Linked} (this : Activation linked) where
           rw is_not (
             same_load 8 _ t.bytes s.bytes λ a _ high. it.bytes a (inl (omega only (high, is_late))))
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
     {frames : List Stack.Frame} {thread : Thread} {h : Heap} {scope : Scope this} {bytes : ℕ → ℕ}
     (frame : IsLaidOut this scope h.memory bytes) where
   abbrev Reaching : (pc : ℕ) → Core → Type 0

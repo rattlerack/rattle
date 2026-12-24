@@ -19,7 +19,7 @@ from RattleMiniProof.Machine.Commands.Steps use CanTouch, go, go_load, may_write
 from RattleMiniProof.Machine.Commands.Streams use Finds, run_all, run_bytes, starts
 from RattleMiniProof.Machine.Commands.Written use Written
 from RattleMiniProof.Machine.Placed use
-    At, ends_low, first_of, jumps, past, past-join, rest_of, unlabeled
+    At, IsX86, ends_low, first_of, jumps, past, past-join, rest_of, unlabeled
 from RattleMiniProof.Machine.X64.Steps use step_branch, step_jump
 from native.Bool use eqb, ltb
 from native.Nat use mod-eq-sub-mod, mod-eq_of_lt
@@ -38,7 +38,7 @@ repeats _ (suc (suc (suc (suc (suc (suc zero)))))) is_byte _ = omega only is_byt
 repeats _ (suc (suc (suc (suc (suc (suc (suc zero))))))) is_byte _ = omega only is_byte
 repeats _ (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) _ never = absurd (omega only never)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) (w : World runner) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) (w : World runner) where
   abbrev pub Writes : (s : Core) (target size : ℕ) (wanted : ℕ → ℕ) (pc : ℕ) → Type 0
   Writes s target size wanted pc =
       (t : Core)

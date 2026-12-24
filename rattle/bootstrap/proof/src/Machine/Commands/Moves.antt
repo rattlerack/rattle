@@ -15,7 +15,8 @@ from RattleMiniProof.Machine.Commands.Registers use sets_only
 from RattleMiniProof.Machine.Commands.Steps use
     CanTouch, byte_count-range, go_load, go_store, may_write
 from RattleMiniProof.Machine.Commands.Written use Written, nothing_written, written_more
-from RattleMiniProof.Machine.Placed use At, first_of, past, past-join, rest_of, size_of-nothing
+from RattleMiniProof.Machine.Placed use
+    At, IsX86, first_of, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.Processor use SameBut
 from RattleMiniProof.Machine.X64.Runs use is_register
 from native.Bool use ltb
@@ -33,7 +34,7 @@ widest_fits left is_some =
         by_test (ltb left 8) (λ under_8. rw under_8 (grind_qf only from_4))
           λ from_8. rw from_8 (grind_qf only from_8))
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) (w : World runner)
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) (w : World runner)
     (first : Core) (to from : Address) (target source size : ℕ) where
   abbrev pub Finds : Address → (start : ℕ) → Type 0
   Finds it start =

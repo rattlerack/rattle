@@ -18,6 +18,7 @@ from RattleMini.X64 use depth_of, displacement, frame_address, small_number
 from RattleMiniProof.Machine.Commands.Registers use AreFree, Avoids, CanComputeAll, HoldAll
 from RattleMiniProof.Machine.Commands.Steps use effective-below
 from RattleMiniProof.Machine.Meaning use CanCompute, Frame, value
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Machine.Processor use Station, is_saved
 from RattleMiniProof.Machine.Words use value_is_word
 from RattleMiniProof.Machine.X64.Runs use is_register
@@ -74,7 +75,7 @@ below_part : (n : ℕ) → negative_part (negative n) ≡ n
 below_part zero = refl
 below_part (suc _) = refl
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
     (station : Station runner w) (bytes : ℕ → ℕ) where
   abbrev Can : Word → Type 0
   Can = CanCompute station.frame station.rights bytes

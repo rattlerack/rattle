@@ -35,7 +35,7 @@ from RattleMiniProof.Control.Storage use storage_is_freed
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, At, Heap, Ready
 from RattleMiniProof.Machine.Placed use
-    ends_low, first_of, jumps_back, past, rest_of, size_of-join, unlabeled
+    IsX86, ends_low, first_of, jumps_back, past, rest_of, size_of-join, unlabeled
 from RattleTrees.Node use choose, fin, ◌⊕◌
 from RattleTrees.Proofs.Tree use again, pure-bind, step-bind
 from RattleTrees.Tree use Tree, pure, ◌>>=◌
@@ -43,7 +43,7 @@ from std.Logic use inl, inr
 from std.Option use none
 from std.Path use ap, refl, subst⁻¹, ◌≡◌
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   pub function_ending :
       (origin : State (the_processor (runner_of this.host))) (here : Position this) (position : ℕ)
       → ((id : BlockId) → here.scope.blocks id ≡ none)
@@ -93,7 +93,7 @@ mod _ {linked : Linked} (this : Activation linked) where
         is_last = ends;
       }
 
-mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.host))
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
     (here : Position this) (position : ℕ) (rest : Flow → Computation)
     (continues : Continues this goal here position rest) where
   pub leave : (flow : Flow) (h : Heap) (pc : ℕ) (s : Core)
@@ -158,7 +158,7 @@ mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.
           ready = outside;
         })
 
-mod _ {linked : Linked} (this : Activation linked)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
     (origin : State (the_processor (runner_of this.host))) (here : Position this) (position : ℕ)
     (rest : Flow → Computation)
     (continues : Continues this (goal_from this origin) here position rest) (body : Body) (from : ℕ)

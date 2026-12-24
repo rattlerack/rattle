@@ -24,7 +24,7 @@ from RattleMini.X64 use
     small_number, source, spill, temporary
 from RattleMiniProof.Machine.Meaning use AllIn, CanCompute, Frame, Rights, apply, value
 from RattleMiniProof.Machine.Placed use
-    At, first_of, given_code, past, past-join, rest_of, was_given
+    At, IsX86, first_of, given_code, past, past-join, rest_of, was_given
 from RattleMiniProof.Machine.Processor use IsAt, SameBut, Station, still_at
 from RattleMiniProof.Machine.X64.Runs use
     Changed, Computes, Runs, changed_is_kept, changes, is_register, working_is_kept
@@ -168,7 +168,7 @@ pub changes_only_working : (chain : Bool) (r other : Register)
 changes_only_working _ r other is is_kept =
     grind_qf only (register_is_working r other is is_kept, is_kept)
 
-mod _ {linked : Linked} {runner : Runner linked} {w : World runner} (station : Station runner w)
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {w : World runner} (station : Station runner w)
     {bytes : ℕ → ℕ} {s : Core} (at : IsAt station.frame station.stack bytes s) where
   pub can_read : (address size : ℕ)
       → AllIn station.rights.may_read address size
@@ -216,7 +216,7 @@ mod _ {linked : Linked} {runner : Runner linked} {w : World runner} (station : S
 abbrev pub slot : (stack depth : ℕ) → ℕ
 slot stack depth = stack - (8 * depth + 8)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
     (station : Station runner w) {from : ℕ} {s : Core}
     (has_stack : s.register Rsp ≡ station.stack) where
   temporary_is : (depth : ℕ)
@@ -281,7 +281,7 @@ slot_is_kept {stack} {depth} {s} {t} changed inside =
     load_cong 8 _ _ s.bytes t.bytes
       λ i _. ap (◌% 256) (changed.bytes (slot stack depth + i) (omega only inside))
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
     (station : Station runner w) (bytes : ℕ → ℕ) where
   -- Computes a word, and keeps it in a temporary.
   pub saves : {chain : Bool} {n : ℕ} (code : Target)

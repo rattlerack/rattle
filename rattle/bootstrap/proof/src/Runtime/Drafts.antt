@@ -6,15 +6,16 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌^◌
 use Rattle.assembler.specs.Assembler as Spec
 from Rattle.assembler.specs.Assembler use Appends, Draft, IsValid, Meets, empty
-from Rattle.assembler.specs.Encoding use encode, relative_opcode
+from Rattle.assembler.specs.Bytes use opcode_for
 from Rattle.assembler.specs.Labels use is_unbound
 from Rattle.assembler.specs.Lemmas.Appends use
     appends_binding, appends_instruction, appends_jump, appends_label, appends_nothing,
     finished_meets, valid_bound_at, valid_with_bytes, valid_with_jump, valid_with_label, with_label,
     ◌▸◌
-from Rattle.assembler.specs.Lemmas.Lengths use opcode_is_brief
 from Rattle.assembler.specs.Lemmas.Symbols use appends_reference, valid_with_reference
+from Rattle.assembler.specs.Lemmas.Units use instruction_is_whole, opcode_is_short, opcode_is_whole
 from Rattle.object.specs.Code use Code
+from Rattle.object.types use X86_64
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleListing.Listing use
     Binds, Fragment, Is, Nothing, RefersToLabel, RefersToSymbol, When, WithLabel, ◌▹◌
@@ -61,7 +62,8 @@ appends (When false _) old new valid found =
 appends (Is i) old _ valid found =
     let (passes, same) = only_if_found (fits i) _ found in
     subst (Adds old (Spec.Is i)) same
-      (valid_with_bytes (encode i) valid, appends_instruction i (in_range i passes) valid)
+      (valid_with_bytes _ (instruction_is_whole old.processor i) valid,
+        appends_instruction i (in_range i passes) valid)
 appends (WithLabel it) old new valid found =
     let inner = appends (it (length old.labels)) _ new (valid_with_label valid) found in
     (inner.0,
@@ -70,24 +72,26 @@ appends (Binds label) old _ valid found =
     let (passes, same) =
       only_if_found (has_room old && is_unbound (get_elem? old.labels label)) _ found in
     let is_open = unbound (get_elem? old.labels label) (grind_qf only passes) in
-    let is_short : length old.code.bytes + 16 < 2 ^ 31 = grind_qf only passes in
+    let is_short : length old.code.bytes + 32 < 2 ^ 31 = grind_qf only passes in
     subst (Adds old (Spec.Binds label)) same
       (valid_bound_at valid label is_open _ (omega only is_short),
         appends_binding valid label is_open)
 appends (RefersToLabel op label) old _ valid found =
     let (passes, same) = only_if_found (has_room old) _ found in
-    let is_short : length old.code.bytes + 16 < 2 ^ 31 = grind_qf only passes in
+    let is_short : length old.code.bytes + 32 < 2 ^ 31 = grind_qf only passes in
     subst (Adds old (Spec.RefersToLabel op label)) same
-      (valid_with_jump (relative_opcode op) valid label,
+      (valid_with_jump _ (opcode_is_whole old.processor op) valid label,
         appends_jump op valid label (
           omega only
-            (is_short, opcode_is_brief op, length-append old.code.bytes (relative_opcode op))))
+            (is_short, opcode_is_short old.processor op,
+              length-append old.code.bytes (opcode_for old.processor op))))
 appends (RefersToSymbol op symbol) old new valid found =
     subst (Adds old (Spec.RefersToSymbol op symbol)) (some-injective _ new found)
       (valid_with_reference op symbol valid, appends_reference op symbol valid)
 
 empty_is_valid : IsValid empty
 empty_is_valid = record {
+  is_whole = refl;
   relocations = λ _ _ never. absurd (omega only never);
   jumps = λ _ _ never. absurd (omega only never);
   labels = λ _ _ never. absurd (cc only never);
@@ -99,7 +103,7 @@ unfolding assembled
 assembled_meets it _ found =
     let (draft, has_draft, rest) = bind_found (appended it empty) _ found in
     let (passes, same) = only_if_found (has_room draft) (finished draft) rest in
-    let is_short : length draft.code.bytes + 16 < 2 ^ 31 = grind_qf only passes in
+    let is_short : length draft.code.bytes + 32 < 2 ^ 31 = grind_qf only passes in
     let adds = appends it empty draft empty_is_valid has_draft in
     subst (λ code. Meets code (meaning it)) same
-      (finished_meets (meaning it) adds.0 (omega only is_short) adds.1)
+      (finished_meets (meaning it) adds.0 (omega only is_short) X86_64 adds.1)

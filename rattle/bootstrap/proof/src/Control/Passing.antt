@@ -44,7 +44,7 @@ from RattleMiniProof.Invariant use
     Activation, At, Described, HasValue, Heap, HoldsAt, IsFrame, IsLaidOut, Ready, Scope,
     encoding_in, frame_pointer
 from RattleMiniProof.Machine.Commands.Steps use effective-below
-from RattleMiniProof.Machine.Placed use past, size_of-nothing
+from RattleMiniProof.Machine.Placed use IsX86, past, size_of-nothing
 from RattleMiniProof.Machine.X64.Steps use step
 from RattleMiniProof.Objects.Claims use IsOf
 from RattleMiniProof.Objects.Layouts use size_found
@@ -192,7 +192,7 @@ pub same_kind : (declarations : Declarations) (value : Value) (ty : Concrete)
 same_kind declarations value ty is_typed =
     word_by_passing _ _ (same_passing declarations value ty is_typed)
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   pub context_is_for_x86 : this.context.declarations.target ≡ x86_64
   context_is_for_x86 = rw this.same_declarations this.host.is_for_x86
 
@@ -258,7 +258,7 @@ mod _ {linked : Linked} (this : Activation linked) where
           is_own is is_read in
       rw (← same) (tt, holds, same_kind this.context.declarations value _ is_typed ∙ is)
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
     {scope : Scope this} {h : Heap} {from : ℕ} {s : Core} {frames : List Stack.Frame}
     {thread : Thread} where
   pub put_runs : {bytes : ℕ → ℕ} (r : Register) (it : Passed)
@@ -293,7 +293,7 @@ mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.
           grind_qf only is_hidden)
         refl (rw (is_there, has_rbp) rest)
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
     {scope : Scope this} {locals : Locals} {h : Heap} {from : ℕ} {s : Core} where
   pub puts_word :
       {frames : List Stack.Frame} {thread : Thread} (r : Register) (a : Operand) (it : Passed)

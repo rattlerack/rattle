@@ -32,7 +32,7 @@ from RattleMiniProof.Invariant use
 from RattleMiniProof.Machine.Commands.Theorem use command_runs
 from RattleMiniProof.Machine.Meaning use CanCompute, CanRun, address_for, after, value
 from RattleMiniProof.Machine.Placed use
-    At, first_of, not_invalid, past, past-join, rest_of, size_of-nothing
+    At, IsX86, first_of, not_invalid, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.Processor use IsAside, IsAt, KeepsSaved, Kept, Station
 from RattleMiniProof.Machine.X64.Runs use Changed, changed_is_kept
 from RattleMiniProof.Machine.X64.Steps use step, step_jump
@@ -50,7 +50,7 @@ was_kept it =
       (record { registers = λ r is_not. it.registers r (grind_qf only is_not); bytes = it.bytes })
 
 pub jump_over_runs :
-    {linked : Linked} {runner : Runner linked} {goal : Goal runner} {w : World runner} {s : Core}
+    {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner} {w : World runner} {s : Core}
     (distance from to : ℕ)
     → At linked.text (jump_over distance) from
     → to ≡ past (jump_over distance) from + distance
@@ -62,7 +62,7 @@ jump_over_runs zero _ _ _ lands _ rest = same_address (omega only (lands, size_o
 jump_over_runs (suc less) _ to code lands is_low rest =
     step_jump (suc less) to code (λ sized. omega only (sized, lands)) is_low rest
 
-mod _ {linked : Linked} {this : Activation linked} where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ where
   pub still_has_registers :
       {s t : Core} → HasRegisters this s → KeepsSaved s t → HasRegisters this t
   still_has_registers has keeps = record {

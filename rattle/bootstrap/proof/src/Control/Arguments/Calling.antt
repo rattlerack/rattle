@@ -40,7 +40,7 @@ from RattleMiniProof.Invariant use
 from RattleMiniProof.Machine.Commands.Steps use effective-below
 from RattleMiniProof.Machine.Meaning use CanCompute, value
 from RattleMiniProof.Machine.Placed use
-    emitted, ends_low, first_of, given_code, past, rest_of, size_of-join, size_of-nothing,
+    IsX86, emitted, ends_low, first_of, given_code, past, rest_of, size_of-join, size_of-nothing,
     unlabeled, was_given
 from RattleMiniProof.Machine.X64.Steps use step
 from native.Bool use leb, ltb
@@ -58,7 +58,7 @@ in_register u place back index is_early =
     sets_other Rsp _ _ (set_register R11 place u) (omega only (own, is_early))
     ∙ sets_other R11 _ place u (omega only (own, is_early))
 
-mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {memory : Memory}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this} {memory : Memory}
     {old : ℕ → ℕ} where
   are_inside : (values : List Value) (passed : List Passed)
       → ArePassed this scope memory old values passed
@@ -83,7 +83,7 @@ mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {memory 
         have_arrived {locals = locals} values rest (suc first) u v others filled above same)
   have_arrived (_ ∷ _) [] _ _ _ never _ _ _ = absurd never
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
     {frames : List Stack.Frame} {thread : Thread} {h : Heap} {scope : Scope this} {locals : Locals}
     {from : ℕ} {s : Core} where
   pub call_runs :

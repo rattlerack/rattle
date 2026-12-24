@@ -49,7 +49,7 @@ from RattleMiniProof.Invariant use
     Activation, At, Described, HasRegisters, Heap, Scope, encoding_in, entry_core, frame_pointer,
     is_temporary, stack_pointer, the_start, world_at
 from RattleMiniProof.Machine.Meaning use CanCompute, value as value_of
-from RattleMiniProof.Machine.Placed use first_of, rest_of
+from RattleMiniProof.Machine.Placed use IsX86, first_of, rest_of
 from RattleMiniProof.Machine.Scene use Is
 from RattleMiniProof.Machine.X64.Steps use step
 from RattleMiniProof.Objects.Layouts use has_size
@@ -104,7 +104,7 @@ frame_after_writes {Describes} {memory} frame new changes = record {
         (changes address, is_above, is_theirs, frame.keeps_callers address is_above is_theirs);
 }
 
-mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.host))
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
     (scope : Scope this) (value : Value) (h : Heap)
     (has_no_blocks : (id : BlockId) → scope.blocks id ≡ none)
     (exits : (now : State (the_processor (runner_of this.host)))
@@ -416,7 +416,7 @@ mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.
     returns false is = by_place is (rw is at it.is_code)
 
 pub return_runs :
-    {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.host))
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
     (scope : Scope this) (value : Value) (h : Heap) (pc : ℕ) (s : Core)
     → ((id : BlockId) → scope.blocks id ≡ none)
     → Returns this scope value h.memory pc s

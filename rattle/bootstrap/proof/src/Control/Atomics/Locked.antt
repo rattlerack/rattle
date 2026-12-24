@@ -46,7 +46,7 @@ from RattleMiniProof.Control.Running use still_has_registers
 from RattleMiniProof.Host use runner_of
 use RattleMiniProof.Invariant
 from RattleMiniProof.Invariant use Activation, Described, Heap, IsFrame, PublicIn, Ready, Scope
-from RattleMiniProof.Machine.Placed use At, past
+from RattleMiniProof.Machine.Placed use At, IsX86, past
 from RattleMiniProof.Machine.Processor use KeepsSaved
 from native.Bool use eqb
 from std.Bool use Bool, cond, false, not, true, ◌||◌
@@ -226,7 +226,7 @@ mod _ (Describes : Provenance → Type 0) (memory : Memory) (w : Width) (registe
               Spells (Encodes Describes memory) (byte_count w) (or_old old (only_if b new))
                 (cond b (register Rdx) word)) [ true ↦ operands.1 | false ↦ spells ]))
 
-mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {locals : Locals}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this} {locals : Locals}
     {shared : Memory} {bytes : ℕ → ℕ} (frame : IsFrame this scope locals shared bytes)
     (well_formed : IsWellFormed this.host.setting shared bytes) (pointer : Pointer)
     (is_shared : IsShared shared pointer) (size : ℕ) (is_word : (0 < size) × (size ≤ 8)) where
@@ -314,7 +314,7 @@ pub has_word_size : (w : Width) → (8 % byte_count w ≡ 0) × ((0 < byte_count
 has_word_size Bits8 = (refl, omega)
 has_word_size _ = (refl, omega)
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)} (h : Heap)
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)} (h : Heap)
     {from : ℕ} {s : Core} {scope : Scope this} {locals : Locals}
     (ready : Ready this scope locals h.memory s) where
   pub run_atomic :

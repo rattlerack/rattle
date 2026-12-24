@@ -18,6 +18,9 @@ from native.List use length, length-append
 from std.List use List, [], ◌++◌
 from std.Path use refl, subst, ◌≡◌
 
+pub opcode_is_short : (p : Processor) (op : RelativeOp) → length (opcode_for p op) ≤ 20
+opcode_is_short X86_64 op = omega only (Lengths.opcode_is_brief op)
+
 pub both_whole :
     (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
 both_whole X86_64 _ _ _ _ = omega

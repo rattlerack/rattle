@@ -11,6 +11,7 @@ from Rattle.assembler.specs.Machine use Core, load
 from RattleFunction.Operations use is_writable
 from RattleMini.Frames use image_depth, temporary_bytes
 from RattleMiniProof.Machine.Meaning use AllIn, Frame, Rights
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Machine.Scene use Fits
 from std.Bool use Bool, false, true
 from std.Logic use ◌⊎◌
@@ -21,7 +22,7 @@ abbrev pub IsAside : (stack depth address : ℕ) → Type 0
 IsAside stack depth address = (address + temporary_bytes < stack) ⊎ (stack ≤ address + 8 * depth)
 
 -- What stays true while MIR stands still. `stack` is `rsp`.
-pub record Station {linked : Linked} (runner : Runner linked) (w : World runner) : Type 0 where
+pub record Station {linked : Linked} (runner : Runner linked) ⦃is_x86 : IsX86 linked⦄ (w : World runner) : Type 0 where
   pub frame : Frame
   pub fits : Fits frame
   pub rights : Rights

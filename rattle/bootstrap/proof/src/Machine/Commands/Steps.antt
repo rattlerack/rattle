@@ -16,7 +16,7 @@ from RattleFunction.Operations use is_writable
 from RattleLanguage.Bytes use range
 from RattleMini.Code use below, emit
 from RattleMiniProof.Machine.Meaning use AllIn
-from RattleMiniProof.Machine.Placed use At, emitted, past, unlabeled
+from RattleMiniProof.Machine.Placed use At, IsX86, emitted, past, unlabeled
 from std.Bool use Bool
 from std.List use List, [], ◌∷◌
 from std.Path use refl, subst⁻¹, ◌≡◌
@@ -50,7 +50,7 @@ part_passes can start width fits = record {
   is_low = omega only (can.is_low (omega only (fits, byte_count-range width)), fits);
 }
 
-mod _ {linked : Linked} {runner : Runner linked} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ where
   abbrev pub may_write : World runner → (address : ℕ) → Bool
   may_write w = is_writable runner.setting w.memory w.touched
 

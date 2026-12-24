@@ -23,7 +23,7 @@ from RattleMiniProof.Control.Arguments.Starting use HasCalled
 from RattleMiniProof.Control.Claims use IsAt
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, Scope
-from RattleMiniProof.Machine.Placed use past
+from RattleMiniProof.Machine.Placed use IsX86, past
 from RattleTrees.Tree use ◌>>=◌
 from std.Bool use false, true
 from std.List use List, ◌∷◌
@@ -33,7 +33,7 @@ from std.Path use ◌≡◌
 abbrev pub after_return : Home → Code
 after_return home = elim (is_word home.type) [ true ↦ keep_result home | false ↦ nothing ]
 
-mod _ {linked : Linked} (this : Activation linked) (scope : Scope this) (to : ℕ)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (to : ℕ)
     (rest : Flow → Computation) where
   abbrev pub caller_of : Locals → (target : Local) → Caller
   caller_of locals target value =

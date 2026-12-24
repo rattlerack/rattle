@@ -22,7 +22,7 @@ from RattleMini.X64 use into, is_chain, reload, spill, temporary
 from RattleMiniProof.Machine.Commands.Steps use effective-below
 from RattleMiniProof.Machine.Meaning use AllIn, CanCompute, value
 from RattleMiniProof.Machine.Placed use
-    At, first_of, given_code, past, past-join, rest_of, size_of-nothing, was_given
+    At, IsX86, first_of, given_code, past, past-join, rest_of, size_of-nothing, was_given
 from RattleMiniProof.Machine.Processor use
     IsAt, Kept, SameBut, Station, is_saved, kept_reflexive, kept_shallower, kept_transitive,
     still_at
@@ -37,7 +37,7 @@ from std.Option use none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 pub readable_if_writable :
-    {linked : Linked} {runner : Runner linked} (w : World runner) (address : ℕ)
+    {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (w : World runner) (address : ℕ)
     → may_write w address ≡ true
     → may_read w address ≡ true
 readable_if_writable w a can_write =
@@ -74,7 +74,7 @@ abbrev pub AreFree : Wanted → Type 0
 AreFree [] = Unit
 AreFree (it ∷ rest) = (is_saved it.0 ≡ false) × Avoids it.0 rest × AreFree rest
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
     (station : Station runner w) (bytes : ℕ → ℕ) where
   abbrev pub CanComputeAll : Wanted → Type 0
   CanComputeAll [] = Unit

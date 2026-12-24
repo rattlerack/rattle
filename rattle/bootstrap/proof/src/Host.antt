@@ -5,11 +5,12 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌^◌
 from Prim.Native.String use String
-from Rattle.assembler.specs.Follows use Chip, Follows, HasCode, core_of
+from Rattle.assembler.specs.Follows use Chip, FollowsAtOnce, HasCode, core_of
+from Rattle.assembler.specs.Lemmas.AtOnce use in_steps
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.specs.Running use Abi, Runner
 from Rattle.base.specs.Item use item_id
-from Rattle.object.types use symbol-Runtime as Runtime
+from Rattle.object.types use X86_64, symbol-Runtime as Runtime
 from Rattle.x64_refinement.specs.Convention use
     HasReturned, IsStart, Signature, arguments_end, result_place, signature_of, word_bytes
 from Rattle.x64_refinement.specs.Interface use callee_of, result_of
@@ -35,7 +36,7 @@ from native.List use length
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
 from std.Option use Option, none, some
-from std.Path use ◌≡◌
+from std.Path use sym, ◌∙◌, ◌≡◌
 
 -- ## The convention
 
@@ -145,10 +146,10 @@ pub record HasTables (declarations : Declarations) (image : Image) (start : ℕ)
 -- One thread of an executable, which is loaded at `linked.start`.
 pub record Host (linked : Linked) : Type 1 where
   pub chip : Chip
-  pub follows : Follows chip
+  pub follows : FollowsAtOnce chip
   pub places : Places
   pub setting : Setting
-  pub has_code : HasCode setting.image linked
+  pub has_code : HasCode X86_64 setting.image linked
   pub is_for_x86 : setting.program.declarations.target ≡ x86_64
   pub is_not_null : 0 < linked.start
   pub places_fit : (item : Item) (offset : ℕ)
@@ -173,7 +174,7 @@ abbrev pub runner_of : {linked : Linked} → Host linked → Runner linked
 runner_of {linked} host = record {
   chip = host.chip;
   abi = mini_abi host.chip linked.start host.places;
-  follows = host.follows;
+  follows = in_steps host.follows;
   setting = host.setting;
-  has_code = host.has_code;
+  has_code = (host.has_code.0 ∙ sym host.follows.is_x86, host.has_code.1);
 }

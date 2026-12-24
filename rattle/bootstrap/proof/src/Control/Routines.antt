@@ -45,7 +45,7 @@ from RattleMiniProof.Control.Routines.Calling use calling
 from RattleMiniProof.Control.Routines.Words use AreWords, traverse-take, with_more, words_found
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, At, Described, Heap, IsFrame, Ready, Scope
-from RattleMiniProof.Machine.Placed use past
+from RattleMiniProof.Machine.Placed use IsX86, past
 from RattleTrees.Tree use ◌>>=◌
 from native.Bool use eqb
 from native.List use length, take
@@ -92,7 +92,7 @@ no_more : {A : Type 0} (list : List A) → append list [] ≡ list
 no_more [] = refl
 no_more (first ∷ rest) = ap (λ it. first ∷ it) (no_more rest)
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   usize_found :
       (value : Value) (n : ℕ) → as_usize this.context value ≡ some n → value ≡ int u64 (pos n)
   usize_found value n found = number_found u64 value n (
@@ -142,7 +142,7 @@ mod _ {linked : Linked} (this : Activation linked) where
     first_is_number bytes (it ∷ _) pointer _ words =
         ((words.0.0, address_is_number pointer _ (is_a_word bytes it) words.0.1, refl), words.1)
 
-mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.host))
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
     (scope : Scope this) (locals : Locals) (h : Heap) (target : Local) (home : Home)
     (is_home : this.plan.home target ≡ some home) (rest : Flow → Computation) (from : ℕ) (s : Core)
     (ready : Ready this scope locals h.memory s) where
@@ -433,7 +433,7 @@ mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.
     evaluates _ _ never _ = absurd never
 
 pub routine_runs :
-    {linked : Linked} (this : Activation linked) (scope : Scope this) (target : Local) (home : Home)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local) (home : Home)
     (name : Intrinsic) (operands : List Operand) (code : Code)
     → IsRoutine name
     → this.plan.home target ≡ some home

@@ -18,6 +18,7 @@ from RattleMini.Frames use image_depth
 from RattleMiniProof.Machine.Commands.Steps use CanTouch, may_write, saved
 from RattleMiniProof.Machine.Commands.Written use Written, is_written, nothing_written, written_more
 from RattleMiniProof.Machine.Meaning use AllIn, joined, written
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Machine.Processor use IsAt, KeepsSaved, Kept, Station, still_at
 from RattleMiniProof.Machine.X64.Steps use readable_is_low, writable_is_low
 from native.List use get_or
@@ -59,7 +60,7 @@ high_bytes low high i is_word =
           ← word_bytes-suc, ← word_bytes-suc, ← word_bytes-suc)
         (ap (word_bytes n) (omega only))
 
-mod _ {linked : Linked} {runner : Runner linked} {w : World runner}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {w : World runner}
     (station : Station runner w) where
   mod _ {some_bytes : ℕ → ℕ} (valid : IsWellFormed runner.setting w.memory some_bytes)
       (start size : ℕ) where
