@@ -42,7 +42,7 @@ echo "The compiler, from the sources of the old one"
   done
   sha256sum "$old" build/{old,new}-*/rattle
   cmp "$old" build/old-o3/rattle
-  for level in o3 dev baseline; do cmp build/{old,new}-$level/rattle; done
+  for level in o3 dev baseline; do cmp build/{old,new}-$level/rattle || touch "$work/differs"; done
 )
 
 echo "The test programs"
@@ -72,7 +72,8 @@ build_library() {
 # build_program NAME LEVEL ROOT
 build_program() {
   local crate crates=() program
-  program=$(tr / _ <<< "${3#tests/}")$(tr -d ' ' <<< "$2")
+  # A name that ends in .rt or .rs would be refused as an output.
+  program=$(tr /. __ <<< "${3#tests/}")$(tr -d ' ' <<< "${2:---dev}")
   for crate in ${library//,/ }; do crates+=("$crate=$work/$1/$crate.rti"); done
   "$work/$1.rattle" build --unproved $2 --threads 1 --library-crates $library --crate-name program \
     --output "$work/$1/programs/$program" "${crates[@]}" "program=$3,core,std" \
@@ -91,12 +92,17 @@ for name in old new; do
   done | xargs -0 -P "$(nproc)" -n 3 bash -c 'build_program "$@"' -
 done
 
-# A program that needs more than the library is refused by both.
-status=0 same=0
-while read -r file; do
-  if cmp "$work"/{old,new}/programs/"$file"; then same=$((same + 1)); else status=1; fi
-done < <(cd "$work" && find {old,new}/programs -type f ! -name '*.log' -printf '%f\n' | sort -u)
-echo "$same executables are the same, of $(find "$work/old/programs" -type f ! -name '*.log' | wc -l) that the old compiler makes"
-# So a mistake in this script can't pass as programs that are all refused.
-[ $same -ge 700 ] || { echo "error: at least 700 were expected" >&2; status=1; }
+# A program that needs more than the library is refused by both. The least counts keep a mistake in this script
+# from passing as programs that are all refused.
+status=0
+[ ! -e "$work/differs" ] || status=1
+for level in "${levels[@]}"; do
+  suffix=$(tr -d ' ' <<< "${level:---dev}") same=0 all=0
+  while read -r file; do
+    all=$((all + 1))
+    if cmp "$work"/{old,new}/programs/"$file"; then same=$((same + 1)); else status=1; fi
+  done < <(cd "$work" && find {old,new}/programs -type f -name "*main_r[ts]$suffix" -printf '%f\n' | sort -u)
+  echo "$suffix: $same of $all test programs are the same"
+  [ $same -ge 270 ] || { echo "error: at least 270 were expected" >&2; status=1; }
+done
 exit $status

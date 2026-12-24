@@ -29,6 +29,10 @@ on:
         description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
       tests:
         description: With them, Bazel's names of tests to run with the new compiler, such as //compiler/resolve:resolve_test
+      broken:
+        description: Break one instruction of the new compiler, to see that the comparison of programs finds it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,6 +72,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FROM: ${{ inputs.from }}
         run: src/.github/bootstrap/take-compiler.sh "$FROM" given
+      - name: Break the baseline generator's square root on purpose
+        if: inputs.broken
+        working-directory: src/rattle/compiler/backend/x86/assembler/src
+        run: |
+          perl -pi -e 's/(FloatOp::Sqrt => scalar\(out, precision, )0x0F51/${1}0x0F52/' encode.rt
+          git diff --exit-code encode.rt && exit 1 || git diff encode.rt
       - name: Bootstrap from it
         working-directory: src/rattle
         run: |
@@ -150,12 +160,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FROM: ${{ inputs.from }}
+          BROKEN: ${{ inputs.broken }}
         run: |
           src/.github/bootstrap/take-compiler.sh "$FROM" given
           chmod +x built/rattle
           mkdir work
-          src/.github/bootstrap/same-programs.sh given/rattle-linux-x86_64 built/rattle base work 2>&1 | tee same-programs.log
-          tail -n 12 same-programs.log >> "$GITHUB_STEP_SUMMARY"
+          same=yes
+          src/.github/bootstrap/same-programs.sh given/rattle-linux-x86_64 built/rattle base work > same-programs.log 2>&1 || same=no
+          grep -vE '^note:' same-programs.log | tail -n 40 | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$BROKEN" = true ]; then
+            [ $same = no ] && grep -q ' differ: ' same-programs.log || { echo "error: the broken instruction wasn't found" >&2; exit 1; }
+          else
+            [ $same = yes ]
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
