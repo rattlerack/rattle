@@ -15,6 +15,7 @@ Each license file under `third_party/` is kept as we received it: do not edit it
 | Iris | BSD-3-Clause | b3495ef9 has the license | `third_party/iris`, for four files of `port/seplogic` (names, statements and steps of proofs, by way of the port below); names and single laws in other files there | `third_party/iris/LICENSE`, `LICENSE-CODE` |
 | std++ | BSD-3-Clause | d510b616 has the license | `third_party/stdpp`, for `port/seplogic/src/Util/Namespace.antt`, by the same way | `third_party/stdpp/LICENSE` |
 | a separation logic in Lean, not published | Anthropic's, released here under Apache-2.0, but for the three rows above and two files of mathlib's | | `port/seplogic`, module for module | none |
+| roscopeco's port of Rattle to macOS (https://github.com/roscopeco/rattle) | Apache-2.0, as AnTT itself | 5e07a6da | the build's identity on macOS: `executable_uuid` in `crates/antt-process-sys/src/lib.rs`, and its use in `crates/antt-elab/src/artifact.rs` | `LICENSE` |
 | crates of Rattle, not published | Anthropic's, released here under Apache-2.0 | | ℚ, the solvers and parts of the analysis in `lib` | none |
 | cctt | MIT | ba16f375 | the evaluator of an older kernel, a port that is not published; the files that cite cctt, and those named below; `third_party/cctt/bench` | `third_party/cctt/LICENSE.txt` |
 | smalltt | MIT | ea99b0f4 | the unfolding scheme of conversion, in the files named below; programs of `bench/cross` and of tests, in `third_party/smalltt` | `third_party/smalltt/LICENSE.txt` |

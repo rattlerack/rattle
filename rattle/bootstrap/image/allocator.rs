@@ -13,7 +13,7 @@ mod tests;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::ptr::{self, null_mut};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use locks::{Mutex, MutexGuard, PoisonError};
 
 /// A larger block comes from libc, which maps it.
 const LARGEST: usize = 1 << 20;
@@ -116,8 +116,8 @@ unsafe extern "C" {
 }
 
 const READ_WRITE: i32 = 3;
-const PRIVATE_ANONYMOUS: i32 = 0x22;
-const DONT_NEED: i32 = 4;
+const PRIVATE_ANONYMOUS: i32 = if cfg!(target_os = "macos") { 0x1002 } else { 0x22 };
+const DONT_NEED: i32 = if cfg!(target_os = "macos") { 5 } else { 4 };
 
 impl Pool {
     fn take(&mut self, size: usize) -> *mut u8 {
@@ -149,7 +149,7 @@ impl Pool {
         span
     }
 
-    /// Linux gets the pages back once the pool has enough.
+    /// The system gets the pages back once the pool has enough.
     unsafe fn give(&mut self, start: *mut u8, size: usize) {
         let list = if self.count * size < POOLED {
             self.count += 1;
@@ -395,3 +395,7 @@ unsafe impl GlobalAlloc for Allocator {
         }
     }
 }
+
+// Last, so that the lines above keep their numbers, which an executable holds.
+#[path = "allocator/locks.rs"]
+mod locks;

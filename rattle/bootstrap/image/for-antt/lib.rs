@@ -1,11 +1,12 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
-//! Gives stage 0 the image's allocator and memory functions.
+//! Gives stage 0 the image's allocator and, on x86-64, its memory functions. macOS has fast ones of its own.
 
 #[path = "../allocator.rs"]
 mod allocator;
 
+#[cfg(target_arch = "x86_64")]
 #[path = "../memory.rs"]
 mod memory;
 
