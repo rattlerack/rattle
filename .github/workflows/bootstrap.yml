@@ -1,172 +1,86 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# Bootstraps the compiler and AnTT of the branch or tag that it is dispatched on, on standard GitHub-hosted
-# runners, from pinned inputs.
-#
-# A job there may take 6 hours, and the whole bootstrap takes over 5. So `first` runs its stages 0 and 1, in
-# about 4 hours and a quarter, and `rest` the others, in about one hour (rattle/bootstrap.sh says how).
-#
-# The result must not depend on the folder that it is built in. So `rest` runs in two folders, `antt` builds
-# AnTT in another than `first` does, and `compare` fails if any two differ or hold a path of their machine.
-#
-# It publishes nothing. It runs only when dispatched, so no push starts one.
+# On this branch alone: proves crates with a published compiler, whose sources these are, and builds one program.
+# It publishes nothing.
 
 name: bootstrap
 
 on:
   workflow_dispatch:
     inputs:
-      threads:
-        description: Jobs the bootstrap runs at once (JOBS, OMP_NUM_THREADS and CARGO_BUILD_JOBS)
-        default: "4"
+      from:
+        description: The release whose compiler to use
+        required: true
+      antt_run:
+        description: The run of this workflow whose artifact built-from has an AnTT to use
+        required: true
+      tests:
+        description: Bazel's names of tests to run
+        required: true
+      program:
+        description: Bazel's name of a program whose output to keep
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  group: bootstrap-${{ github.ref }}
-  cancel-in-progress: false
+  actions: read
 
 defaults:
   run:
     shell: bash
 
-env:
-  JOBS: ${{ inputs.threads }}
-  OMP_NUM_THREADS: ${{ inputs.threads }}
-  CARGO_BUILD_JOBS: ${{ inputs.threads }}
-
 jobs:
-  first:
+  one:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [program, tests]
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 290
     env:
-      LOGS: ${{ github.workspace }}/logs
+      GH_TOKEN: ${{ github.token }}
+      FROM: ${{ inputs.from }}
+      ANTT_RUN: ${{ inputs.antt_run }}
+      TESTS: ${{ inputs.tests }}
+      PROGRAM: ${{ inputs.program }}
     steps:
-      - name: Record the job's start
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           path: src
-      - uses: ./src/.github/actions/prepare
+      - name: Take the compiler and AnTT
+        run: |
+          gh release download "$FROM" -R "$GITHUB_REPOSITORY" -D given -p rattle-linux-x86_64 -p SHA256SUMS
+          (cd given && grep -E '  rattle-linux-x86_64$' SHA256SUMS | sha256sum --strict --check)
+          gh run download "$ANTT_RUN" -R "$GITHUB_REPOSITORY" -n built-from -D other
+          mkdir built kept
+          install -m 755 given/rattle-linux-x86_64 built/rattle
+          install -m 755 other/antt built/antt
+          sha256sum built/* | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: ./src/.github/actions/bazel
         with:
           source: src
-          logs: logs
-      - name: Stages 0 and 1
+          built: built
+      - name: Build the program and keep its output
+        if: matrix.what == 'program'
         working-directory: src/rattle
-        # 10 minutes stay for the uploads.
         run: |
-          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/first" $((JOB_START + 290 * 60)) -- \
-            ./bootstrap.sh --first "$GITHUB_WORKSPACE/first"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: first
-          path: first
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: src/.github/bootstrap/report.sh "$LOGS/first"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-first
-          path: logs
-
-  antt:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      FOLDER: another/place/for/the/sources
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: another/place/for/the/sources
-      - uses: ./another/place/for/the/sources/.github/actions/prepare
-        with:
-          source: another/place/for/the/sources
-          logs: logs
-      - name: AnTT alone, with Cargo's own folder elsewhere too
+          bazel build --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 "$PROGRAM"
+          "$(bazel cquery --define checked=off --output=files "$PROGRAM" 2> /dev/null | head -n 1)" > "$GITHUB_WORKSPACE/kept/output"
+          sha256sum "$GITHUB_WORKSPACE/kept/output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prove
+        if: matrix.what == 'tests'
+        working-directory: src/rattle
         run: |
-          mkdir -p antt
-          cd "$FOLDER/rattle"
-          export CARGO_HOME=$RUNNER_TEMP/cargo-home
-          bash -c 'set -euo pipefail; source bootstrap/steps.sh; build_antt'
-          install build/cargo/release/antt "$GITHUB_WORKSPACE/antt/antt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: antt-elsewhere
-          path: antt
-          if-no-files-found: error
-
-  rest:
-    needs: first
-    strategy:
-      matrix:
-        include:
-          - name: usual
-            folder: src
-          - name: elsewhere
-            folder: another/place/for/the/sources
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      FOLDER: ${{ matrix.folder }}
-      LOGS: ${{ github.workspace }}/logs
-    steps:
-      - name: Record the job's start
-        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-        with:
-          path: ${{ matrix.folder }}
-      # `uses` takes no expression, so this has a fixed place.
-      - uses: actions/checkout@v4
-        with:
-          path: steps
-          sparse-checkout: .github
-      - uses: ./steps/.github/actions/prepare
-        with:
-          source: ${{ matrix.folder }}
-          logs: logs
-      - uses: actions/download-artifact@v4
-        with:
-          name: first
-          path: first
-      - name: Stages 2 to 5
-        run: |
-          chmod +x first/antt first/bootstrap
-          cd "$FOLDER/rattle"
-          MEASURE_WATCH=$PWD/build ../.github/bootstrap/measure.sh "$LOGS/rest" $((JOB_START + 170 * 60)) -- \
-            ./bootstrap.sh --rest "$GITHUB_WORKSPACE/first"
-          mkdir "$GITHUB_WORKSPACE/built"
-          install build/rattle build/cargo/release/antt "$GITHUB_WORKSPACE/built"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: built-${{ matrix.name }}
-          path: built
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: steps/.github/bootstrap/report.sh "$LOGS/rest"
+          read -ra tests <<< "$TESTS"
+          (while sleep 5; do free -m | awk -v now="$(date +%s)" '/^Mem/ { print now, $3 }'; done) > "$GITHUB_WORKSPACE/kept/memory" &
+          watch=$!
+          bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 \
+            --test_output=errors --profile="$GITHUB_WORKSPACE/kept/profile.gz" -- "${tests[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/kept/tests.log"
+          kill $watch
+          sort -k2 -n "$GITHUB_WORKSPACE/kept/memory" | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: logs-rest-${{ matrix.name }}
-          path: logs
-
-  compare:
-    needs: [antt, rest]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-          sparse-checkout: .github
-      - uses: actions/download-artifact@v4
-        with:
-          path: built
-      - name: Compare what each folder gave
-        run: |
-          src/.github/bootstrap/compare.sh built/built-usual/rattle built/built-elsewhere/rattle
-          src/.github/bootstrap/compare.sh built/first/antt built/antt-elsewhere/antt built/built-usual/antt
+          name: kept-${{ matrix.what }}
+          path: kept
