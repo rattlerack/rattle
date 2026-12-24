@@ -9,10 +9,10 @@
     "RattleIntegers": "../semantics/integers",
     "RattleLanguage": "../semantics/language",
     "RattleLinuxInputs": "../linux/inputs",
-    "RattleLinuxSignatures": "../linux/signatures",
     "RattleMachine": "../semantics/machine",
     "RattleOwnership": "../ownership",
     "RattleSpecs": "../specs",
+    "RattleSystem": "../linux/system",
     "RattleTriples": "../triples",
     "native": "../../antt/lib/native",
     "std": "../../antt/lib"

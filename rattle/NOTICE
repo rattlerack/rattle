@@ -286,6 +286,11 @@ bytemuck 1.25.2
 Zlib, Apache-2.0 or MIT. Copyright (c) 2019 Daniel "Lokathor" Gee. See third_party/bytemuck.
 - library/alloc/src/vec/zeroed.rt has its names Zeroable, zeroed and zeroed_vec.
 
+roscopeco/rattle (https://github.com/roscopeco/rattle), commit 5e07a6daf0
+Apache-2.0. A port of this repository.
+- logic/linux/system follows its library of that name, which holds what the prelude asks of a system.
+- The --target option, and the setting that the compiler makes of it, follow its option.
+
 Other crates that the library and examples follow
 Each crate's license is in third_party, in the folder of its name.
 - atomic-wait 1.1.0 (BSD-2-Clause; Copyright (c) 2022, Mara Bos): the three functions' names in
