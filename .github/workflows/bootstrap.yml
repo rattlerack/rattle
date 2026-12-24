@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [program, tests]
+        what: [tests, broken]
     runs-on: ubuntu-24.04
     timeout-minutes: 290
     env:
@@ -68,6 +68,15 @@ jobs:
           bazel build --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 "$PROGRAM"
           "$(bazel cquery --define checked=off --output=files "$PROGRAM" 2> /dev/null | head -n 1)" > "$GITHUB_WORKSPACE/kept/output"
           sha256sum "$GITHUB_WORKSPACE/kept/output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Break the writer on purpose, and see that its proof is refused
+        if: matrix.what == 'broken'
+        working-directory: src/rattle
+        run: |
+          perl -pi -e 's/1 << 63 \| next << 51/1 << 63 | next << 52/' compiler/backend/arm64/macho/src/lib.rt
+          git diff --exit-code && exit 1
+          ! bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 \
+            //compiler/backend/arm64/macho:arm64_macho_test 2>&1 | tee "$GITHUB_WORKSPACE/kept/broken.log"
+          grep -q 'chain' "$GITHUB_WORKSPACE/kept/broken.log"
       - name: Prove
         if: matrix.what == 'tests'
         working-directory: src/rattle
@@ -75,7 +84,7 @@ jobs:
           read -ra tests <<< "$TESTS"
           (while sleep 5; do free -m | awk -v now="$(date +%s)" '/^Mem/ { print now, $3 }'; done) > "$GITHUB_WORKSPACE/kept/memory" &
           watch=$!
-          bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 \
+          bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 --keep_going \
             --test_output=errors --profile="$GITHUB_WORKSPACE/kept/profile.gz" -- "${tests[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/kept/tests.log"
           kill $watch
           sort -k2 -n "$GITHUB_WORKSPACE/kept/memory" | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
