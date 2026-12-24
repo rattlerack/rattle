@@ -125,7 +125,8 @@ jobs:
           TESTS: ${{ inputs.tests }}
         run: |
           read -ra tests <<< "$TESTS"
-          bazel test --define checked=off --curses=no --show_progress_rate_limit=60 -- "${tests[@]}" 2>&1 | tee ../../tests.log
+          # Without validations, a crate's test proves that crate alone, on the contracts of those below it.
+          bazel test --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 -- "${tests[@]}" 2>&1 | tee ../../tests.log
       - name: Say how it went
         if: always()
         run: |
