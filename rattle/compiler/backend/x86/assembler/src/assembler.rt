@@ -92,7 +92,7 @@ impl Assembler {
         RefersToLabel, RefersToSymbol, Separately, empty, empty_for, size_of, ◌▹◌
     };
     ghost { from Rattle.object.specs.Processor use IsWhole };
-    ghost { from Rattle.object.types use processor-Processor as Processor };
+    ghost { from Rattle.object.types use X86_64, processor-Processor as Processor };
     ghost {
       from Rattle.assembler.specs.Labels use Closes, IsComplete, IsMade, IsOpen, Opens, Settles
     };
@@ -260,6 +260,25 @@ impl Assembler {
             → MeetsOn p result fragment
         }
         ensures whole { IsWhole self.now.processor (length result.bytes) }
+        ensures size { length result.bytes ≡ length self.now.code.bytes }
+        ensures is_valid { IsValid self.now }
+    {
+        // This brings in the invariant.
+        let _ = &self.jumps;
+        self.copy_out()
+    }
+
+    /// The same for code of x86-64's, whose size is known less closely.
+    pub fn finish_x86<level l>(&self) -> Code
+    where
+        l >= 1,
+        logic l
+        requires complete { IsComplete self.now }
+        requires is_x86 { self.now.processor ≡ X86_64 }
+        requires short { size_of self.now ≤ MAX_OFFSET }
+        ensures meets {
+            (fragment : Fragment) → Appends empty self.now fragment → MeetsOn X86_64 result fragment
+        }
         ensures size { length result.bytes ≡ length self.now.code.bytes }
         ensures is_valid { IsValid self.now }
     {

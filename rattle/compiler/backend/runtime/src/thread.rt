@@ -66,7 +66,7 @@ pub fn start(
     launch::find_top(&mut asm);
     inputs::record_bounds(&mut asm);
     run_program(&mut asm, has_clock, main, stack, tables, reserve, fills);
-    asm.finish_short()
+    asm.finish_x86()
 }
 
 /// The same once libc's frames are on the stack, and C's `main` has put in `rbx` the stack pointer
@@ -88,7 +88,7 @@ pub fn start_hosted(
     inputs::copy_strings(&mut asm);
     inputs::record_bounds(&mut asm);
     run_program(&mut asm, has_clock, main, stack, tables, reserve, fills);
-    asm.finish_short()
+    asm.finish_x86()
 }
 
 /// `rbp` is at or above the top of the stack, which is free below `rsp`. That is a multiple of 16.

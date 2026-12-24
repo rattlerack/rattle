@@ -308,7 +308,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
                     let is_value = is_entry_of first count bits fits.0 is_word is_entry in
                     at_address {other = tests.middle} (rw is_inside) (
                       run_jump_to_entry _ middle entry v tests.rest has_entry
-                        (omega only (jump_size jumps))
+                        (omega only (one_jump jumps))
                         λ w last. go_jump _ jumps (
                           at_address (ap (λ value. label_address at (target value)) (sym is_value))
                             (rest w (last ∙ keeps))))
