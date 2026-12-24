@@ -125,6 +125,9 @@ def _prover_action(ctx, step, logic, output, threads, arguments, inputs, other_o
     reserved = {"cpu:%d" % min(threads, _MOST_PROCESSORS.get(step, threads)): "", "resources:memory:%d" % megabytes: ""}
     if step == "theorem" and is_large and not is_library(ctx) and not is_compilers:
         common.add("--threads", _LARGE_THEOREM_THREADS)
+    elif step == "theorem" and is_large and not is_library(ctx) and "large_theorem_threads" in ctx.var:
+        # A large theorem of the compiler's fits a machine with 16 GB if it has one thread.
+        common.add("--threads", int(ctx.var["large_theorem_threads"]))
     else:
         common.add("--threads", max(threads, _PROOF_THREADS))
 

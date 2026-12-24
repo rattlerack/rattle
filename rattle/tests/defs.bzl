@@ -84,7 +84,7 @@ interpreter_test = rule(
 
 def _theorem_test_impl(ctx):
     proof = ctx.attr.crate[ProofInfo]
-    return _script(ctx, "test -s %s\n" % proof.theorem.short_path, [proof.theorem]) + [OutputGroupInfo(_validation = proof.checks)]
+    return _script(ctx, "test -s %s\n" % proof.theorem.short_path, [proof.theorem]) + [OutputGroupInfo(_validation = proof.checks, contracts = proof.all_contracts)]
 
 _theorem_test = rule(
     doc = "Proves a crate without building its code.",

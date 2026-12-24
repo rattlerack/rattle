@@ -29,6 +29,10 @@ on:
         description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
       tests:
         description: With them, Bazel's names of tests to run with the new compiler, such as //compiler/resolve:resolve_test
+      proofs:
+        description: Prove all of the compiler's crates too, with the compiler that was built
+        type: boolean
+        default: false
       broken:
         description: Break one instruction of the new compiler, to see that the comparison of programs finds it
         type: boolean
@@ -136,6 +140,87 @@ jobs:
         with:
           name: logs-tests
           path: tests.log
+
+  # The contracts of every crate, which all the theorems read. They go to the next jobs as Bazel's cache.
+  contracts:
+    needs: [from, rest]
+    if: ${{ !cancelled() && inputs.proofs && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Make the contracts
+        working-directory: src/rattle
+        run: |
+          bazel build --define checked=off --run_validations=false --output_groups=contracts --disk_cache="$RUNNER_TEMP/cache" \
+            --curses=no --show_progress_rate_limit=60 //compiler:proved
+          bazel shutdown
+          tar -C "$RUNNER_TEMP" -cf - cache | zstd -3 -T0 -o "$GITHUB_WORKSPACE/contracts.tar.zst"
+          ls -l "$GITHUB_WORKSPACE/contracts.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contracts
+          path: contracts.tar.zst
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+
+  theorems:
+    needs: contracts
+    if: ${{ !cancelled() && needs.contracts.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - uses: actions/download-artifact@v4
+        with:
+          name: contracts
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Prove this part
+        working-directory: src/rattle
+        run: |
+          zstd -dc "$GITHUB_WORKSPACE/contracts.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+          python3 ../.github/bootstrap/split_proofs.py "$PART" 16 > "$RUNNER_TEMP/tests"
+          wc -l "$RUNNER_TEMP/tests"
+          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
+            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/tests" 2>&1 |
+            tee "$GITHUB_WORKSPACE/theorems.log"
+      - name: Say how it went
+        if: always()
+        run: |
+          { echo '```'; tail -n 45 theorems.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-theorems-${{ matrix.part }}
+          path: |
+            theorems.log
+            profile.gz
 
   same-programs:
     needs: from
