@@ -33,11 +33,11 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Layout use layout_sound
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use IntTy
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use
     Provenance, Value, Values, aggregate, eqb_IntTy, fits, from_values, has_nan, int, to_values
 from RattleMemory.Memory use Memory
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use false, true, ◌&&◌
 from std.List use List
@@ -69,7 +69,7 @@ encoded_int_fits _ ty n _ nans _ has_layout encodes =
         ∙ encodes)).0 in
     grind_qf only passes
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) where
   pub nans_are_unused : (ty : Concrete) (layout : Layout) (nans : ℕ) (value : Value)
       → layout_of declarations ty ≡ some layout
       → has_nan value ≡ false

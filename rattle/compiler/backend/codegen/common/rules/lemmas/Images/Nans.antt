@@ -17,9 +17,9 @@ from RattleLanguage.Layout use Layout, layout_of
 from RattleLanguage.Layout.Scalars use maybe_nan_layout, pattern_bytes
 from RattleLanguage.Layout.Shapes use Field, encode_fields
 from RattleLanguage.Options use is_some
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Value, Values, aggregate, eqb_Format, maybe_nan, next_value, no_values
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use cond
 from std.List use List, [], ◌∷◌
@@ -34,20 +34,20 @@ leaf_reads_low : (layout : Layout) (nans others : ℕ) (value : Value)
 leaf_reads_low _ nans others value (maybe_nan_leaf format) same = by_value value
   where
     by_value : (it : Value)
-        → (maybe_nan_layout x86_64 format).encode nans it
-          ≡ (maybe_nan_layout x86_64 format).encode others it
+        → (maybe_nan_layout build_target format).encode nans it
+          ≡ (maybe_nan_layout build_target format).encode others it
     by_value (maybe_nan own none) =
         ap
           (λ bits.
             cond (eqb_Format own format)
-              (pattern_bytes x86_64 format
+              (pattern_bytes build_target format
                 (cond (nan_bits format bits) bits (to_bits format canonical_nan)))
               none)
           (same_digits _ nans others same)
     by_value _ = refl
 leaf_reads_low _ _ _ _ _ _ = refl
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) where
   -- Each field has the layout of some type, and ends by `size`.
   abbrev pub AreLaidOut : (size : ℕ) → List Field → Type 0
   AreLaidOut size fields =

@@ -32,8 +32,8 @@ from RattleDenotation.Context use Context
 from RattleDenotation.Denotation use run_rvalue
 from RattleDenotation.Intrinsics use intrinsic_action
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use Value
+from RattlePlatform.Target use build_target
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
 from std.Path use ◌≡◌
@@ -105,7 +105,7 @@ pub record DividesByCall (old new : Builder) (f : Float) (left right result : Wo
 
 abbrev pub IsLaidOutBy : Layouts → Context → Type 0
 IsLaidOutBy layouts context =
-    (context.declarations.target ≡ x86_64)
+    (context.declarations.target ≡ build_target)
     × AreSound (answers_of layouts) context.declarations context.environment
         (StandsFor layouts context.declarations)
 

@@ -36,10 +36,11 @@ from RattleInstances.Program use no_instances
 from RattleLanguage.Limits use CompilationConfig
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use Constant, Constants
-from RattleLanguage.Target use max_type_size, x86_64
+from RattleLanguage.Target use max_type_size
 from RattleLanguage.Types use Declarations
 from RattleLinuxInputs.Inputs use input_bounds_id, input_bytes_id, input_pointers_id
 from RattleMirOptimizer.Proofs.Lists use gathered_from, gathers, in_either, in_left, in_right
+from RattlePlatform.Target use build_target
 from RattlePruning.Names use
     in_function, in_impl, in_static, in_term, in_thread_local, in_type_definition
 from RattlePruning.Proofs.Fields use field_is_named
@@ -341,7 +342,7 @@ is_vacated {used} limits old _ main _ _ _ room distinct includes has_main has_ot
         (measures.each program refl (includes program refl (are_declared limits old distinct))) in
     let counts = rw (all_statics old) at measures.counts in
     let (first, second, differ, a, b) = two_hidden (whole old).statics (omega only (two, counts)) in
-    let largest : max_type_size x86_64 ≡ 0x7fff_ffff_ffff_ffff = refl in
+    let largest : max_type_size build_target ≡ 0x7fff_ffff_ffff_ffff = refl in
     record {
       used = used;
       shows = shows old follow limits main has_main has_inputs;

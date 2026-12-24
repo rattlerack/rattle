@@ -56,10 +56,10 @@ from RattleLanguage.Layout.Rules use Extent
 from RattleLanguage.Layout.Scalars use scalar_layout
 from RattleLanguage.Options use bind
 use RattleLanguage.Syntax
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, concrete_type, scalar
 from RattleLanguage.Value use Byte, Value, uninit
 from RattleLemmas.Memory use Permission, can_read, can_write
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use false, true
 from std.List use List, [], map, ◌∷◌
@@ -135,8 +135,9 @@ spells_two Stands regs bits i it small stands beyond = by_word (i / 8) refl
           stands
     by_word (suc (suc _)) later = beyond (omega only later)
 
-scalar_is_small :
-    (ty : Syntax.Ty) (layout : Layout) → scalar_layout x86_64 ty ≡ some layout → layout.size ≤ 16
+scalar_is_small : (ty : Syntax.Ty) (layout : Layout)
+    → scalar_layout build_target ty ≡ some layout
+    → layout.size ≤ 16
 scalar_is_small Syntax.unit _ found = from_some (λ (it : Layout). it.size ≤ 16) found omega
 scalar_is_small Syntax.bool _ found = from_some (λ (it : Layout). it.size ≤ 16) found omega
 scalar_is_small (Syntax.int _) _ found = from_some (λ (it : Layout). it.size ≤ 16) found grind_qf
@@ -163,7 +164,7 @@ mod _ {pass : Lowering} (ready : IsReady pass) {it : Run} {graph : Graph}
   abbrev pub world : World
   world = world_at graph (ground_at it now) pieces bytes
 
-  is_for_x86 : it.context.declarations.target ≡ x86_64
+  is_for_x86 : it.context.declarations.target ≡ build_target
   is_for_x86 =
       ap (λ (all : Declarations). all.target) fits.has_declarations
       ∙ it.call.scene.host.is_linked.is_for_x86

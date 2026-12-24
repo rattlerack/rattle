@@ -17,7 +17,7 @@ from RattleLanguage.Syntax use
     Arms, Body, Constant, Constants, Function, FunctionRef, GenericArg, Impl, Statement, Static,
     TermIndex, aggregate_constant, arm, assign, block, call, function_constant, function_pointer,
     loop, next_constant, no_constants, otherwise, repeat_constant, seq, skip, switch, with_storage
-from RattleLanguage.Target use x86_64
+from RattlePlatform.Target use build_target
 from RattleRoutines.Pointers use
     in_arms, in_body, in_constant, in_constants, in_statement, points_only_to_mir
 from RattleRoutines.Tree use Routine
@@ -124,8 +124,8 @@ pub still_closed :
     (routines : List (ℕ × Routine)) (limits : CompilationConfig)
     (calls : String → Option SystemCall) (stand_ins : List (ℕ × Function)) (crates : List CrateCode)
     → points_only_to_mir (λ id. not (is_some (with_id stand_ins id))) (all_code crates) ≡ true
-    → IsClosed (link x86_64 limits calls (only_functions stand_ins ∷ crates))
-    → IsClosed (with_routines routines (link x86_64 limits calls crates))
+    → IsClosed (link build_target limits calls (only_functions stand_ins ∷ crates))
+    → IsClosed (with_routines routines (link build_target limits calls crates))
 still_closed _ limits calls stand_ins crates checks closed =
     let code = all_code crates in
     let has_mir = λ (id : ℕ). not (is_some (with_id stand_ins id)) in
@@ -154,7 +154,7 @@ still_closed _ limits calls stand_ins crates checks closed =
                   with_id code.functions id ≡ o
                   → of o ≡ some generics
                   → IsIn term generics.terms
-                  → HasHeadOf (link x86_64 limits calls crates) term) [
+                  → HasHeadOf (link build_target limits calls crates) term) [
                     | none ↦ λ _ clash. absurd (none-ne-some generics clash)
                     | some f ↦ λ found same.
                         closed.terms (function_item id) generics term

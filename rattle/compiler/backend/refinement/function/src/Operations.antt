@@ -22,7 +22,7 @@ from RattleLanguage.MemoryOp use
 from RattleLanguage.Options use any, is_some, repeat
 from RattleLanguage.Syntax use
     IntTy, Ordering, StaticId, Ty, acquire_release, i64, u32, u64, user_abort
-from RattleLanguage.Target use little_endian, x86_64
+from RattleLanguage.Target use little_endian
 from RattleLanguage.Types use scalar
 from RattleLanguage.Value use
     BlockId, Callee, Pointer, Value, bool, int, ptr, to_function, uninit, unit
@@ -32,6 +32,7 @@ from RattleMachine.World use atomic_answer, may_write, needs_a_number, written
 from RattleMemory.Memory use
     Block, Memory, MemoryChoice, block_id, load_bytes, new_block, pages, perform_memory, store_bytes
 from RattleMemory.Result use Result, done, impossible, require, ◌>>=◌, ◌>>◌
+from RattlePlatform.Target use build_target
 from RattleTrees.Node use fault, op
 from RattleTrees.Tree use root
 from native.List use take
@@ -105,8 +106,9 @@ abbrev pub perform_local :
     Memory → (o : MemoryOp) → MemoryChoice o → (skipped : ℕ) → Result (MemoryAnswer o × Memory)
 perform_local memory (allocate_stack size align) address skipped =
     let unknown = record (new_block pages (range 0 0) λ _. uninit) { live = false } in
-    perform_memory x86_64 (allocate_stack size align) address (memory ++ repeat skipped unknown)
-perform_local memory o choice _ = perform_memory x86_64 o choice memory
+    perform_memory build_target (allocate_stack size align) address
+      (memory ++ repeat skipped unknown)
+perform_local memory o choice _ = perform_memory build_target o choice memory
 
 abbrev pub touched_after : Option History.Access → List History.Access → List History.Access
 touched_after (some new) touched = new ∷ touched

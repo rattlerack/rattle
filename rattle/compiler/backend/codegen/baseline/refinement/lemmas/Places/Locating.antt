@@ -22,10 +22,10 @@ from RattleLanguage.Layout use Layout, layout_of, shape_of
 from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Syntax use Place, deref, element_of, field_of, further, type_overflow, unaligned
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, array_of, simd_of, variants_of
 from RattleLanguage.Value use Pointer, Value, ptr, unit
 from RattleMachine.Thread use Caller, Computation, at_node
+from RattlePlatform.Target use build_target
 from RattleTrees.Node use op
 from RattleTrees.Proofs.Tree use node-bind, pure-bind, root-node
 from RattleTrees.Tree use root, ◌>>=◌
@@ -101,7 +101,7 @@ mod _ (P : Option Action → Type 0) (if_fault : P none) where
 
 -- A place with projections has a layout.
 pub root_lacks_layout : (context : Context)
-    → context.declarations.target ≡ x86_64
+    → context.declarations.target ≡ build_target
     → (locals : Locals) (place : Place) (found : Pointer × Concrete)
     → Locates context locals place found
     → layout_of context.declarations found.1 ≡ none
@@ -130,7 +130,7 @@ root_lacks_layout context is_for_x86 locals (unaligned place) found locates has_
     root_lacks_layout context is_for_x86 locals place found locates has_none
 
 mod _ (P : Option Action → Type 0) (if_fault : P none) (context : Context)
-    (is_for_x86 : context.declarations.target ≡ x86_64) (locals : Locals) where
+    (is_for_x86 : context.declarations.target ≡ build_target) (locals : Locals) where
   pub place_cases : (place : Place)
       → IsCompiled place
       → (next : Pointer → Concrete → Option Action)
@@ -272,7 +272,7 @@ mod _ (context : Context) (locals : Locals) where
       × (layout_of context.declarations found.1 ≡ some layout)
 
   pub is_located :
-      context.declarations.target ≡ x86_64
+      context.declarations.target ≡ build_target
       → (place : Place) → IsCompiled place
       → IsLocated place ⊎ ¬ IsLocated place
   is_located is_for_x86 place is_compiled =

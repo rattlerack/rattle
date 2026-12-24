@@ -15,8 +15,8 @@ from Rattle.mir_optimizer.specs.Types.Numbering use Numbering
 from Rattle.mir_optimizer.types use terms-node-Head as Head
 from RattleDenotation.Context use Context
 from RattleLanguage.Options use bind, traverse
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Environment
+from RattlePlatform.Target use build_target
 from native.List use length, length-append
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use some
@@ -54,7 +54,7 @@ pub one_more_written :
     → Knows table (λ c. Means c term head arguments)
     → AreNumbered it arguments numbers
     → ((c : Context) (values : List Concrete)
-        → c.declarations.target ≡ x86_64
+        → c.declarations.target ≡ build_target
         → traverse (value_of c) numbers ≡ some values
         → (terms : Environment)
         → AddsTerm c old new (made (record c { environment = terms }) head values))

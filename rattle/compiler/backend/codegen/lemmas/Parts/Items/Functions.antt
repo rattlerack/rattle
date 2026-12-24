@@ -60,9 +60,9 @@ from RattleDenotation.Program use Program
 from RattleGuarantees.Crates use with_id
 from RattleLanguage.Options use is_some
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLemmas.Proofs.Tests use and_of_both, or_of_right
 from RattleLists.Ends use is_empty
+from RattlePlatform.Target use build_target
 from RattleTables.Recipe use for_code
 from RattleTables.Requests use Needs
 from RattleTables.Table use IsIn, Item, function_item
@@ -187,7 +187,7 @@ own_is_known _ _ false _ _ same = absurd (cc only same)
 pub holds_recipe :
     (program : Program) (whole : List Definition) (tables : Tables.Choices) (id : ℕ) (it : Function)
     (slots : Slots) (has_thunk : Bool) {uses : List Use}
-    → program.declarations.target ≡ x86_64
+    → program.declarations.target ≡ build_target
     → HasTables id it slots has_thunk uses whole
     → tables.needs (function_item id) ≡ some (needs_for (generics_of it.generics) slots)
     → tables.has_globals (function_item id) ≡ with_globals it.generics.parameter_count slots
@@ -289,7 +289,7 @@ mod _ (program : Program) (known : Known) (declarations : List (Named Declaratio
   }
 
   pub function_part :
-      program.declarations.target ≡ x86_64
+      program.declarations.target ≡ build_target
       → (origin : Origin)
       → IsAssumed program.declarations (assumed_by program.declarations.limits origin)
       → Every (IsKnownTo known) origin.conventions

@@ -26,13 +26,14 @@ from RattleLanguage.Layout use layout_of, shape_of
 from RattleLanguage.Options use all, bind, is_some, is_some as the-Option-is_some, only_if, traverse
 from RattleLanguage.Proofs.Options use All, bind_found
 from RattleLanguage.Syntax use Generics, Impl, Term, Ty, TypeDefinition, generic, known
-from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Target use Target
 from RattleLanguage.Types use
     Concrete, Environment, a_const, add_terms, concrete_type, environment_by, fits_usize, from_args,
     instantiate, lookup, part_of, to_args, variants_of, witness_of
 from RattleLanguage.Value use Callee
 from RattleLemmas.Options use IfSome
 from RattleLemmas.Quantifiers use All as Listed-All
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, eqb-eq-true_iff, ltb, ltb-eq-true_iff
 from native.List use get_elem?, get_elem? as slice_get, get_or, length
 from std.Bool use Bool, false≢true, true, ◌&&◌, ◌||◌
@@ -173,7 +174,7 @@ scalar_has_layout _ (Written.Term _) h = absurd h
 scalar_has_layout _ _ _ = refl
 
 pub fits_word : (target : Target)
-    → target ≡ x86_64
+    → target ≡ build_target
     → (n : ℕ) → n < 2 ^ 64
     → only_if (fits_usize target n) (a_const n) ≡ some (a_const n)
 fits_word _ p n small =

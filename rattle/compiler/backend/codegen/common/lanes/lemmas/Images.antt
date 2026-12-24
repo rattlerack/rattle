@@ -27,13 +27,13 @@ from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use only_if_found
 from RattleLanguage.Proofs.Value use eq_of_eqb_IntTy, to_bits-lt
 from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, scalar, simd_of
 from RattleLanguage.Value use
     Value, Values, aggregate, byte, fits, from_values, int, next_value, no_provenance, no_values,
     to_bits, to_values, width
 from RattleLemmas.Widths use bits as bits_in, bytes
 from RattleLists.Elements use at_below, is_below
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length
 from std.Bool use Bool, false, true
 from std.List use List
@@ -45,7 +45,7 @@ to_values-from_values no_values = refl
 to_values-from_values (next_value first rest) = ap (next_value first) (to_values-from_values rest)
 
 encoded_int : (ty : IntTy) (nans : ℕ) (value : Value) (image : Bytes)
-    → (int_layout x86_64 ty).encode nans value ≡ some image
+    → (int_layout build_target ty).encode nans value ≡ some image
     → (n : ℤ) × (value ≡ int ty n)
       × (fits ty n ≡ true)
       × ((i : ℕ) → image i ≡ byte (word_bytes (to_bits ty n) i) no_provenance)
@@ -71,7 +71,7 @@ split : (w : Width) (count at : ℕ)
 split Width.W8 _ _ inside = omega only inside
 split _ _ _ inside = omega only inside
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) (w : Width)
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) (w : Width)
     (signed : Bool) (count : ℕ) (value : Value) (image : Bytes)
     (it : IsImage declarations value image) where
   abbrev own : IntTy
@@ -98,7 +98,7 @@ mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64
       let (lane, layout, same, laid_out) =
         vector_layout declarations (scalar (Ty.int own)) count it.layout whole in
       let is_lane : lane ≡ Ty.int own = cc only same in
-      let is_int : layout ≡ int_layout x86_64 own = some-injective _ _ (
+      let is_int : layout ≡ int_layout build_target own = some-injective _ _ (
         sym laid_out.has_lane
         ∙ ap (λ ty. layout_of declarations (scalar ty)) is_lane
         ∙ on_x86 declarations is_for_x86 (Ty.int own)) in

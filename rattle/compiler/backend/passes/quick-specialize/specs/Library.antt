@@ -10,8 +10,8 @@ from Rattle.layout.specs.Types.Item use Item
 from Rattle.specializer.types use
     library-Lent as Lent, library-Library as Library, library-Shelf as Shelf
 from Rattle.std_lemmas.specs.Maps use get
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use Each
 from native.Bool use eqb
 from std.Option use some as Some
@@ -33,7 +33,7 @@ pub record IsLibrary (library : Library) : Type 0 where
   pub below : Each (λ shelf. IsShelf shelf.now) library.below
 
 pub record Lends (lent : Lent) (declarations : Declarations) : Type 0 where
-  pub is_for_x86 : declarations.target ≡ x86_64
+  pub is_for_x86 : declarations.target ≡ build_target
   pub has_limits : declarations.limits ≡ lent.limits
   pub each : (id : ℕ) (item : _)
       → get eqb lent.items id ≡ Some item

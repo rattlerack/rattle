@@ -37,9 +37,9 @@ from Rattle.mir.types use ty-IntTy as IntTy, ty-Ty as Ty
 from Rattle.specializer.specs.Internal.Terms.Meaning use scalars
 from Rattle.specializer.types use code-Instruction as Instruction
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use concrete_type, scalar
 from RattleLists.Cases use by_test, same_found
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from native.List use get_elem?, length
 from std.Bool use Bool, false, true
@@ -51,7 +51,7 @@ from std.Path use refl, subst⁻¹, ◌∙◌, ◌≡◌
 
 is_sized : (ty : Ty)
     → is_number (sized ty) ≡ true
-    → concrete_type x86_64 [] (ty_of ty) ≡ some (scalar (ty_of (sized ty)))
+    → concrete_type build_target [] (ty_of ty) ≡ some (scalar (ty_of (sized ty)))
 is_sized (Ty.Term _) never = absurd (cc only never)
 is_sized _ _ = refl
 

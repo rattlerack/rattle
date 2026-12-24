@@ -33,11 +33,11 @@ from Rattle.recipes.types use
     data-Datum as Datum, data-Operand as Operand, repr-Description as Description,
     writer-Written as Written
 from RattleLanguage.Syntax use Generics, Ty, TypeDefinition
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, instance_of, no_args, to_args
 from RattleLists.Cases use is_there, not_none, same_some
 from RattleLists.Elements use at_below, is_below
 from RattleLists.Members use in_mapped
+from RattlePlatform.Target use build_target
 from RattleTables.Encoding use
     Entry, HasEntries, HasPiece, HasType, HasUnit, a_unit, an_operand, has_discriminants,
     number_entries, past
@@ -261,7 +261,7 @@ record HasFields (item : TypeDefinition) (words place : ℕ) (last : Draft) : Ty
   rows : List Row
   count : length rows ≡ length (all_fields item.variants)
   is_right : (declarations : Declarations) (id : ℕ)
-      → declarations.target ≡ x86_64
+      → declarations.target ≡ build_target
       → (0 < item.generics.parameter_count
           → layout_slots + length rows + cond (is_enum item) 2 0 ≤ words)
       → IsTypeRecipe declarations id item last.word_count steps rows

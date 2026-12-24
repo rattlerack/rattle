@@ -29,12 +29,12 @@ from RattleLanguage.Proofs.Bytes use overwrite_inside, overwrite_outside
 from RattleLanguage.Proofs.Layout use layout_sound
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Proofs.Usable.Checks use are_apart
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use
     Provenance, Value, Values, aggregate, from_values, has_nan, have_nan, next_value, no_provenance,
     no_values, to_values, uninit
 from RattleMemory.Memory use Memory
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
@@ -195,7 +195,7 @@ mod _ (Describes : Provenance → Type 0) (memory : Memory) (guess actual : ℕ 
         overwrite_stands (field_range field) first rest stands others)
   all_encode _ _ _ _ _ each _ = absurd each
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) where
   -- Each field has the layout of some type, and ends by `size`.
   abbrev AreLaidOut : (size : ℕ) → List Field → Type 0
   AreLaidOut size fields =

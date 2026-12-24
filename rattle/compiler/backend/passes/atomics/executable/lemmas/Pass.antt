@@ -14,17 +14,17 @@ from Rattle.one_thread.specs.Pass use
 from RattleGuarantees.Crates use all_code, with_id
 from RattleLanguage.Limits use CompilationConfig
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleMirOptimizer.Foreign use no_code_is_tame
 from RattleMirOptimizer.Inlined use with_functions
 from RattleOneThread.Plain use AlignsIntegers, IsMadePlain, PlainFunction, both_missing
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from std.Bool use Bool, false, true
 from std.List use List, map, ◌++◌, ◌∷◌
 from std.Option use Option, some
 from std.Path use refl, subst, sym, ◌≡◌
 
-x86_64_aligns : AlignsIntegers x86_64
+x86_64_aligns : AlignsIntegers build_target
 x86_64_aligns Mir.u8 _ it = it
 x86_64_aligns _ _ it = it
 

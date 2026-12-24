@@ -71,10 +71,10 @@ from RattleDenotation.Expressions use read
 use RattleLanguage.Bytes
 from RattleLanguage.Options use any, is_some, traverse
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Environment, a_const, lookup
 from RattleLanguage.Value use Pointer, Value, width
 from RattleLemmas.Options use IfSome
+from RattlePlatform.Target use build_target
 use RattleTables.Requests
 from RattleTables.Requests use Needs, Request
 from RattleTables.Table use IsIn
@@ -140,7 +140,7 @@ pub record AreHomes (layouts : Layouts) (l : Lowerer) (homes : List Home) : Type
       (local : ℕ) (home : Home) → get_elem? homes local ≡ some home → IsFixed layouts home.declared
   pub have_forms : (local : ℕ) (home : Home) (context : Context)
       → get_elem? homes local ≡ some home
-      → context.declarations.target ≡ x86_64
+      → context.declarations.target ≡ build_target
       → AreSound
           (answers_of layouts)
           context.declarations context.environment
@@ -499,7 +499,7 @@ mod _ (old new : Reader) where
     pub is_type : new.l.is_supported ≡ true → IsType result
     pub has_form : (context : Context)
         → new.l.is_supported ≡ true
-        → context.declarations.target ≡ x86_64
+        → context.declarations.target ≡ build_target
         → AreSound
             (answers_of old.layouts.now)
             context.declarations context.environment

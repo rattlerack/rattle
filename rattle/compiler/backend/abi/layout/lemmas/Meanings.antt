@@ -16,13 +16,13 @@ from Rattle.layout.specs.Types.MemoEntry use Entry
 from Rattle.layout.types use concrete-Node as Node
 from Rattle.mir.specs.Meaning use ty_of
 from Rattle.mir.types use ty-Ty as Ty
-from RattleLanguage.Target use x86_64
 use RattleLanguage.Types
 from RattleLanguage.Types use Declarations, a_const, scalar
 from RattleLemmas.Proofs.Lists.Appending use get_elem?-push
 from RattleLemmas.Proofs.Tests use ltb_of_lt, not-ltb_of_le
 from RattleLists.Cases use same_some
 from RattleLists.Elements use at_front, is_below, or_is
+from RattlePlatform.Target use build_target
 from native.Bool use ltb
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from native.Nat use le_refl, lt-suc_self, zero-add
@@ -314,7 +314,7 @@ explain_from (first ∷ rest) start m high acyclic =
 
 pub has_meaning : (nodes : List Node)
     → IsAcyclic nodes
-    → (program : Declarations) → program.target ≡ x86_64
+    → (program : Declarations) → program.target ≡ build_target
     → (unknowns : ℕ → Types.Concrete)
     → (m : Meaning) × (m.program ≡ program)
       × Explains m nodes

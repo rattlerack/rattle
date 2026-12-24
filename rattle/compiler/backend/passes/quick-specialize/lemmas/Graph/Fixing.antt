@@ -57,7 +57,6 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use Static, constant, return, skip, ◌⨾◌
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, Environment, concrete_type, part_of
 from RattleLanguage.Value use Callee
 from RattleLemmas.Options use MatchOption
@@ -73,6 +72,7 @@ from RattleMirOptimizer.Proofs.Hiding.Calls use by_refining
 from RattleMirOptimizer.Proofs.Hiding.Confined use calls_are_confined, function_is_confined
 from RattleMirOptimizer.Proofs.Locals.Framing use Grows, with_more_terms
 from RattleMirOptimizer.Proofs.Optimized.Derived use same_arguments
+from RattlePlatform.Target use build_target
 use RattleSpecializer.Code as Theory
 from RattleSpecializer.Code use Reading, blank, constant_at, listing_of
 from RattleSpecializer.Meaning use
@@ -359,7 +359,7 @@ mod _ {old new : Store} {ty bits : ℕ} {code : Code} (it : IsReturn old new ty 
 fetches :
     {read : List (ℕ × Seen)} (bodies : Bodies) (context : Context) (types : List Mir.Ty)
     (ty : Mir.Ty) (held : Held) (value : Value)
-    → context.declarations.target ≡ x86_64
+    → context.declarations.target ≡ build_target
     → ((id : ℕ) (entry : Seen) → IsIn (id, entry) read → HasSeen bodies id entry)
     → IsWord held × IsValueFor read held value
     → concrete context ty ≡ concrete context (ty_of value.ty)

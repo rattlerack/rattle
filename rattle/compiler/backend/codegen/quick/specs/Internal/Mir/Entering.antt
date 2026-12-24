@@ -42,9 +42,9 @@ from Rattle.x64_backend.types use signature-Passing as Passing
 from Rattle.x64_refinement.specs.Convention use after_arguments, none_taken
 from RattleDenotation.Context use Context, concrete, has_type
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete
 from RattleMachine.Thread use Computation
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length, take
 from std.Bool use Bool, false, true
 from std.List use List, [], map, ◌++◌
@@ -144,7 +144,7 @@ mod _ (old new : Reader) where
     pub has_shape : HasShape old new old.function.now.result
     pub is_type : IsType new.l.result
     pub has_result : (context : Context)
-        → context.declarations.target ≡ x86_64
+        → context.declarations.target ≡ build_target
         → AreSound
             (answers_of old.layouts.now)
             context.declarations context.environment

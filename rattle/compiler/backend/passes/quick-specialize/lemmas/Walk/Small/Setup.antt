@@ -41,7 +41,6 @@ from Rattle.specializer_rules.specs.Writable use CanWrite
 from RattleLanguage.Layout use layout_of
 from RattleLanguage.Options use is_some, traverse, ◌>>=◌
 from RattleLanguage.Proofs.Options use bind_found
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, array_of, as_const, concrete_type, simd_of
 from RattleLanguage.Value use Callee
 from RattleLemmas.Options use IfSome, MatchOption
@@ -49,6 +48,7 @@ from RattleLists.Cases use is_there, not_none, same_found, same_some
 from RattleLists.Elements use at_below, is_below, or_is
 from RattleLists.Members use at_in, in_at
 from RattleMirOptimizer.Copying use Instances
+from RattlePlatform.Target use build_target
 use RattleSpecializer.Code as Theory
 from RattleSpecializer.Code use Reading, by_itself, reached, slice
 from RattleSpecializer.Proofs.Spans use of_slice
@@ -83,7 +83,7 @@ builds_a_type : (head : Head) (kind : Kind) (values : List Concrete) (it : Meant
     → IsTypeIn it
 builds_a_type head Kind.Scalar _ _ _ p =
     let (own, made, is) =
-      bind_found (get_elem? Meaning.scalars head.payload >>= concrete_type x86_64 [])
+      bind_found (get_elem? Meaning.scalars head.payload >>= concrete_type build_target [])
         (λ x. some (of_value x)) p in
     let (_, form, _) = scalar_form head.payload own (rw made refl) in
     (own, sym (same_some is), rw form refl)

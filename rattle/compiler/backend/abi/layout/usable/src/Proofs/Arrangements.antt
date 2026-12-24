@@ -20,9 +20,9 @@ from RattleLanguage.Proofs.Usable.Sound use Tells
 from RattleLanguage.Proofs.Usable.TagInFront use tag_in_front_tells, tag_size_is_valid
 from RattleLanguage.Proofs.Usable.TagInNiche use tag_in_niche_works
 from RattleLanguage.Syntax use Repr
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use width
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use Each, IsProper, Suits, is_order, is_supported_repr
 from native.List use get_elem?, get_or, length
 from std.Bool use Bool, false, true, ◌&&◌
@@ -36,18 +36,19 @@ mod _ (repr : Repr) (variants : List (List Extent)) where
   cases = cases_from repr 0 variants
 
   pub suited_plan_tells :
-      AreCases cases → Suits repr variants → Tells cases (chosen_plan x86_64 repr variants)
+      AreCases cases → Suits repr variants → Tells cases (chosen_plan build_target repr variants)
   suited_plan_tells are suits =
-      of_chosen x86_64 repr variants (Tells cases) (no_tag_tells x86_64 cases are)
-        (λ other found. (tag_in_niche_works x86_64 cases are other found).1)
+      of_chosen build_target repr variants (Tells cases) (no_tag_tells build_target cases are)
+        (λ other found. (tag_in_niche_works build_target cases are other found).1)
         (λ ty given.
-          tag_in_front_tells x86_64 cases are (width ty / 8) (int_size_is_power ty)
+          tag_in_front_tells build_target cases are (width ty / 8) (int_size_is_power ty)
             (suits.given_tag ty given).0 (suits.given_tag ty given).1)
         λ absent several.
-          let valid = tag_size_is_valid x86_64 cases are in
-          tag_in_front_tells x86_64 cases are (tag_size x86_64 cases)
-            (tag_size_is_power (tag_size x86_64 cases) valid)
-            (tag_size_is_small (tag_size x86_64 cases) valid) (suits.chosen_tag absent several)
+          let valid = tag_size_is_valid build_target cases are in
+          tag_in_front_tells build_target cases are (tag_size build_target cases)
+            (tag_size_is_power (tag_size build_target cases) valid)
+            (tag_size_is_small (tag_size build_target cases) valid)
+            (suits.chosen_tag absent several)
 
 mod _ (tag_of : Case → Option ℕ) where
   is_unused : (number : ℕ) (cases : List Case)
@@ -79,7 +80,7 @@ abbrev are_orders : Repr → List (List Concrete) → Bool
 are_orders repr types = all (λ it. it) (pair_up is_order_of types repr.orders)
 
 is_supported_is : (repr : Repr) (types : List (List Concrete)) (shape : Shape)
-    → is_supported x86_64 repr types shape ≡ (
+    → is_supported build_target repr types shape ≡ (
         are_orders repr types && is_supported_repr repr && can_restrict types shape.size repr.valid)
 is_supported_is repr types shape = elim (split_bool (are_orders repr types)) [
   | inl is ↦ rw is
@@ -106,11 +107,11 @@ accepts : (repr : Repr) (types : List (List Concrete)) (shape : Shape)
     → tags_differ shape.tags ≡ true
     → are_orders repr types ≡ true
     → is_supported_repr repr ≡ true
-    → only_if (tags_differ shape.tags && is_supported x86_64 repr types shape) shape
+    → only_if (tags_differ shape.tags && is_supported build_target repr types shape) shape
       ≡ only_if (can_restrict types shape.size repr.valid) shape
 accepts repr types shape differ orders supported =
     ap (λ passes. only_if passes shape)
-      (ap (λ b. b && is_supported x86_64 repr types shape) differ
+      (ap (λ b. b && is_supported build_target repr types shape) differ
         ∙ is_supported_is repr types shape
         ∙ ap (λ b. b && can_restrict types shape.size repr.valid) (and_true orders supported))
 
@@ -119,14 +120,14 @@ mod _ (repr : Repr) (variants : List (List Layout)) where
   extents = map (map extent_of) variants
 
   abbrev shape : Shape
-  shape = shape_on repr variants x86_64
+  shape = shape_on repr variants build_target
 
   pub is_accepted : (types : List (List Concrete))
       → map length types ≡ map length extents
       → Each (Each IsProper) extents
       → Suits repr extents
       → is_supported_repr repr ≡ true
-      → accepted_on repr variants types x86_64
+      → accepted_on repr variants types build_target
         ≡ only_if (can_restrict types shape.size repr.valid) shape
   is_accepted types counts proper suits supported =
       let orders = orders_are_supported types repr.orders λ index fields found.
@@ -138,6 +139,6 @@ mod _ (repr : Repr) (variants : List (List Layout)) where
       let tells =
         suited_plan_tells repr extents (are_cases repr extents proper suits.align) suits in
       accepts repr types shape
-        (own_tags_differ (chosen_plan x86_64 repr extents).tag_of (cases_from repr 0 extents)
+        (own_tags_differ (chosen_plan build_target repr extents).tag_of (cases_from repr 0 extents)
           tells.unique)
         orders supported

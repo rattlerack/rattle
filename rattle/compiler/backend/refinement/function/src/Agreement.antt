@@ -8,9 +8,9 @@ from RattleFunction.Processor use Encoding, Setting, in_cache
 from RattleLanguage.Bytes use Range, in_range, is_inside, range
 from RattleLanguage.Options use any, bind, is_some, only_if
 from RattleLanguage.Syntax use StaticId
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use BlockId, Provenance, byte, no_provenance, to_block, uninit
 from RattleMemory.Memory use Block, Memory, has_address, holds_static, is_stack
+from RattlePlatform.Target use build_target
 from native.Bool use ltb
 from native.List use get_elem?
 from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
@@ -94,7 +94,7 @@ mod _ (setting : Setting) where
     pub is_mapped : (address : ℕ)
         → any (has_byte address) memory || in_range setting.stack address || is_outside_mir address
           ≡ true
-        → x86_64.page_size ≤ address × address + x86_64.page_size < 2 ^ 47
+        → build_target.page_size ≤ address × address + build_target.page_size < 2 ^ 47
     pub image_is_apart : (address : ℕ)
         → is_outside_mir address ≡ true
         → in_range setting.stack address

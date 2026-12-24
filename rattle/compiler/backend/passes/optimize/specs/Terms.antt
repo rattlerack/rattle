@@ -26,7 +26,6 @@ from RattleLanguage.Layout.Scalars use Layout
 from RattleLanguage.Options use all, bind, is_some, traverse
 from RattleLanguage.Proofs.Options use All
 from RattleLanguage.Syntax use Generics, Impl, Ty, TypeDefinition, generic
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use
     Concrete, Declarations, Environment, GenericArgs, a_const, array_of, concrete_term,
     environment_by, from_args, instance_of, instantiate, lookup, maybe_uninit_of, part_of, scalar,
@@ -37,6 +36,7 @@ from RattleLemmas.Quantifiers use All as Listed-All
 from RattleMirOptimizer.Operands use have_layouts
 from RattleMirOptimizer.Propagate use IsArray, StartsWith
 from RattlePlans.Plan use IsDefinedAs
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, ltb
 from native.List use get_elem?, get_elem? as slice_get, length
 from std.Bool use Bool, false, true
@@ -167,7 +167,7 @@ StaysAccepting old new = IsAccepting old → IsAccepting new
 
 -- Layouts come from a crate that knows only this target. Nothing fits after a refusal.
 pub record Fits (c : Context) (terms : Known) : Type 0 where
-  pub target : c.declarations.target ≡ x86_64
+  pub target : c.declarations.target ≡ build_target
   pub items : Includes c.declarations terms.0
   pub nodes : Explains c terms.1
   pub accepts : terms.2 ≡ false
@@ -182,7 +182,7 @@ IsClosed c =
 abbrev pub HasContext : Known → Type 0
 HasContext terms =
     (declarations : Declarations)
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → Includes declarations terms.0
     → (values : Environment) × let c : Context = record {
       declarations = declarations;

@@ -35,9 +35,9 @@ from RattleFunction.Proofs.Blocks use by_test
 from RattleLanguage.Options use is_some
 from RattleLanguage.Proofs.Options use bind_found
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Pointer, Value, int, ptr
+from RattlePlatform.Target use build_target
 from RattleTables.Requests use FieldPath, along
 from native.Bool use ltb
 from native.List use length, take
@@ -325,7 +325,7 @@ mod _ {a b : Builder} {root : Located} {slots : Slots} {path : FieldPath} {movin
         replies_then _ _ (so_far done last pointer (with_more more pointer approaches)) skips
           λ it _ regs now whole kept gave.
             let seen = whole.is_seen in
-            let is_for_x86 : it.cache.context.declarations.target ≡ x86_64 =
+            let is_for_x86 : it.cache.context.declarations.target ≡ build_target =
               rw (← seen.is_declared) seen.is_for_x86 in
             let (outer, number, layout, locates, has_count, has_layout, has_pointer, has_type) =
               located done last whole in

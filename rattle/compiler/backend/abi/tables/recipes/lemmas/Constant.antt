@@ -27,12 +27,12 @@ from RattleLanguage.Layout.Scalars use Layout
 use RattleLanguage.Layout.Shapes as shapes
 from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Syntax use Ty, TypeDefinition
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, instance_of, no_args
 from RattleLemmas.Options use MatchOption
 from RattleLemmas.Results use IfOk
 from RattleLists.Cases use is_there, none_or_some, not_none, same_found, same_some
 from RattleLists.Elements use at_back, at_below, is_below, mapped_at, still_at
+from RattlePlatform.Target use build_target
 from RattleTables.Format use enum_flag, explicit_flag, scalar_flag, signed_flag, uninhabited_flag
 from RattleTables.Metadata use
     AreTagWords, HasDiscriminants, HasLayout, HasMembers, HasTag, IsWidth, digit_of, first_field,
@@ -234,7 +234,7 @@ mod _ (declarations : Declarations) (word : ℕ → Option ℕ) (table : ℕ) (i
 
   has_layout_of : (id : ℕ) (shape : shapes.Shape)
       → let ty = instance_of id no_args in
-        declarations.target ≡ x86_64
+        declarations.target ≡ build_target
         → declarations.types id ≡ some it
         → is_valid_repr it.repr (map length it.variants) ≡ true
         → layout_of declarations ty ≡ some layout

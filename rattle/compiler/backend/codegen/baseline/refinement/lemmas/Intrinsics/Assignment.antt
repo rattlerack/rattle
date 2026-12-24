@@ -53,9 +53,10 @@ from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Syntax use
     BinaryOp, Intrinsic, Local, Mode, Operand, Ordering, Rvalue, Ty, assign, expose_provenance,
     intrinsic, local_types, with_addr, with_exposed_provenance
-from RattleLanguage.Target use has_intrinsic, x86_64
+from RattleLanguage.Target use has_intrinsic
 from RattleLanguage.Value use Value, ptr
 from RattleMachine.Thread use Computation
+from RattlePlatform.Target use build_target
 from RattleTrees.Proofs.Tree use bind_assoc
 from RattleTrees.Tree use ◌>>=◌
 from native.List use length
@@ -228,7 +229,7 @@ mod _ (at : Placement) {this : Activation at.image} (aim : Aim this) (scope : Sc
       → (operands : List Operand)
       → FetchByRetrying this.plan target (Intrinsic.fetch operator order ty) operands at from to
       → At aim
-          (run_fetch x86_64 operator (
+          (run_fetch build_target operator (
               Expressions.evaluate
                 (the_context this)
                 locals
@@ -240,7 +241,7 @@ mod _ (at : Placement) {this : Activation at.image} (aim : Aim this) (scope : Sc
       let next = assigning this locals target rest in
       let Fetches = λ (values : List Value).
         At aim
-          (run_fetch x86_64 operator
+          (run_fetch build_target operator
               (intrinsic_action (the_context this) (Intrinsic.fetch operator order ty) values)
             >>= next)
           h from s in

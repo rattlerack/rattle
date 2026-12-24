@@ -24,17 +24,17 @@ from RattleIeee.Float use binary32
 from RattleIntegers.Integer use ℤ
 from RattleLanguage.Bytes use digits
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, scalar
 from RattleLanguage.Value use Value, fits, no_provenance, to_bits
 from RattleLists.Cases use same_some
+from RattlePlatform.Target use build_target
 from std.Bool use Bool, false, true
 from std.List use []
 from std.Logic use inl, inr
 from std.Option use some
 from std.Path use refl, sym, ◌∙◌, ◌≡◌
 
-mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ build_target) where
   form_of_kind : (value : Value) (kind : Scalar)
       → scalar_of value ≡ some kind
       → IsFormOf declarations (type_of value) (type_for kind)

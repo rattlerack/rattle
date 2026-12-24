@@ -38,9 +38,10 @@ from RattleLanguage.Operators use binary_value, int_binary
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Value use eqb_IntTy_refl, to_bits-lt
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Target use Target
 from RattleLanguage.Types use Concrete, concrete_type, scalar
 from RattleLanguage.Value use Value, width
+from RattlePlatform.Target use build_target
 from native.Nat use mod-eq_of_lt
 from std.Bool use true
 from std.List use List
@@ -82,7 +83,7 @@ int_has_width Mir.i128 _ never = absurd (cc only never)
 int_has_width _ _ is_kind = rw (some_is is_kind)
 
 pub has_width : (ty : Mir.Ty) (kind : Scalar) (context : Context)
-    → context.declarations.target ≡ x86_64
+    → context.declarations.target ≡ build_target
     → HasKind ty kind context
     → HasWidth ty (as_int kind).width context
 has_width ty kind context is_x86 is_kind layout found =

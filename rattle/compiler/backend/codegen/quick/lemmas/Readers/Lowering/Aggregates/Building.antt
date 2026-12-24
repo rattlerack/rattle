@@ -37,11 +37,11 @@ from RattleLanguage.Bytes use Bytes, digits
 from RattleLanguage.Options use is_some, traverse
 use RattleLanguage.Syntax
 from RattleLanguage.Syntax use Local, Operand, Ty
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Value, aggregate, no_provenance, to_values, uninit
 from RattleLists.Elements use at_below, front_or_back, is_below, mapped_from
 from RattleLists.Members use at_in, in_at, in_back, in_front
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
@@ -76,7 +76,7 @@ abbrev image_in : Option Piece → Bytes
 image_in (some piece) = piece.image
 image_in none = λ _. uninit
 
-mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ x86_64) (own : Concrete)
+mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ build_target) (own : Concrete)
     (variant : ℕ) (values : List Value) (pieces more : List Piece)
     (typed : IsWellTyped declarations (aggregate own variant (to_values values)))
     (fields : AreFieldsOf declarations own variant values pieces)

@@ -32,13 +32,13 @@ from Rattle.recipes.types use
 from Rattle.table_linking.specs.Written use Use
 from RattleLanguage.Options use bind, is_some, only_if, traverse
 from RattleLanguage.Syntax use Term
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use
     Concrete, Environment, a_const, add_terms, concrete_term, environment_by, fits_usize, lookup,
     part_of
 from RattleLists.Cases use not_none, same_found, same_some
 from RattleLists.Elements use at_below, at_front, front_or_end, is_below, mapped_at
 from RattleLists.Ends use length_next
+from RattlePlatform.Target use build_target
 from RattleTables.Recipe use Meets, is_offset
 from RattleTables.Requests use FieldPath, Request
 from RattleTables.Steps use Found, a_table, a_value, arguments_of
@@ -279,10 +279,10 @@ mod _ (world : World) where
   -- ## Terms
 
   abbrev pub term_in : Environment → Term → Option Concrete
-  term_in = concrete_term x86_64 (part_of world.declarations world.depth)
+  term_in = concrete_term build_target (part_of world.declarations world.depth)
 
   abbrev pub terms_in : List Term → Environment → Environment
-  terms_in = add_terms x86_64 (part_of world.declarations world.depth)
+  terms_in = add_terms build_target (part_of world.declarations world.depth)
 
   term_meaning : (environment : Environment) (term : mir_term-Term)
       → ((n : ℕ) → term ≡ mir_term-Term-variants.Const n → n < 2 ^ 64)
@@ -295,7 +295,7 @@ mod _ (world : World) where
   term_meaning _ (mir_term-Term-variants.Named _ []) _ = refl
   term_meaning _ (mir_term-Term-variants.Named _ (_ ∷ _)) _ = grind_qf
   term_meaning _ (mir_term-Term-variants.Const n) fits =
-      let test : fits_usize x86_64 n ≡ true = grind_qf only (fits n refl) in
+      let test : fits_usize build_target n ≡ true = grind_qf only (fits n refl) in
       λ i. lifted (only_if (sym test i) (a_const n))
   term_meaning _ (mir_term-Term-variants.Array _ _) _ = grind_qf
   term_meaning _ (mir_term-Term-variants.Simd _ _) _ = grind_qf
@@ -388,7 +388,7 @@ mod _ (world : World) where
   pub knows_graph :
       {graph : Values} {environment : Environment} (generics : mir_generics-Generics) (levels : ℕ)
       (values : List Concrete)
-      → world.declarations.target ≡ x86_64
+      → world.declarations.target ≡ build_target
       → IsGraphOf generics levels graph
       → environment_by world.declarations.target
           (part_of world.declarations world.depth)

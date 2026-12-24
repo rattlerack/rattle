@@ -7,13 +7,13 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌<◌
 from RattleLanguage.Bytes use Bytes, from_offset, is_inside, overlap, overwrite, range
 from RattleLanguage.MemoryOp use free_stack, load, store
 from RattleLanguage.Options use any, repeat
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use BlockId, Pointer, uninit
 from RattleMemory.Memory use
     Block, Memory, access, block_id, deallocate, is_stack, load_bytes, new_block, pages,
     perform_memory, store_bytes, write_block
 from RattleMemory.Proofs.Memory use IfDone
 from RattleMemory.Result use Result, done, impossible, require, ◌>>=◌, ◌>>◌
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from native.List use get_elem?, length, set
 from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌
@@ -249,12 +249,13 @@ mod _ (memory : Memory) (pointer : Pointer) (size : ℕ) where
           (access memory pointer size) access_reaches)
 
   pub load_is_possible :
-      (align : ℕ) → ¬ (perform_memory x86_64 (load pointer size align) tt memory ≡ impossible)
+      (align : ℕ) → ¬ (perform_memory build_target (load pointer size align) tt memory ≡ impossible)
   load_is_possible align never = grind_qf
 
   pub store_is_possible : (align : ℕ) (bytes : Bytes)
-      → ¬ (perform_memory x86_64 (store pointer size align bytes) tt memory ≡ impossible)
+      → ¬ (perform_memory build_target (store pointer size align bytes) tt memory ≡ impossible)
   store_is_possible align bytes never = grind_qf
 
-  pub free_is_possible : ¬ (perform_memory x86_64 (free_stack pointer size) tt memory ≡ impossible)
+  pub free_is_possible :
+      ¬ (perform_memory build_target (free_stack pointer size) tt memory ≡ impossible)
   free_is_possible never = grind_qf

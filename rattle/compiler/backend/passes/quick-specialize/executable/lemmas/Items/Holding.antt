@@ -75,13 +75,13 @@ from RattleGuarantees.Crates use CrateCode, with_id
 from RattleInstances.Proofs.Calls.Text use may_call_any
 from RattleLanguage.Options use any, is_some
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
 from RattleLemmas.Proofs.Tests use and_of_both
 from RattleLists.Members use gathers, in_map
 from RattleLists.Tests use among, is_among
 from RattleMirOptimizer.Foreign use Foreign
 from RattleMirOptimizer.Inlined use with_functions
+from RattlePlatform.Target use build_target
 from RattlePruning.Names use in_impl, in_term, in_type_definition
 from RattleTables.Proofs.Lists use value_in
 from RattleTables.Requests use Needs
@@ -94,7 +94,7 @@ from std.Option use none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 is_like : (declarations : Declarations) (shown : Written-Function) (f : Mir.Function)
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → IsPlain shown
     → f.generics ≡ (function_of shown).generics
     → f.parameters ≡ (function_of shown).parameters

@@ -42,7 +42,6 @@ from RattleLanguage.Syntax use
     Constant, Constants, FunctionId, Static, StaticId, TermIndex, Ty, aggregate_constant,
     function_constant, next_constant, no_constants, repeat_constant, static_constant,
     table_constant, u64
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Environment, lookup
 from RattleLanguage.Value use
     BlockId, Callee, Pointer, Provenance, Value, Values, aggregate, next_value, no_values, ptr,
@@ -50,6 +49,7 @@ from RattleLanguage.Value use
 from RattleMachine.Statics use
     Placement as StaticPlacement, position_of, value_of_constant, values_of_constants
 from RattleMemory.Memory use Memory, pointer_into
+from RattlePlatform.Target use build_target
 from RattleTables.Proofs.Among use among_back, among_front
 from RattleTables.Proofs.Lists use value_in
 from RattleTables.Requests use callee_request, vtable_request
@@ -119,9 +119,9 @@ mod _ (filler : Filler) (program : Program)
           ((placement.of_function item.id callee).0 + 1 ≡ filler.word addend)
           × Describes (to_function (filler.word addend) callee)
 
-  mod _ (is_for_x86 : program.declarations.target ≡ x86_64) (HasShape : ShapeId → Concrete → Type 0)
-      (sound : AreSound shapes static_context HasShape) (right : ReferencesAreRight)
-      (memory : Memory)
+  mod _ (is_for_x86 : program.declarations.target ≡ build_target)
+      (HasShape : ShapeId → Concrete → Type 0) (sound : AreSound shapes static_context HasShape)
+      (right : ReferencesAreRight) (memory : Memory)
       (are_real : (id : StaticId) (position : BlockId)
         → position_of id program.statics ≡ some position
         → block_is is_real memory position ≡ true) where

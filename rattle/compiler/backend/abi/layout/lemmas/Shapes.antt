@@ -21,8 +21,9 @@ from RattleLanguage.Layout.Scalars use float_layout, int_layout, no_niche
 from RattleLanguage.Options use repeat
 from RattleLanguage.Proofs.Usable.Layouts use scalar_is_proper
 use RattleLanguage.Syntax
-from RattleLanguage.Target use max_type_size, x86_64
+from RattleLanguage.Target use max_type_size
 from RattleLanguage.Value use width
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use IsProper
 from native.List use get_elem?, get_elem? as slice_get, length
 from std.Bool use true
@@ -92,34 +93,34 @@ variant_lookup {variants} index _ is found =
 
 pub record IsScalar (ty : Ty) (own : Layout) : Type 0 where
   pub is_proper : IsProper (as_extent own)
-  pub small : own.size ≤ max_type_size x86_64
+  pub small : own.size ≤ max_type_size build_target
   pub layout :
-      (layout : Scalars.Layout) × (scalar_layout x86_64 (ty_of ty) ≡ some layout)
+      (layout : Scalars.Layout) × (scalar_layout build_target (ty_of ty) ≡ some layout)
       × (extent_of layout ≡ as_extent own)
 
 pub scalar_by_case : {ty : Ty} (known : Ty) (layout : Scalars.Layout) (own : Layout)
     → ty ≡ known
-    → scalar_layout x86_64 (ty_of known) ≡ some layout
+    → scalar_layout build_target (ty_of known) ≡ some layout
     → extent_of layout ≡ as_extent own
     → IsScalar ty own
 scalar_by_case known layout _ is found same = record {
-  is_proper = subst IsProper same (scalar_is_proper x86_64 (ty_of known) layout found).0;
+  is_proper = subst IsProper same (scalar_is_proper build_target (ty_of known) layout found).0;
   small =
-      subst (λ (it : Extent). it.size ≤ max_type_size x86_64) same
-        (scalar_is_proper x86_64 (ty_of known) layout found).1;
-  layout = (layout, ap (λ it. scalar_layout x86_64 (ty_of it)) is ∙ found, same);
+      subst (λ (it : Extent). it.size ≤ max_type_size build_target) same
+        (scalar_is_proper build_target (ty_of known) layout found).1;
+  layout = (layout, ap (λ it. scalar_layout build_target (ty_of it)) is ∙ found, same);
 }
 
 abbrev pub number_extent : (size : ℕ) → Extent
 number_extent size = record { size = size; align = size; inhabited = true; niche = no_niche }
 
 pub int_extent :
-    (ty : Syntax.IntTy) → extent_of (int_layout x86_64 ty) ≡ number_extent (width ty / 8)
+    (ty : Syntax.IntTy) → extent_of (int_layout build_target ty) ≡ number_extent (width ty / 8)
 int_extent Syntax.u8 = refl
 int_extent _ = refl
 
 pub float_extent : (format : Format)
-    → extent_of (float_layout x86_64 (format_of format))
-      ≡ number_extent (float_layout x86_64 (format_of format)).size
+    → extent_of (float_layout build_target (format_of format))
+      ≡ number_extent (float_layout build_target (format_of format)).size
 float_extent Format.Binary32 = refl
 float_extent Format.Binary64 = refl

@@ -26,9 +26,10 @@ from RattleLanguage.Layout use layout_of
 from RattleLanguage.Layout.Rules use Extent
 from RattleLanguage.Options use bind
 from RattleLanguage.Syntax use Static
-from RattleLanguage.Target use max_type_size, x86_64
+from RattleLanguage.Target use max_type_size
 from RattleLanguage.Types use Declarations
 from RattleMirOptimizer.Proofs.Lists use in_either
+from RattlePlatform.Target use build_target
 from RattlePruning.Vacated use
     CanAlign, Vacates, empties, is_hidden, keeps, none_left, opens, room_for, static_layout, zeros
 from RattleTables.Table use IsIn
@@ -285,7 +286,7 @@ declarations_in-snoc (_ ∷ rest) last = rw (declarations_in-snoc rest last, app
 pub has_room :
     (items : FixedItems) (it : Static) (layouts : Layouts) (ty : Ty) (id : ShapeId) (room : ℕ)
     → ((program : Declarations)
-        → program.target ≡ x86_64
+        → program.target ≡ build_target
         → Includes program items
         → IsFor layouts program (record { parameter_count = 0; terms = it.terms }))
     → (answers_of layouts).terms_have_values ≡ true

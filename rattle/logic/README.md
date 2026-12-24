@@ -55,6 +55,7 @@ All of the logic beyond the choice tree, its folds and the form of a spec may st
 | `ownership` | Lifetimes, borrows, what a type owns, and how a clause reads a value |
 | `specs` | Specs, calls, bounds and markers |
 | `linux/signatures`, `linux/system`, `linux/inputs` | How a crate describes each system call, and what Linux gives a program at launch |
+| `linux/platform` | What the proofs about the compiler's backend call the target that they are for |
 | `descriptions` | What the compiler's description of a function, a type or a crate means |
 | `generated` | What a header in source means |
 

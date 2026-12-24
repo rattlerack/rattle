@@ -13,10 +13,10 @@ from RattleDenotation.Denotation use or_fault, run_action
 from RattleDenotation.Operations use Builtin, BuiltinAnswer
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use bind_found
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, instantiate
 from RattleLanguage.Value use Value
 from RattleMachine.Thread use Computation
+from RattlePlatform.Target use build_target
 from RattleTrees.Node use op
 from RattleTrees.Proofs.Tree use fault-bind, node-bind, pure-bind
 from RattleTrees.Tree use node, ◌>>=◌
@@ -38,7 +38,7 @@ mod _ (it : Reader) where
           some-injective (record { declarations = declarations; environment = environment })
             it.context is_context))
 
-  pub is_for_x86 : it.context.declarations.target ≡ x86_64
+  pub is_for_x86 : it.context.declarations.target ≡ build_target
   is_for_x86 =
       ap (λ (own : Declarations). own.target) same_declarations
       ∙ it.call.scene.host.is_linked.is_for_x86

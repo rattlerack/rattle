@@ -14,10 +14,10 @@ from Rattle.specializer.types use library-Library as Library, library-Shelf as S
 from Rattle.std_lemmas.specs.Maps use ContainsKey, get
 from RattleDenotation.Program use Program, no_foreign_code
 from RattleLanguage.Syntax use Impl, TypeDefinition
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
 from RattleLemmas.Options use MatchOption, or_else
 from RattleOwnership.References use RefValue as Bor
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from std.List use List, [], ◌∷◌
 from std.Option use Option, Option as Maybe, none, none as None, some, some as Some
@@ -60,7 +60,7 @@ declared_by _ None = none
 
 abbrev pub declarations_of : Library → Declarations
 declarations_of library = record {
-  target = x86_64;
+  target = build_target;
   limits = library.limits;
   types = λ id. declared_by as_type (item_in library id);
   impls = λ id. declared_by as_impl (item_in library id);

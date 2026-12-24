@@ -57,11 +57,12 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Syntax use
     GenericArg, Local, TraitId, Ty, known, local_types, read_constant, type_overflow
-from RattleLanguage.Target use unsigned_word, x86_64
+from RattleLanguage.Target use unsigned_word
 from RattleLanguage.Types use Concrete, Declarations, lookup, witness_of
 from RattleLanguage.Value use Pointer, Value, int
 from RattleMachine.Thread use Computation, at_node
 from RattleMemory.Memory use Memory, pointer_into
+from RattlePlatform.Target use build_target
 use RattleTables.Prepared
 from RattleTables.Proofs.Lists use inspect, value_in
 from RattleTables.Queries use constant_query
@@ -95,7 +96,7 @@ has_impl declarations (witness_of id _) _ _ exists =
 has_impl _ _ _ _ never = absurd (cc only never)
 
 usize_has_size : (declarations : Declarations)
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → (n : ℕ) → value_size declarations (int (unsigned_word declarations.target) (pos n)) ≡ 8
 usize_has_size declarations is_x86 n =
     ap (λ target. value_size declarations (int (unsigned_word target) (pos n))) is_x86

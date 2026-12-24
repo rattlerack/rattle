@@ -42,12 +42,12 @@ from RattleFunction.Function use CallSite, routine_of
 from RattleLanguage.Options use is_some
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Environment, add_terms, instantiate, part_of
 from RattleLanguage.Value use Value
 from RattleLists.Cases use same_some
 from RattleLists.Elements use at_back, is_below, mapped_at, mapped_from, still_at
 from RattleLists.Members use at_in
+from RattlePlatform.Target use build_target
 from RattleTables.Requests use Needs
 from RattleTables.Table use IsIn
 from native.Bool use eqb
@@ -224,7 +224,7 @@ mod _ {linked : Linked} {host : Host linked} {r : Reader} {input : Input} {needs
         Typed.same_program host input needs f site typed r.layouts.now it.is_linked
           (it.is_function, it.inputs.1) is_plain is_first_way has_started
 
-    pub is_for_x86 : typed.context.declarations.target ≡ x86_64
+    pub is_for_x86 : typed.context.declarations.target ≡ build_target
     is_for_x86 =
         Typed.is_for_x86 host input needs f site typed r.layouts.now it.is_linked
           (it.is_function, it.inputs.1) is_plain is_first_way has_started

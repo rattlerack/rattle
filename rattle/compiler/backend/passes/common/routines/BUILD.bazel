@@ -10,6 +10,7 @@ antt_library(
         "//logic/assembly",
         "//logic/guarantees",
         "//logic/routines",
+        "//logic/linux/platform",
         "//logic/semantics/denotation",
         "//logic/semantics/integers",
         "//logic/semantics/language",

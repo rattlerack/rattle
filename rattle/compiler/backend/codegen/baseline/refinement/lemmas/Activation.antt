@@ -51,7 +51,6 @@ from RattleLanguage.Proofs.Layout use both_true, has_bytes
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use
     Function, FunctionId, FunctionRef, Local, Statement, Term, TermIndex, function_pointer
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use
     Concrete, Declarations, Environment, add_terms, instantiate, lookup, part_of
 from RattleLanguage.Value use
@@ -60,6 +59,7 @@ use RattleMachine.History
 from RattleMachine.Machine use runs_out
 from RattleMachine.Thread use Caller, Computation, Thread, at_node
 from RattleMemory.Memory use Block, Memory, access
+from RattlePlatform.Target use build_target
 use RattleTables.Prepared
 from RattleTables.Proofs.Growing use still_describes
 from RattleTables.Proofs.View use same_view, ◌then◌
@@ -496,7 +496,8 @@ mod _ {linked : Linked} (this : Activation linked) (h : Heap) {bytes : ℕ → �
               h.touched is_written in
           grind_qf only (can_write a is_above is_below,
             any_at (λ (other : History.Access). in_range other.location.addresses a) h.touched index
-              it is_at (both_true x86_64 it.writes (in_range it.location.addresses a) has_it).1))
+              it is_at
+              (both_true build_target it.writes (in_range it.location.addresses a) has_it).1))
         λ is_not. grind_qf only (is_not, can_write a is_above is_below)
 
   pub readable_is_low :
@@ -509,7 +510,8 @@ mod _ {linked : Linked} (this : Activation linked) (h : Heap) {bytes : ℕ → �
             (λ is_constant.
               let (id, it, is_at, has_it) = any_found _ h.shared.memory is_constant in
               grind_qf only (
-                any_at (has_byte last) h.shared.memory id it is_at (both_true x86_64 _ _ has_it).0))
+                any_at (has_byte last) h.shared.memory id it is_at
+                  (both_true build_target _ _ has_it).0))
             λ is_not.
               grind_qf only
                 (is_not, can_read last (omega only is_some_byte) (omega only is_some_byte))))

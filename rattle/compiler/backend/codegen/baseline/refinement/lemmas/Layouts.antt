@@ -30,11 +30,11 @@ use RattleLanguage.Layout.Shapes as Semantics
 from RattleLanguage.Options use all, bind, is_some
 from RattleLanguage.Proofs.Options use bind_found
 use RattleLanguage.Syntax
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use
     Concrete, Environment, concrete_type, instantiate, scalar, simd_of, variants_of
 from RattleLemmas.Options use IfSome, MatchOption
 from RattleLists.Elements use mapped_from
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length-map
 from std.Bool use true
 from std.List use map
@@ -152,7 +152,7 @@ mod _ (answers : Answers) (program : Program) (environment : Environment)
     }
 
   pub answers_are_sound :
-      program.declarations.target ≡ x86_64
+      program.declarations.target ≡ build_target
       → AreSound (shapes_from answers) (context_in program environment) Describes
   answers_are_sound is_for_x86 = record {
     shape = λ ty id found.
@@ -161,7 +161,7 @@ mod _ (answers : Answers) (program : Program) (environment : Environment)
           sound.shape it id (was_some (answers.shape it) id has_shape) in
         let means : ty ≡ ty_of it = ty_of-written ty ∙ ap (meaning_or ty) is_written in
         let same : concrete_type program.declarations.target environment ty
-            ≡ concrete_type x86_64 environment (ty_of it) =
+            ≡ concrete_type build_target environment (ty_of it) =
           λ i. concrete_type (is_for_x86 i) environment (means i) in
         (own, same ∙ is_own, describes);
     layout = λ id ty describes.
@@ -210,7 +210,7 @@ mod _ (layouts : Layouts) (program : Program) (f : Syntax.Function)
       is_for.has_values may_run.0 environment is_instance (grind_qf only says_so)
 
   pub layouts_have_shapes :
-      program.declarations.target ≡ x86_64
+      program.declarations.target ≡ build_target
       → all is_some environment ≡ true
       → AreSound
           (shapes_of layouts)

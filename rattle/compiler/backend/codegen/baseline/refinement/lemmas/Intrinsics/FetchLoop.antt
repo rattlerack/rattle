@@ -63,11 +63,11 @@ from RattleLanguage.Layout use Layout
 from RattleLanguage.Options use bind
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use BinaryOp, Intrinsic, Local, Operand, Ordering, Ty, can_fetch
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use Byte, Pointer, Value, no_provenance, ptr
 from RattleLists.Cases use of_cond
 from RattleMachine.Thread use Computation
 from RattleMemory.Memory use Memory
+from RattlePlatform.Target use build_target
 from RattleTrees.Node use choose, fin, ◌⊕◌
 from RattleTrees.Proofs.Tree use
     again, bind_assoc, iterate_unfold, pure-bind, step-bind, trigger-bind
@@ -574,7 +574,8 @@ mod _ (at : Placement) {this : Activation at.image} (scope : Scope this) (locals
     from_start : (it : Fetch at this locals to) (h : Heap) (s : Core)
         → Ready scope scope.bottom locals h.shared (kept s)
         → At aim
-            (by_tries x86_64 it.order (the_change it) it.pointer (the_size it) >>= answering it)
+            (by_tries build_target it.order (the_change it) it.pointer (the_size it)
+              >>= answering it)
             h it.from s
     from_start it h s ready = assuming λ well_formed _.
         let loaded =
@@ -604,8 +605,8 @@ pub if_fetching :
     {linked : Linked} {this : Activation linked} {aim : Aim this} {h : Heap} {pc : ℕ} {s : Core}
     {A : Type 0} (operator : BinaryOp) (next : Value → Computation) (option : Option A)
     (f : A → Option Action)
-    → ((a : A) → option ≡ some a → At aim (run_fetch x86_64 operator (f a) >>= next) h pc s)
-    → At aim (run_fetch x86_64 operator (bind option f) >>= next) h pc s
+    → ((a : A) → option ≡ some a → At aim (run_fetch build_target operator (f a) >>= next) h pc s)
+    → At aim (run_fetch build_target operator (bind option f) >>= next) h pc s
 if_fetching _ next none _ _ = no_action next
 if_fetching _ _ (some a) _ rest = rest a refl
 
@@ -622,7 +623,7 @@ pub run_retry_loop :
     → (next : Value → Computation) → MayGoRound at scope locals to next aim
     → TakesAnswer aim scope locals to next
     → At aim
-        (run_fetch x86_64 operator (
+        (run_fetch build_target operator (
             intrinsic_action
               (the_context this)
               (Intrinsic.fetch operator order ty)
@@ -660,7 +661,7 @@ run_retry_loop at {this} aim h s {scope} {locals} ready operator order ty kind i
             subst⁻¹
               (λ size.
                 At aim
-                  (by_tries x86_64 order (the_change at scope locals to next it) pointer size
+                  (by_tries build_target order (the_change at scope locals to next it) pointer size
                     >>= answering at scope locals to next it)
                   h from s)
               (is_atomic_layout this ty layout kind found is_scalar).has_size

@@ -15,9 +15,9 @@ from Rattle.mir.types use item-Declaration as Declaration-variants
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Usable.Lists use split_bool, split_option
 use RattleLanguage.Syntax
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
 from RattleLemmas.Proofs.Tests use eq_of_eqb, eqb_of_eq
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use In
 from native.Bool use eqb
 from std.Bool use cond
@@ -41,7 +41,7 @@ as_impl _ = none
 
 abbrev program_of : FixedItems → Declarations
 program_of items = record {
-  target = x86_64;
+  target = build_target;
   limits = items.0;
   types = λ id. bind (item_with items.1 id) λ item. as_type item.declaration;
   impls = λ id. bind (item_with items.1 id) λ item. as_impl item.declaration;
@@ -104,7 +104,7 @@ pub record IsTypeIn (items : List Item) (id : ℕ) : Type 0 where
 
 pub record OwnProgram (items : FixedItems) : Type 0 where
   pub program : Declarations
-  pub is_x86_64 : program.target ≡ x86_64
+  pub is_x86_64 : program.target ≡ build_target
   pub includes : Includes program items
   pub types : (id : ℕ) (definition : Syntax.TypeDefinition)
       → program.types id ≡ some definition

@@ -22,9 +22,9 @@ from RattleLanguage.Layout.Shapes use Field, Shape, encode_fields, field_range
 from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Syntax use Ty
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Value, Values, aggregate, next_value, no_values, uninit
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use Bool, false, true
 from std.List use List, [], ◌∷◌
@@ -100,8 +100,8 @@ mod _ (declarations : Declarations) (covered : ℕ → Bool) where
       grind_qf only
         (missing, each i (omega only (inside, size_of_layout declarations ty layout has_layout))))
 
-  mod _ (is_for_x86 : declarations.target ≡ x86_64) (ty : Concrete) (offset : ℕ) (shape : Shape)
-      (has_shape : shape_of declarations ty ≡ some shape) where
+  mod _ (is_for_x86 : declarations.target ≡ build_target) (ty : Concrete) (offset : ℕ)
+      (shape : Shape) (has_shape : shape_of declarations ty ≡ some shape) where
     is_aggregate : (layout : Layout) (nans : ℕ) (value : Value) (image : Bytes)
         → layout_of declarations ty ≡ some layout
         → layout.encode nans value ≡ some image

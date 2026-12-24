@@ -24,11 +24,12 @@ from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Proofs.Value use eq_of_eqb_IntTy
 from RattleLanguage.Syntax use
     IntTy, TermIndex, Ty, generic, i128, isize, non_null, raw_pointer, u128, usize
-from RattleLanguage.Target use signed_word, unsigned_word, x86_64
+from RattleLanguage.Target use signed_word, unsigned_word
 from RattleLanguage.Types use Concrete, Declarations, lookup, scalar
 from RattleLanguage.Value use
     Value, bool, eqb_Format, eqb_IntTy, fits, float, int, maybe_nan, ptr, unit
 from RattleLists.Cases use of_cond
+from RattlePlatform.Target use build_target
 from RattleTables.Proofs.Lists use value_in
 from native.Bool use leb
 from std.Bool use Bool, cond, false, true, ◌&&◌
@@ -128,7 +129,7 @@ mod _ {linked : Linked} (this : Activation linked) where
   repr_of_scalar_type (Ty.int ty) (int own n) is_of =
       subst⁻¹ (λ it. HasRepr this (known (Ty.int ty)) (int it n))
         (eq_of_eqb_IntTy own ty
-          (both_true x86_64 (eqb_IntTy own ty) (fits ty n)
+          (both_true build_target (eqb_IntTy own ty) (fits ty n)
             (passes_test (eqb_IntTy own ty && fits ty n) _ is_of)).0)
         (repr_of_int ty n)
   repr_of_scalar_type (Ty.float format) (float own _) is_of =

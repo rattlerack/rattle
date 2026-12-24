@@ -11,9 +11,9 @@ from RattleLanguage.Layout.Rules use fits_in
 from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Syntax use
     FunctionId, ImplConstant, StaticId, Ty, TypeDefinition, TypeId, const_parameter, isize, usize
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, a_const, instance_of, no_args, scalar
 from RattleLanguage.Value use width
+from RattlePlatform.Target use build_target
 from RattleTables.Executable use Executable, IsPlaced, number_at
 from RattleTables.Format use
     apply_step, apply_witness_step, argument_count_unit, argument_operand, argument_step,
@@ -303,7 +303,7 @@ mod _ (executable : Executable) where
   -- What the runtime assumes of the link.
   pub record IsLinked : Type 0 where
     pub is_placed : IsPlaced executable
-    pub cache_fits : (executable.cache.start % 8 ≡ 0) × x86_64.page_size ≤ executable.cache.size
+    pub cache_fits : (executable.cache.start % 8 ≡ 0) × build_target.page_size ≤ executable.cache.size
     pub depth_fits : executable.program.declarations.limits.max_type_depth < 2 ^ 32
     pub overflow_fits :
         first_address ≤ executable.overflow_address × executable.overflow_address < 2 ^ 47

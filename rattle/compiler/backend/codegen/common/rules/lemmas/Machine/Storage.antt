@@ -30,7 +30,7 @@ from RattleFunction.Proofs.Moves use from_done, lies_on_cases, mapped_done
 from RattleLanguage.Bytes use Range, end_of, in_range, overlap, range
 from RattleLanguage.MemoryOp use allocate_stack, free_stack
 from RattleLanguage.Options use all, any, only_if, repeat
-from RattleLanguage.Target use address_space, x86_64
+from RattleLanguage.Target use address_space
 from RattleLanguage.Value use BlockId, Pointer, uninit
 use RattleMachine.History
 from RattleMachine.Thread use Caller, Computation, Thread
@@ -39,6 +39,7 @@ from RattleMemory.Memory use
     Block, Memory, block_id, deallocate, has_address, is_clear_of, is_stack, new_block,
     pointer_into, stack
 from RattleMemory.Result use assume, done, ◌>>◌
+from RattlePlatform.Target use build_target
 from RattleTables.Proofs.Lists use holds_of_all
 from native.Bool use all_below_of_forall, eqb, ltb
 from native.List use get_elem?, length, set
@@ -281,7 +282,7 @@ mod _ (this : Activation) (slots : Slots) (now : MirState) (laid_out : IsLaidOut
           | inl real ↦ grind_qf only (real.0, within, is_aligned)
           | inr hidden ↦ grind_qf only (hidden, is_aligned)
         ] in
-        let fits : ltb (address + size) (address_space x86_64) ≡ true = elim placed [
+        let fits : ltb (address + size) (address_space build_target) ≡ true = elim placed [
           | inl real ↦ grind_qf only (real.1, within)
           | inr hidden ↦ grind_qf only (hidden, within)
         ] in

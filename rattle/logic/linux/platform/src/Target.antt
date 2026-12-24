@@ -1,0 +1,6 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The build's target. A proof that is about x86-64 or its Linux alone names `x86_64` itself.
+
+pub from RattleLanguage.Target use x86_64 as build_target

@@ -38,10 +38,10 @@ from RattleLanguage.Bytes use Range, end_of, overlap
 from RattleLanguage.Options use is_some, traverse
 from RattleLanguage.Proofs.Options use bind_found, index_in_bounds
 from RattleLanguage.Syntax use Local, Operand, Ty, assign, constant, construct, copy, extract
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, maybe_uninit_of, scalar
 from RattleLanguage.Value use
     Value, Values, aggregate, from_values, next_value, no_values, to_values
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from std.Bool use false, true
@@ -142,7 +142,7 @@ mod _ (context : Context) (locals : Locals) where
 
 has_no_fields :
     (context : Context) (ty : Ty) (bits : ℕ) (own : Concrete) (variant : ℕ) (fields : List Value)
-    → context.declarations.target ≡ x86_64
+    → context.declarations.target ≡ build_target
     → ¬ (scalar_value context ty bits ≡ some (aggregate own variant (to_values fields)))
 unfolding count_variants
 has_no_fields context ty bits own variant fields for_x86 found =
@@ -161,7 +161,7 @@ has_no_fields context ty bits own variant fields for_x86 found =
 pub is_local :
     (context : Context) (locals : Locals) (source : Operand) (own : Concrete) (variant : ℕ)
     (fields : List Value)
-    → context.declarations.target ≡ x86_64
+    → context.declarations.target ≡ build_target
     → read context locals source ≡ some (aggregate own variant (to_values fields))
     → (local : Local) × (source ≡ copy local)
 is_local _ _ (copy local) _ _ _ _ _ = (local, refl)

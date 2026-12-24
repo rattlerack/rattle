@@ -1,0 +1,7 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The platform that the backend's proofs are for: x86-64 Linux. Another platform has a `RattlePlatform` of its
+-- own, with the same names, and a build mounts its target's.
+
+pub mod Target

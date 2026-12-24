@@ -23,7 +23,7 @@ from RattleLanguage.Syntax use
     Body, Function, Impl, ImplConstant, Local, Static, StaticId, TermIndex, TraitId, Ty, assign,
     bool, const_parameter, constant, copy, deref, forwarded, in_static, int, isize, load,
     local_types, raw_pointer, return, skip, type_overflow, u64, usize, ◌⨾◌
-from RattleLanguage.Target use address_space, unsigned_word, word_bytes, x86_64
+from RattleLanguage.Target use address_space, unsigned_word, word_bytes
 from RattleLanguage.Types use
     Concrete, Declarations, Environment, a_const, as_const, concrete_type, from_args, lookup,
     same_type, to_args, witness_of
@@ -41,6 +41,7 @@ from RattleMirOptimizer.Proofs.Refinement use
     drop_expected, expect_answer, refines_after, refines_bind, refines_pure, refines_refl
 from RattleMirOptimizer.Proofs.Refinement.Expected use Expected, IsFixed, context_for
 from RattleMirOptimizer.Proofs.Refinement.Relation use Code, Refines, Same, Setting
+from RattlePlatform.Target use build_target
 from RattleTables.Table use IsIn
 from RattleTrees.Proofs.Tree use bind_assoc, fault-bind, pure-bind, trigger-bind
 from RattleTrees.Tree use pure, ◌>>=◌
@@ -116,7 +117,7 @@ mod _ (declarations : Declarations) (id : ℕ) (values : List Concrete) (impl : 
       by_entry _ p ∙ constant_in-to_args declarations values parameter other which
 
 pub number_fits : (c : Context) (n : ℕ)
-    → c.declarations.target ≡ x86_64
+    → c.declarations.target ≡ build_target
     → n < 2 ^ 64
     → scalar_value c usize n ≡ some (usize_value c n)
 number_fits c n is_x86 small =

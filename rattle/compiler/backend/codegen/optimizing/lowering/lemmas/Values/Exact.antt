@@ -44,9 +44,10 @@ from RattleLanguage.Options use all, traverse
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Proofs.Value use eq_of_eqb_IntTy
 use RattleLanguage.Syntax
-from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Target use Target
 from RattleLanguage.Types use concrete_type, scalar
 from RattleLanguage.Value use Value, eqb_IntTy, fits, has_nan, width
+from RattlePlatform.Target use build_target
 from native.Bool use leb
 from native.Nat use pow-le-pow_right
 from std.Bool use false, true, ◌&&◌
@@ -68,7 +69,7 @@ type_of_kind Syntax.i128 _ never = absurd (cc only never)
 type_of_kind ty int same =
     sym (ap (λ found. elim found [ Some (Scalar.Int own) ↦ Integers.type_of own | _ ↦ ty ]) same)
 
-mod _ (context : Context) (is_x86 : context.declarations.target ≡ x86_64) where
+mod _ (context : Context) (is_x86 : context.declarations.target ≡ build_target) where
   pub is_word_value : (ty own : Syntax.Ty) (value : Value)
       → concrete context ty ≡ some (scalar own)
       → covers_word own ≡ true

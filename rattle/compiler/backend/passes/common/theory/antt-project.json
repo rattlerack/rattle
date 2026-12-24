@@ -11,6 +11,7 @@
     "RattleLinux": "../../../../../logic/linux/calls",
     "RattleMachine": "../../../../../logic/semantics/machine",
     "RattleMemory": "../../../../../logic/semantics/memory",
+    "RattlePlatform": "../../../../../logic/linux/platform",
     "RattleTables": "../../../abi/tables/model",
     "RattleTrees": "../../../../../logic/semantics/trees",
     "native": "../../../../../antt/lib/native",

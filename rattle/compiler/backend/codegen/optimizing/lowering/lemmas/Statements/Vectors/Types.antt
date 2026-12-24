@@ -31,10 +31,10 @@ from RattleDenotation.Context use Context, concrete, has_type
 use RattleLanguage.Bytes
 from RattleLanguage.Layout use Layout, layout_of, scalar_layout
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use concrete_type, scalar, simd_of
 from RattleLanguage.Value use Value, aggregate, from_values, no_provenance, to_values
 from RattleLists.Elements use at_below
+from RattlePlatform.Target use build_target
 from std.Bool use true
 from std.Option use some, some as Some, some-injective
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
@@ -72,7 +72,7 @@ sized found layout kind own w width same is_kind widths size =
 lane_facts : (lane : Ty) (kind : Scalar) (width : Width) (layout : Layout)
     → (kind_of lane ≡ Some kind) × (is_number lane ≡ true)
     → width_of kind ≡ Some width
-    → scalar_layout x86_64 (ty_of lane) ≡ some layout
+    → scalar_layout build_target (ty_of lane) ≡ some layout
     → is_plain (ty_of lane) × (layout.size ≡ bytes_in width)
 lane_facts (Ty.Int IntTy.U128) _ _ _ kind width _ = absurd (grind_qf only (kind.0, width))
 lane_facts (Ty.Int IntTy.I128) _ _ _ kind width _ = absurd (grind_qf only (kind.0, width))
@@ -136,7 +136,7 @@ vector_type {it} fits ty lanes is =
       has_width = is.has_width;
     }
 
-mod _ {context : Context} (for_x86 : context.declarations.target ≡ x86_64) {ty : Mir.Ty}
+mod _ {context : Context} (for_x86 : context.declarations.target ≡ build_target) {ty : Mir.Ty}
     {lanes : Lanes} (it : IsVectorType context ty lanes) where
   pub vector_size : size_in context (some ty) ≡ lanes.count * bytes_in lanes.width
   vector_size = rw (it.is_vector, it.laid_out.has_whole, ← it.has_size) refl

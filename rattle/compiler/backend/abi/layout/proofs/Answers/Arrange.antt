@@ -35,9 +35,9 @@ from RattleLanguage.Layout.Scalars use niche
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Usable.Lists use in_map, last_best_is_member
 from RattleLanguage.Proofs.Usable.TagInFront use tag_size_is_valid
-from RattleLanguage.Target use x86_64
 from RattleLemmas.Proofs.Rules use bounds, common_steps, elements
 from RattleLists.Cases use same_some
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use are_distinct
 from native.Bool use ltb
 from native.List use length, length-map
@@ -73,16 +73,16 @@ third_party-enum_layout-arrange-all_fit_beside-loop-variant-preserved known =
 
 abbrev IsInFront : (old new : List Variant) → Plan → (size : ℕ) → Type 0
 IsInFront old new plan size =
-    CarriesOut (with_tag_in_front x86_64 (cases_in old) size) old new plan
+    CarriesOut (with_tag_in_front build_target (cases_in old) size) old new plan
     × (are_distinct (tags_in_front size (cases_in old)) ≡ true)
 
 pub third_party-enum_layout-arrange-arrange-put_tag_in_front-plain-requires-clause-size :
     goal.third_party-enum_layout-arrange-arrange-put_tag_in_front-plain-requires-clause-size-goal
 third_party-enum_layout-arrange-arrange-put_tag_in_front-plain-requires-clause-size known =
-    let size : known.tag_size-size.result ≡ tag_size x86_64 (cases_in known.args.variants.old) =
+    let size : known.tag_size-size.result ≡ tag_size build_target (cases_in known.args.variants.old) =
       cc in
     rw size (
-      tag_size_is_valid x86_64 _
+      tag_size_is_valid build_target _
         (from_fields known.args.variants.old known.requires.prepared known.requires.fields))
 
 pub third_party-enum_layout-arrange-count_present-loop-variant-preserved :
@@ -435,8 +435,8 @@ pub third_party-enum_layout-arrange-put_tag_in_front-padded-requires-clause-fits
     goal.third_party-enum_layout-arrange-put_tag_in_front-padded-requires-clause-fits-goal
 third_party-enum_layout-arrange-put_tag_in_front-padded-requires-clause-fits known =
     let align : known.max-align.result ≡ max known.args.size
-          (cases_align x86_64 (cases_in known.args.variants.old)) =
-      grind (usual, ap (λ it. cases_align x86_64 (cases_in it)) known.as_slice-3.ensures.value) in
+          (cases_align build_target (cases_in known.args.variants.old)) =
+      grind (usual, ap (λ it. cases_align build_target (cases_in it)) known.as_slice-3.ensures.value) in
     let end : known.max-end.result ≡ max known.args.size
           (largest end_of_variant known.borrow-follow.new) =
       grind (usual, ap (largest end_of_variant) known.as_slice-4.ensures.value) in
@@ -454,7 +454,7 @@ third_party-enum_layout-arrange-put_tag_in_front-returns known =
       rw known.new.ensures.value at (
         (simp (known.end-used, known.end-variants) at
           (bridge.beside known.args.used.new known.follow.ensures.value)).0) in
-    let wanted = with_tag_in_front x86_64 cases size in
+    let wanted = with_tag_in_front build_target cases size in
     let used : known.as_slice-2.result.now ≡ tags_in_front size cases = cc in
     let gap =
       subst

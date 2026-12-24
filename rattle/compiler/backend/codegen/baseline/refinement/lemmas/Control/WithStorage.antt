@@ -56,11 +56,12 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Sizes use is_power
 from RattleLanguage.Syntax use
     IntTy, TermIndex, Ty, generic, i128, isize, type_overflow, u128, usize
-from RattleLanguage.Target use signed_word, unsigned_word, x86_64
+from RattleLanguage.Target use signed_word, unsigned_word
 from RattleLanguage.Types use Concrete, lookup, scalar
 from RattleLanguage.Value use BlockId, Value, ptr
 from RattleMachine.Thread use Computation, at_node
 from RattleMemory.Memory use pointer_into
+from RattlePlatform.Target use build_target
 from RattleTrees.Node use fault, map_children, op
 from RattleTrees.Proofs.Tree use fault-bind, node-bind, pure-bind, root-node
 from RattleTrees.Tree use node, pure, root, ◌>>=◌
@@ -77,7 +78,8 @@ from std.Path use ap, ap₂, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
 abbrev FitsWord : Ty → Type 0
 FitsWord ty =
-    holds_of (scalar_layout x86_64 ty) (λ layout. ltb 8 layout.size || ltb 8 layout.align) ≡ false
+    holds_of (scalar_layout build_target ty) (λ layout. ltb 8 layout.size || ltb 8 layout.align)
+    ≡ false
 
 divides_eight : (address k : ℕ) → 2 ^ k ≤ 8 → address % 8 ≡ 0 → address % 2 ^ k ≡ 0
 divides_eight address zero _ is_aligned = let it : address % 1 ≡ 0 = omega only is_aligned in it
@@ -141,7 +143,7 @@ mod _ {linked : Linked} (this : Activation linked) where
   suits_long : (own : IntTy) (written : Ty) (found : Option ShapeId)
       → this.plan.shapes.shape (Ty.int own) ≡ found
       → ((layout : Layout)
-          → scalar_layout x86_64 (Ty.int own) ≡ some layout
+          → scalar_layout build_target (Ty.int own) ≡ some layout
           → (layout.size ≡ 16) × (layout.align ≡ 16))
       → Suits (placing_for this.plan.shapes (long_repr found) written) (scalar (Ty.int own))
   suits_long _ _ none _ _ = tt

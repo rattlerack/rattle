@@ -60,9 +60,10 @@ from RattleLanguage.Layout.Scalars use unit_layout
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Proofs.Value use to_bits-lt
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use Target, x86_64
+from RattleLanguage.Target use Target
 from RattleLanguage.Types use Declarations
 from RattleLanguage.Value use Value, to_bits, width
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, ltb
 from native.List use length
 from std.Bool use false, true
@@ -78,7 +79,7 @@ is_long ty n =
 long_size :
     (program : Declarations) (ty : Mir.IntTy) (n : ℤ) (image : _)
     (own : IsImage program (Value.int ty n) image)
-    → program.target ≡ x86_64
+    → program.target ≡ build_target
     → 8 < (layout_for program (Value.int ty n)).size
     → own.layout.size ≡ 16
 unfolding layout_for

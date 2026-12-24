@@ -34,12 +34,12 @@ use RattleLanguage.Layout.Shapes
 from RattleLanguage.Limits use CompilationConfig
 from RattleLanguage.Options use bind, traverse
 use RattleLanguage.Syntax
-from RattleLanguage.Target use x86_64
 use RattleLanguage.Types
 from RattleLanguage.Types use
     Declarations, GenericArgs, array_of, concrete_type, instance_of, maybe_uninit_of, simd_of,
     to_args, variants_of
 from RattleOwnership.References use RefValue as Bor
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use Each, IsProper
 from native.List use length
 from std.List use List, map
@@ -121,7 +121,7 @@ pub record Has (program : Declarations) (item : Item) : Type 0 where
   pub declares : Declares program item.id item.declaration
   pub root : (root : Root)
       → item.root ≡ Some root
-      → program.target ≡ x86_64
+      → program.target ≡ build_target
       → IsRoot program item.id item.memo.entries root
 
 abbrev pub behind : Bor Item → Item
@@ -179,7 +179,7 @@ VariantsReach m variants =
       (map (map (value_of m)) (types_in (Parts-variants.Variants variants)))
 
 abbrev pub resolved : Types.Environment → List Ty → maybe.Option (List Types.Concrete)
-resolved environment = traverse λ ty. concrete_type x86_64 environment (ty_of ty)
+resolved environment = traverse λ ty. concrete_type build_target environment (ty_of ty)
 
 mod _ (m : Meaning) (depth : ℕ) (environment : Types.Environment) where
   abbrev pub AreFields : List Ty → Result (List Field × ℕ) Error → Type 0

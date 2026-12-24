@@ -50,11 +50,12 @@ from RattleLanguage.Operators use wrap
 from RattleLanguage.Proofs.Value use eq_of_eqb_IntTy
 use RattleLanguage.Syntax
 from RattleLanguage.Syntax use Intrinsic, i64, u64
-from RattleLanguage.Target use signed_word, unsigned_word, x86_64
+from RattleLanguage.Target use signed_word, unsigned_word
 from RattleLanguage.Types use Declarations
 from RattleLanguage.Value use
     Pointer, Provenance, Value, eqb_IntTy, fits, has_nan, int, no_provenance, ptr, to_bits, uninit,
     unit
+from RattlePlatform.Target use build_target
 from RattleTrees.Proofs.Tree use pure-bind
 from native.Bool use eqb, leb, ltb
 from native.List use get_elem?, length
@@ -70,7 +71,7 @@ record IsWide (declarations : Declarations) (value : Value) : Type 0 where
   is_number : IsScalar value × (has_nan value ≡ false)
   size : type_size declarations (type_of value) ≡ 8
 
-mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ build_target) where
   wide_pointer : (pointer : Pointer) → IsWide declarations (ptr pointer)
   wide_pointer pointer = record {
     is_number = (tt, refl);
@@ -79,8 +80,9 @@ mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) wh
           (on_x86 declarations is_x86 Syntax.raw_pointer);
   }
 
-  wide_integer :
-      (ty : Syntax.IntTy) (n : ℤ) → (int_layout x86_64 ty).size ≡ 8 → IsWide declarations (int ty n)
+  wide_integer : (ty : Syntax.IntTy) (n : ℤ)
+      → (int_layout build_target ty).size ≡ 8
+      → IsWide declarations (int ty n)
   wide_integer ty n size = record {
     is_number = (tt, refl);
     size =
@@ -105,7 +107,7 @@ mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) wh
         grind_qf only small in
       (digits pointer.address pointer.provenance,
         record {
-          layout = pointer_layout x86_64 0;
+          layout = pointer_layout build_target 0;
           nans = 0;
           has_layout = on_x86 declarations is_x86 Syntax.raw_pointer;
           encodes = rw test;
@@ -116,7 +118,7 @@ mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) wh
       → (image : Mir.Bytes) × IsImage declarations (int ty n) image
   integer_image ty n (same, valid) = (digits (to_bits ty n) no_provenance,
       record {
-        layout = int_layout x86_64 ty;
+        layout = int_layout build_target ty;
         nans = 0;
         has_layout = on_x86 declarations is_x86 (Syntax.int ty);
         encodes = rw (same, valid);
@@ -126,7 +128,7 @@ mod _ (it : Run) where
   abbrev declarations : Declarations
   declarations = it.context.declarations
 
-  is_x86 : declarations.target ≡ x86_64
+  is_x86 : declarations.target ≡ build_target
   is_x86 = is_for_x86 (reader_of it)
 
   abbrev Aims : MirState → (at : ℕ) (mark : Option ℕ) (n : ℕ) → Facts

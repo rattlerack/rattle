@@ -15,9 +15,9 @@ from RattleLanguage.Layout.Shapes use
     Shape, aggregate_layout, encode_fields, encode_variant, is_number, with_tag
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Value, aggregate, to_values
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use true
 from std.List use List
@@ -50,7 +50,7 @@ mod _ (declarations : Declarations) (ty : Concrete) where
   is_untagged _ none never = absurd (cc only never)
 
   pub can_build : (variant : ℕ) (fields : List Value)
-      → declarations.target ≡ x86_64
+      → declarations.target ≡ build_target
       → IsWellTyped declarations (aggregate ty variant (to_values fields))
       → CanBuild declarations ty variant
   can_build variant fields is_for_x86 is_typed =
@@ -67,11 +67,11 @@ mod _ (declarations : Declarations) (ty : Concrete) where
                 | inl leaf ↦ absurd (cc only (sym leaf.3 ∙ (shape_of_variant variant is_variant).1))
                 | inr it ↦
                     let (plain, is_plain, _) =
-                      bind_found ((aggregate_layout x86_64 ty it.shape).encode 0 value) it.check
-                        (sym (it.encode 0 value) ∙ encodes) in
+                      bind_found ((aggregate_layout build_target ty it.shape).encode 0 value)
+                        it.check (sym (it.encode 0 value) ∙ encodes) in
                     let (_, gives) =
                       of_same_type ty ty
-                        (encode_variant x86_64 ty it.shape 0 variant (to_values fields)) plain
+                        (encode_variant build_target ty it.shape 0 variant (to_values fields)) plain
                         is_plain in
                     let (own, _, more) = bind_found (get_elem? it.shape.variants variant) _ gives in
                     let (untagged, _, is_tagged) =
@@ -82,7 +82,7 @@ mod _ (declarations : Declarations) (ty : Concrete) where
                     untagged_variant-shape declarations is_for_x86 ty it.shape it.is_chosen
                     ∙ is_untagged variant it.shape.untagged
                         (only_if_found (is_number variant it.shape.untagged) untagged (
-                          ap (with_tag x86_64 ty it.shape variant untagged) (sym lacks)
+                          ap (with_tag build_target ty it.shape variant untagged) (sym lacks)
                           ∙ is_tagged)).0
               ];
       }

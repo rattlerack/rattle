@@ -21,10 +21,10 @@ from Rattle.specializer_rules.specs.Lemmas.Scoping use appends_nothing
 from Rattle.specializer_rules.specs.Scoping use Appends
 from Rattle.specializer_rules.specs.Using use Adds
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, concrete_type
 from RattleLists.Elements use at_end, is_below, mapped_at, still_at
 from RattleLists.Members use in_front_or_last
+from RattlePlatform.Target use build_target
 use RattleSpecializer.Code as Theory
 from RattleSpecializer.Code use constant_at
 from native.Bool use ltb
@@ -55,7 +55,7 @@ pub scalar_is : {declarations : Declarations} {scope : Scope} {scene : Scene} {b
     → Sees declarations scope scene b
     → IsTable declarations b.terms
     → (term : ℕ) (ty : Mir.Ty) → get_elem? scalars term ≡ some ty
-    → scene.world.frame.reading.value term ≡ concrete_type x86_64 [] ty
+    → scene.world.frame.reading.value term ≡ concrete_type build_target [] ty
 scalar_is sees table term ty found =
     reads_scalar sees table term ty found
     ∙ ap (λ target. concrete_type target [] ty) table.lists.is_for_x86

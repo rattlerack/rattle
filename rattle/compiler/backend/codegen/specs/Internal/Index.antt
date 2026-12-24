@@ -29,9 +29,9 @@ use Rattle.x64_refinement.specs.Convention
 from Rattle.x64_refinement.specs.Internal.Layouts use shapes_of
 from RattleLanguage.Limits use CompilationConfig
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
 from RattleLemmas.Lists use flat_map
+from RattlePlatform.Target use build_target
 from RattleTables.Table use IsIn
 from native.Bool use eqb
 from native.List use length
@@ -103,14 +103,14 @@ StaysRight old new = (program : Declarations) → IsRightIn old program → IsRi
 
 pub record AreRightFor (assumed : Assumed) (layouts : Layouts) : Type 0 where
   pub within : (program : Declarations)
-      → program.target ≡ x86_64
+      → program.target ≡ build_target
       → IsAssumed program assumed
       → IsRightIn layouts program
 
 pub record AreLayoutsOf (assumed : Assumed) (generics : Mir.Generics) (layouts : Layouts)
     : Type 0 where
   pub within : (program : Declarations)
-      → program.target ≡ x86_64
+      → program.target ≡ build_target
       → IsAssumed program assumed
       → IsFor layouts program generics
 

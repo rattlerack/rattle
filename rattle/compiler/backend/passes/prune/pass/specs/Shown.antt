@@ -21,8 +21,8 @@ from Rattle.pruning.specs.Names use in_declaration
 from Rattle.pruning.specs.Selected use All
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use ImplConstant, Static
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
+from RattlePlatform.Target use build_target
 from RattlePruning.Names use in_function
 from RattlePruning.Selections use by_body
 from RattlePruning.Vacated use
@@ -59,7 +59,7 @@ AreDeclared program = Every λ (it : Named Declaration). Declares program it.id 
 
 pub record HasRoom (items : FixedItems) (it : Static) (room : ℕ) : Type 0 where
   pub each : (program : Declarations)
-      → program.target ≡ x86_64
+      → program.target ≡ build_target
       → Includes program items
       → (room ≡ room_in (static_layout program it)) × CanAlign (static_layout program it)
 
@@ -107,7 +107,7 @@ pub record Measures (items : FixedItems) (used : ℕ → Bool) (count room : ℕ
     (seen : List (Named Declaration)) (new_count new_room : ℕ) : Type 0 where
   pub counts : new_count ≡ count + hidden_in used (statics_of seen)
   pub each : (program : Declarations)
-      → program.target ≡ x86_64
+      → program.target ≡ build_target
       → Includes program items
       → (new_room ≡ room + room_for program used (statics_of seen))
         × ((it : Static)

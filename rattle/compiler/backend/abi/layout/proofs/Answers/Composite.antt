@@ -21,8 +21,9 @@ from Rattle.mir.specs.Items use integer_of, repr_of, type_definition_of
 use RattleLanguage.Layout.Rules
 from RattleLanguage.Layout.Rules use Case
 from RattleLanguage.Proofs.Usable.Lists use in_map, map_at
-from RattleLanguage.Target use max_type_size, x86_64
+from RattleLanguage.Target use max_type_size
 from RattleLemmas.Proofs.Rules use elements
+from RattlePlatform.Target use build_target
 from RattleUsable.Proofs.Repr use align_is_power
 use native.List as ours
 from native.List use drop, drop-drop, length, length-map
@@ -153,7 +154,7 @@ composite-make_plan-returns-then-size-gt9223372036854775807 known =
         (rw known.in-Some.is at known.choose_plan-plan.ensures.value).0.1
         (rw known.in-Some.is at known.choose_plan-plan.ensures.value).0.0
         (rw known.in-Some.is at known.choose_plan-plan.ensures.value).1 in
-    λ _ _. subst (λ (it : Rules.Plan). max_type_size x86_64 < it.size) is.is omega
+    λ _ _. subst (λ (it : Rules.Plan). max_type_size build_target < it.size) is.is omega
 
 same_drop : {A : Type 0} (items : List A) → ours.drop 1 items ≡ drop 1 items
 same_drop [] = refl
@@ -207,7 +208,7 @@ composite-prepare_all-returns-in_err-prepare-clause-cases known =
         (map_at (λ (it : Variant). field_extents it.fields) known.args.variants.old index variant
           (to_get_elem known.args.variants.old index old)) in
     λ definite. (_, (index, member),
-      subst (λ (it : Case). max_type_size x86_64 < it.size) case
+      subst (λ (it : Case). max_type_size build_target < it.size) case
         ((rw known.in_err-prepare.is at known.prepare.ensures.value) definite))
 
 pub composite-prepare_all-loop-index-preserved :

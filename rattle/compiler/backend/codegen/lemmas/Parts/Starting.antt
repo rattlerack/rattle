@@ -37,11 +37,11 @@ from RattleDenotation.Program use Program
 from RattleInstances.Program use Instances
 from RattleLanguage.Options use is_some, traverse
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, compare_numbers, lookup
 from RattleLanguage.Value use Callee
 from RattleLists.Ends use is_empty
 from RattleLists.Members use gathers
+from RattlePlatform.Target use build_target
 from RattleTables.Prepared use part_at
 from RattleTables.Requests use Needs
 from RattleTables.Table use IsIn, Item, gather, startup_item
@@ -100,7 +100,7 @@ pub record IsCheckedCopy (Fits : Fitting) (listed : List (Named Function)) {prog
   pub fits : Fits copy id it.written
   pub values : AlwaysEvaluate it.generics
 
-mod _ (program : Program) (is_x86 : program.declarations.target ≡ x86_64) {Fits : Fitting}
+mod _ (program : Program) (is_x86 : program.declarations.target ≡ build_target) {Fits : Fitting}
     {copies : List (Named Function)} {ids : List ℕ} {whole : List Definition}
     (has : HasEach (HasCopy Fits copies) ids whole) (more : Instances)
     (are_more : AreListed copies more) where
@@ -248,7 +248,7 @@ mod _ (program : Program) (is_x86 : program.declarations.target ≡ x86_64) {Fit
 -- ## Copies that functions use
 
 same_callee : (declarations : Declarations) (f : Mir.Function) (a b : Callee)
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → CallsLast f a
     → CallsLast f b
     → a ≡ b
@@ -264,7 +264,7 @@ same_callee declarations _ a b is_x86 first second =
       ∙ second.has_arguments) in
     λ i. record { id = id i; generic_args = arguments i }
 
-mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) {sides : Sides}
+mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ build_target) {sides : Sides}
     {copies : List (Named Function)} where
   abbrev callee_of : {it : Named Function} → IsUsable sides copies it → Callee
   callee_of it = record { id = it.callee; generic_args = it.describes.arguments }

@@ -31,9 +31,9 @@ from Rattle.o3_rules.specs.Lemmas.Reading.Builtins.Acting use is_for_x86
 from Rattle.x64_refinement.specs.Lemmas.Scalars.Wide.Fitting use long
 from RattleDenotation.Context use Context, concrete
 use RattleLanguage.Syntax
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, scalar
 from RattleLists.Cases use by_test
+from RattlePlatform.Target use build_target
 from std.Bool use Bool, false, true
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use some, some as Some, some-injective
@@ -46,7 +46,7 @@ pub record IsConstant (r : Reader) (l : Lowerer) (ty : Syntax.Ty) (low high : �
   pub makes : Lowers r.l l (IsType result.ty × MakesConstant r.l l Is low high result)
   pub has_type : (context : Context)
       → l.is_supported ≡ true
-      → context.declarations.target ≡ x86_64
+      → context.declarations.target ≡ build_target
       → AreSound
           (answers_of r.layouts.now)
           context.declarations context.environment

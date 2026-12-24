@@ -28,9 +28,9 @@ from RattleLanguage.Layout use layout_of
 from RattleLanguage.Options use bind, only_if
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Syntax use Operand, Ty, constant, copy
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use scalar
 from RattleLanguage.Value use Value, byte, no_provenance, uninit
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, get_or
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
@@ -52,8 +52,8 @@ typed_size context ty value is_typed =
     (image_of_encoded context.declarations own layout is_laid_out value 0 _ encodes).1
     ∙ rw has_layout refl
 
-mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ x86_64) (ty : Ty) (bits : ℕ)
-    (value : Value) (found : scalar_value context ty bits ≡ some value) where
+mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ build_target) (ty : Ty)
+    (bits : ℕ) (value : Value) (found : scalar_value context ty bits ≡ some value) where
   pub constant_is_typed : has_type context value ty ≡ true
   constant_is_typed =
       let (own, _, checked) = bind_found _ (λ it. only_if (has_type context it ty) it) found in
@@ -104,7 +104,7 @@ found_or (_ ∷ rest) (suc index) ty found = found_or rest index ty found
 
 pub is_read :
     {it : Run} {scope : Scope} {known : Known} {now : MirState} (source : Operand) (value : Value)
-    → it.context.declarations.target ≡ x86_64
+    → it.context.declarations.target ≡ build_target
     → IsSettled it scope known now
     → read it.context known.locals source ≡ some value
     → IsRead it known source value

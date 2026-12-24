@@ -47,9 +47,9 @@ from RattleLanguage.Layout use scalar_layout
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use only_if_found
 from RattleLanguage.Syntax use IntTy, Ty
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, scalar
 from RattleLanguage.Value use Byte, Value, Values, byte, uninit
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, leb, ltb
 from native.Nat use mod-eq_of_lt, mod-mod, pow-le-pow_right
 from std.Bool use Bool, cond, false, true, ◌&&◌
@@ -61,7 +61,7 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 is_no_scalar : (ty : Ty) (nans variant : ℕ) (own : Concrete) (fields : Values) (bytes : Mir.Bytes)
     → ¬ (
         bind
-          (scalar_layout x86_64 ty)
+          (scalar_layout build_target ty)
           (λ layout. layout.encode nans (Value.aggregate own variant fields))
         ≡ some bytes)
 is_no_scalar (Ty.float binary32) _ _ _ _ _ never = cc only never
@@ -79,7 +79,7 @@ same_type : (ty : Written-Type) (form : Form) (size : ℕ)
     → ty ≡ record { form = form; size = size }
 same_type _ _ _ form size i = record { form = form i; size = size i }
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) where
   pub type_of_scalar : (value : Value) (image : Mir.Bytes) (ty : Written-Type)
       → IsImage declarations value image
       → IsFormOf declarations (type_of value) ty
@@ -171,7 +171,7 @@ mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64
   word_of_number value kind image it n is_kind small spells =
       word_of_plain value kind image it n tt is_kind small spells
 
-mod _ (it : Run) (is_for_x86 : it.context.declarations.target ≡ x86_64) (now : MirState)
+mod _ (it : Run) (is_for_x86 : it.context.declarations.target ≡ build_target) (now : MirState)
     (regs : Regs) (bytes : Bytes) (ty : Written-Type) (value : Value) (own : Word) (at : ℕ)
     (typed : IsTypeOf ty value) where
   abbrev Has : (word : ℕ) → Type 0

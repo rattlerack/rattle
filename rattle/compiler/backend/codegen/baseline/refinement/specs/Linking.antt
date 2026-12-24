@@ -18,9 +18,9 @@ from RattleFunction.Processor use Routine, Setting
 from RattleLanguage.Layout use Layout
 from RattleLanguage.Options use bind, only_if
 from RattleLanguage.Syntax use FunctionId, StaticId, ThreadLocal
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Environment, instantiate
 from RattleLanguage.Value use Callee, Provenance, Value, to_c_function
+from RattlePlatform.Target use build_target
 from RattleTables.Executable use Executable, code_for
 from RattleTables.Prepared use Describes
 from RattleTables.Proofs.Growing use still_describes
@@ -131,4 +131,4 @@ pub record IsLinked (linking : Linking) (linked : Linked) (setting : Setting) : 
   pub has_instances :
       (callee : Callee) → setting.image.instance callee ≡ linking.executable.copies callee
   pub is_not_null : 0 < linked.start
-  pub is_for_x86 : setting.program.declarations.target ≡ x86_64
+  pub is_for_x86 : setting.program.declarations.target ≡ build_target

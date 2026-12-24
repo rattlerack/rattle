@@ -25,10 +25,10 @@ from Rattle.x64_backend.specs.Frames.Tables use Each, IsListed
 from RattleDenotation.Program use Program
 from RattleGuarantees.Crates use with_id
 from RattleLanguage.Options use is_some
-from RattleLanguage.Target use x86_64
 from RattleLists.Cases use same_found, same_some
 from RattleLists.Elements use is_below, mapped_from, or_is
 from RattleLists.Members use at_in
+from RattlePlatform.Target use build_target
 from RattleTables.Recipe use for_code
 from RattleTables.Requests use Needs
 from RattleTables.Table use IsIn, Item, function_item, scope_item
@@ -129,7 +129,7 @@ mod _ (id : ℕ) (slots : Slots) (own_ids : ScopesDiffer slots (length slots.sco
     scope_follows = let (_, it, same, _) = scope_at in omega only (it.follows, same)
 
     pub holds_scope : (program : Program) (tables : Choices)
-        → program.declarations.target ≡ x86_64
+        → program.declarations.target ≡ build_target
         → tables.needs (function_item id) ≡ some (needs_for (generics_of function.generics) slots)
         → ((other : ℕ) (own : Needs)
             → with_id (scopes_of id slots) other ≡ some own

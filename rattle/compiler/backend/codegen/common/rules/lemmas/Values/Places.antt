@@ -24,9 +24,10 @@ from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use only_if_found
 from RattleLanguage.Proofs.Value use eq_of_eqb_IntTy
 from RattleLanguage.Syntax use IntTy, Place, deref, element_of, field_of, further, u64, unaligned
-from RattleLanguage.Target use unsigned_word, x86_64
+from RattleLanguage.Target use unsigned_word
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Pointer, Value, eqb_IntTy, int, ptr, unsigned_of, width
+from RattlePlatform.Target use build_target
 from native.Nat use mod-mul-mod, mul-mod-mod
 from std.Bool use true
 from std.Logic use inl, inr, ◌⊎◌
@@ -115,8 +116,8 @@ mod _ (context : Context) (locals : Locals) (place : Place) where
       with_place-found context locals place _ it.found it.locates
       ∙ Aligned.with_layout-found context it.found.1 it.layout _ it.has_layout
 
-mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ x86_64) (locals : Locals)
-    (place : Place) where
+mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ build_target)
+    (locals : Locals) (place : Place) where
   pub is_named : (next : Pointer → Concrete → Option Action)
       → IsNamed context locals place (with_place context locals place next)
   is_named next = subst⁻¹ (IsNamed context locals place) (as_aligned context locals place next) (
@@ -148,7 +149,7 @@ mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ x86_64) 
 
 -- ## Projections, on words
 
-mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ x86_64) (word : ℕ) where
+mod _ (context : Context) (is_for_x86 : context.declarations.target ≡ build_target) (word : ℕ) where
   pub index_word : (value : Value) (index : ℕ)
       → as_usize context value ≡ some index
       → IsWholeWord word value
@@ -192,7 +193,7 @@ mod _ (context : Context) (locals : Locals) (outer found : Found) (address : ℕ
       (omega only (is_at, moved, ap (λ (it : ℕ × Concrete). it.0) same),
         ap (λ (it : ℕ × Concrete). it.1) same)
 
-  mod _ (is_for_x86 : context.declarations.target ≡ x86_64) where
+  mod _ (is_for_x86 : context.declarations.target ≡ build_target) where
     pub to_element : (index count : ℕ) (element : Concrete)
         → IsArrayOf outer.1 element count
         → IsField context locals outer 0 index found

@@ -55,10 +55,10 @@ from RattleLanguage.Bytes use in_range, range
 from RattleLanguage.Options use all, is_some
 from RattleLanguage.Proofs.Options use index_in_bounds
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Value
 from RattleLemmas.Memory use can_read, can_write
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, ltb
 from native.List use get_elem?, get_or, length
 from std.Bool use false, false≢true, true, ◌||◌
@@ -296,7 +296,7 @@ mod _ {old new : Lowering} {before after : Parameters} {local : ℕ}
       (valid : IsWellFormed (setting_of it.call) now.memory any_bytes)
       (settled : IsSettled it scope known now) (has_depth : scope.depth ≤ old.out.depth)
       {arrival : Arrival} (due : IsDue it arrival) where
-    is_for_x86 : it.context.declarations.target ≡ x86_64
+    is_for_x86 : it.context.declarations.target ≡ build_target
     is_for_x86 =
         ap (λ (every : Declarations). every.target) later.fits.has_declarations
         ∙ it.call.scene.host.is_linked.is_for_x86

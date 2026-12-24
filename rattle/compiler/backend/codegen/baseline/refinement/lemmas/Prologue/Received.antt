@@ -35,9 +35,9 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Layout use both_true
 from RattleLanguage.Proofs.Options use bind_found, index_in_bounds
 from RattleLanguage.Syntax use Local, Ty
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use Value
 from RattleLists.Elements use still_at
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length
 from std.Bool use false, true
 from std.List use List, [], ◌∷◌
@@ -81,7 +81,8 @@ types_at _ [] (_ ∷ _) are_typed = absurd (cc only are_typed)
 types_at _ (_ ∷ _) [] are_typed = absurd (cc only are_typed)
 types_at context (first ∷ values) (ty ∷ types) are_typed =
     let (is_typed, others) =
-      both_true x86_64 (has_type context first ty) (have_types context values types) are_typed in
+      both_true build_target (has_type context first ty) (have_types context values types)
+        are_typed in
     let later = types_at context values types others in
     (omega only later.0,
       elim [

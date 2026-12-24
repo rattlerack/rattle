@@ -43,10 +43,10 @@ from RattleDenotation.Program use Program
 from RattleLanguage.Options use is_some
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use local_types
-from RattleLanguage.Target use x86_64
 from RattleLemmas.Quantifiers use All
 from RattleLists.Cases use by_test
 from RattleLists.Elements use at_front
+from RattlePlatform.Target use build_target
 from native.Bool use ltb
 from native.List use get_elem?, get_elem? as slice_get, length
 from std.Bool use Bool, cond, false, true
@@ -352,7 +352,7 @@ mod _ {id : ℕ} {function : Function} {layouts code slots known scopes : _}
     (compiled : IsCompiledWith id function layouts code slots known scopes) where
   -- With `compiled.meets`, this is what `refinement` asks of a function's code.
   pub is_plan_for : (program : Program) (declared : ℕ → Signature)
-      → program.declarations.target ≡ x86_64
+      → program.declarations.target ≡ build_target
       → program.functions id ≡ some (function_of function)
       → IsFor layouts program.declarations (function_of function).generics
       → (0 < (function_of function).generics.parameter_count

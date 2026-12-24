@@ -15,8 +15,9 @@ from RattleLanguage.Layout.Scalars use no_niche, restricted
 use RattleLanguage.Layout.Shapes
 from RattleLanguage.Layout.Shapes use aggregate_layout
 use RattleLanguage.Syntax
-from RattleLanguage.Target use max_align, x86_64
+from RattleLanguage.Target use max_align
 use RattleLanguage.Types
+from RattlePlatform.Target use build_target
 from RattleUsable.Conditions use IsProper
 from std.Bool use cond
 from std.List use List, map
@@ -24,7 +25,7 @@ from std.Path use ◌≡◌
 
 -- As each alignment that the language allows.
 abbrev pub IsAligned : Extent → Type 0
-IsAligned extent = extent.align ≤ max_align x86_64
+IsAligned extent = extent.align ≤ max_align build_target
 
 abbrev pub field_extents : List Field → List Extent
 field_extents = map λ (field : Field). as_extent field.layout
@@ -35,7 +36,8 @@ extents_in = map λ (it : Variant). field_extents it.fields
 -- The last steps of `layout_within`, for a struct or an enum.
 abbrev pub instance_layout : Syntax.TypeDefinition → Types.Concrete → Shapes.Shape → Scalars.Layout
 instance_layout definition ty shape =
-    let layout = restricted x86_64 definition.repr.valid (aggregate_layout x86_64 ty shape) in
+    let layout =
+      restricted build_target definition.repr.valid (aggregate_layout build_target ty shape) in
     record layout { niche = cond definition.hides_niche no_niche layout.niche }
 
 pub record IsInstanceOfShape (definition : Syntax.TypeDefinition) (own : Layout × Shape)

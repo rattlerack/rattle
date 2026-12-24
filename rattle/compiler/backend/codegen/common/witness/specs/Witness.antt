@@ -18,7 +18,7 @@ from RattleLanguage.Bytes use range
 from RattleLanguage.Limits use CompilationConfig
 from RattleLanguage.Syntax use
     Function, FunctionId, FunctionRef, Local, StaticId, assign, function_pointer
-from RattleLanguage.Target use x86_64
+from RattlePlatform.Target use build_target
 from RattleTables.Requests use Needs
 from RattleTables.Table use IsIn, function_item
 from native.List use get_or, length
@@ -61,7 +61,7 @@ no_needs = record {
 
 -- It needs no tables and no thread locals.
 pub record IsPlain (program : Program) : Type 0 where
-  pub is_for_x86 : program.declarations.target ≡ x86_64
+  pub is_for_x86 : program.declarations.target ≡ build_target
   pub has_limits : program.declarations.limits ≡ sample_limits
   pub has_no_locals : (id : StaticId) → program.declarations.thread_locals id ≡ none
   pub has_no_pointers : (caller id : FunctionId) (f : Function) (local : Local)

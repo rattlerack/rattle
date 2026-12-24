@@ -30,10 +30,10 @@ from Rattle.x64_refinement.specs.Convention use
 from Rattle.x64_refinement.specs.Lemmas.Values use size_of_layout
 use RattleLanguage.Bytes
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, scalar
 from RattleLanguage.Value use Callee, Value
 from RattleLists.Cases use by_test
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length
 from std.Bool use Bool, false, true
 from std.List use List, [], map, ◌∷◌
@@ -41,7 +41,7 @@ from std.Logic use inl, inr
 from std.Option use some, some-injective
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (is_x86 : declarations.target ≡ build_target) where
   by_address : (own : Concrete) (ty : Data-Type)
       → IsFormOf declarations own ty
       → is_scalar ty.form ≡ false

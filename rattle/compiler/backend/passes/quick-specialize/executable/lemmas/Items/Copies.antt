@@ -22,10 +22,10 @@ from RattleInstances.Program use Instances
 from RattleLanguage.Options use traverse
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use ◌⨾◌
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, lookup
 from RattleLanguage.Value use Callee
 from RattleLists.Members use gathered_from, in_at
+from RattlePlatform.Target use build_target
 from RattleSpecializer.Meaning use described, last_name
 from RattleTables.Table use IsIn
 from std.Bool use Bool, cond, false, true
@@ -97,7 +97,7 @@ reads_terms _ [] = refl
 reads_terms context (_ ∷ rest) = rw (reads_terms context rest)
 
 describes : (declarations : Declarations) {f : Mir.Function} {callee : Callee}
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → CallsLast f callee
     → described declarations f ≡ some callee
 describes declarations {f} is_x86 it =

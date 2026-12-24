@@ -11,9 +11,10 @@ from RattleLanguage.Layout.Scalars use Layout, Niche
 from RattleLanguage.Layout.Shapes use Field, Shape, tag_of_variant, variant_of_tag
 from RattleLanguage.Options use bind, is_some, only_if
 from RattleLanguage.Syntax use Repr, TypeDefinition
-from RattleLanguage.Target use max_type_size, x86_64
+from RattleLanguage.Target use max_type_size
 from RattleLanguage.Types use Concrete, Declarations, instance_of, scalar
 from RattleLanguage.Value use is_signed, width
+from RattlePlatform.Target use build_target
 from RattleTables.Format use
     enum_flag, explicit_flag, info_at, layout_slots, niche_count_at, niche_offset_at,
     niche_start_at, scalar_flag, signed_flag, size_at, uninhabited_flag
@@ -152,7 +153,8 @@ mod _ (declarations : Declarations) (word : (address : ℕ) → Option ℕ) (tab
     pub info : ℕ
     pub has_layout : layout_of declarations ty ≡ some layout
     pub words : Has size_at layout.size × Has info_at info
-    pub is_small : layout.size ≤ max_type_size x86_64 × layout.align ≤ max_type_size x86_64
+    pub is_small :
+        layout.size ≤ max_type_size build_target × layout.align ≤ max_type_size build_target
     pub align : 2 ^ digit_of info 0 8 ≡ layout.align
     pub flags :
         (has_flag info scalar_flag ≡ is_scalar_type ty)

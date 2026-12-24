@@ -14,8 +14,8 @@ from RattleDenotation.Intrinsics use moved_by
 from RattleIntegers.Integer use modulo, pos, ℤ, ◌*ℤ◌
 from RattleIntegers.Proofs.Modulo use modulo-add
 from RattleLanguage.Syntax use Local, Place, copy, deref, element_of, field_of, further, unaligned
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Value use Pointer, Value, ptr
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from std.Bool use Bool, true
 from std.Option use some
@@ -29,7 +29,7 @@ rooted root (further place count) = further (rooted root place) count
 rooted root (unaligned place) = unaligned (rooted root place)
 
 mod _ (context : Context) (locals : Locals) (root other : Local) (start : Pointer) (spot : ℕ)
-    (is_for_x86 : context.declarations.target ≡ x86_64)
+    (is_for_x86 : context.declarations.target ≡ build_target)
     (points : locals root ≡ some (ptr start)) where
   abbrev given : Value
   given = ptr (record start { address = spot })

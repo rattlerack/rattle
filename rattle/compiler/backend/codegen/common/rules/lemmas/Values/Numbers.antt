@@ -27,11 +27,11 @@ from RattleLanguage.Proofs.Floats use choices_are_nans, nans_are_choices
 from RattleLanguage.Proofs.Options use bind_found, only_if_found
 from RattleLanguage.Proofs.Value use to_bits-from_bits
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations, scalar
 from RattleLanguage.Value use
     Provenance, Value, eqb_IntTy, fits, from_bits, has_nan, no_provenance, to_bits, width
 from RattleMemory.Memory use Memory
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, leb, ltb
 from native.Nat use mod-eq_of_lt
 from std.Bool use Bool, cond, false, not, true, ◌&&◌
@@ -99,22 +99,23 @@ only_number _ _ _ _ first second = first ∙ sym second
 -- ## Images
 
 abbrev unless_nan : Format → (bits : ℕ) → Option Bytes
-unless_nan own bits = cond (nan_bits own bits) none (pattern_bytes x86_64 own bits)
+unless_nan own bits = cond (nan_bits own bits) none (pattern_bytes build_target own bits)
 
 float_is_stored : (own : Format) (nans bits : ℕ)
-    → (float_layout x86_64 own).encode nans (Value.float own bits) ≡ pattern_bytes x86_64 own bits
+    → (float_layout build_target own).encode nans (Value.float own bits)
+      ≡ pattern_bytes build_target own bits
 float_is_stored binary32 _ _ = refl
 float_is_stored binary64 _ _ = refl
 
 number_is_stored : (own : Format) (nans bits : ℕ)
-    → (maybe_nan_layout x86_64 own).encode nans (Value.maybe_nan own (some bits))
+    → (maybe_nan_layout build_target own).encode nans (Value.maybe_nan own (some bits))
       ≡ unless_nan own bits
 number_is_stored binary32 _ _ = refl
 number_is_stored binary64 _ _ = refl
 
 nan_is_stored : (own : Format) (nans : ℕ)
-    → (maybe_nan_layout x86_64 own).encode nans (Value.maybe_nan own none)
-      ≡ pattern_bytes x86_64 own (some_nan own nans)
+    → (maybe_nan_layout build_target own).encode nans (Value.maybe_nan own none)
+      ≡ pattern_bytes build_target own (some_nan own nans)
 nan_is_stored binary32 _ = refl
 nan_is_stored binary64 _ = refl
 
@@ -192,8 +193,8 @@ mod _ {declarations : Declarations} {Stands : Encoding} {value : Value} {actual 
     encodes = held.encodes;
   }
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) where
-  pub on_x86 : (ty : Mir.Ty) → layout_of declarations (scalar ty) ≡ scalar_layout x86_64 ty
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target) where
+  pub on_x86 : (ty : Mir.Ty) → layout_of declarations (scalar ty) ≡ scalar_layout build_target ty
   on_x86 ty = ap (λ target. scalar_layout target ty) is_for_x86
 
   encoded :
@@ -270,12 +271,12 @@ mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64
       let chosen = nans_are_choices own n is_small (is_a_nan (nan_bits own n) n same) in
       (digits n no_provenance,
         record {
-          layout = maybe_nan_layout x86_64 own;
+          layout = maybe_nan_layout build_target own;
           nans = n;
           has_layout = on_x86 (Mir.Ty.maybe_nan own);
           encodes =
               nan_is_stored own n
-              ∙ ap (pattern_bytes x86_64 own) chosen
+              ∙ ap (pattern_bytes build_target own) chosen
               ∙ ap (λ b. only_if b (digits n no_provenance)) is_small;
         },
         spells n (Value.maybe_nan own none) _ _ _ has_size refl

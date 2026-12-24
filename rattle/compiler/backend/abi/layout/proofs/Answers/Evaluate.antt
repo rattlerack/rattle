@@ -24,10 +24,10 @@ from Rattle.layout.specs.Types.MemoEntry use view_fields as entry_fields
 from Rattle.mir.contracts {𝓁} use bytes-Writer-read-Hidden, packed-PackedDeclaration-read-Hidden
 from Rattle.mir.specs.Items use generics_of, impl_of
 from RattleLanguage.Options use bind
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use environment_by, part_of
 from RattleLemmas.Proofs.Rules use bounds, common_steps
 from RattleLists.Ends use map_next
+from RattlePlatform.Target use build_target
 from native.Bool use eqb
 from native.List use get_elem?
 from std.Bool use true
@@ -99,8 +99,8 @@ evaluate-instantiate-returns-clause-step generics known =
       λ m _ (limit, relates) values agrees.
         subst
           (λ depth. Relates known.instantiate.result (Agrees m) (
-            environment_by x86_64 (part_of m.program depth) (generics_of known.args.generics.now)
-              values))
+            environment_by build_target (part_of m.program depth)
+              (generics_of known.args.generics.now) values))
           (sym limit) (relates values agrees)
 
 pub evaluate-lookup_all-loop-index-preserved :
@@ -157,7 +157,7 @@ evaluate-method-returns-else-nth-clause-step generics known =
                 has))
             known.args.trait_id known.args.index
           ∙ bind_fails
-              (environment_by x86_64 (part_of m.program m.program.limits.max_type_depth)
+              (environment_by build_target (part_of m.program m.program.limits.max_type_depth)
                 (generics_of known.in_ok-declaration.field-0.generics)
                 (m.lists known.in_ok-id.field-0.1))
               (method_in (impl_of known.in_ok-declaration.field-0) known.args.trait_id

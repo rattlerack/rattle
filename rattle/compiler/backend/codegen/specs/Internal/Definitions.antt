@@ -49,9 +49,9 @@ from Rattle.x64_refinement.specs.Internal.StaticDefinitions use IsStatic
 from RattleBehavior.Budget use RuntimeConfig
 from RattleLanguage.Limits use CompilationConfig
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Declarations
 from RattleLemmas.Lists use flat_map
+from RattlePlatform.Target use build_target
 from RattleTableAssembly.Reserve use stack_reserve
 from RattleTables.Table use IsIn
 from native.Bool use eqb, ltb
@@ -249,7 +249,7 @@ pub record HasTypeRecipe (id : ℕ) (it : Mir.TypeDefinition) (layouts : Layouts
 pub record HasImplRecipe (id : ℕ) (it : Mir.Impl) (whole : List Definition) : Type 0 where
   pub written : Written
   pub writes : (declarations : Declarations)
-      → declarations.target ≡ x86_64
+      → declarations.target ≡ build_target
       → WritesImpl declarations written.code (targets_of written) it id
   pub names : NamesOnly it.generics.terms (ids_of it.methods) None written.references
   pub is_defined : HasRecipe id written false whole

@@ -15,9 +15,9 @@ from Rattle.specializer.types use
     builder-fold-Integer as Integer
 from Rattle.specializer_rules.specs.Folding use
     binary_bits, flipped, keeps_left, masked, sign_extended, unary_bits
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use concrete_type
 from RattleMirOptimizer.Folding use IsScalar, Scalar, compared
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from std.Bool use Bool, cond, true
 from std.List use []
@@ -33,7 +33,7 @@ scalar_in it = record {
 }
 
 pub record IsInteger (it : Integer) : Type 0 where
-  pub is_scalar : IsScalar (concrete_type x86_64 [] (ty_of it.ty)) (scalar_in it)
+  pub is_scalar : IsScalar (concrete_type build_target [] (ty_of it.ty)) (scalar_in it)
   pub is_small : (0 < it.width) × (it.width ≤ 64)
   pub is_named : (index : ℕ) → ¬ (it.ty ≡ Ty.Term index)
 

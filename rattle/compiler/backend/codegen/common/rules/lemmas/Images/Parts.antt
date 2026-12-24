@@ -19,9 +19,9 @@ from RattleLanguage.Options use bind, is_some
 from RattleLanguage.Proofs.Information use AreBytes
 from RattleLanguage.Proofs.Layout use layout_sound
 from RattleLanguage.Proofs.Options use bind_found
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Byte, Value, Values, aggregate, byte, from_values, uninit
+from RattlePlatform.Target use build_target
 from native.List use get_elem?
 from native.Nat use pow-suc
 from std.Bool use true
@@ -42,8 +42,8 @@ read_is_small (suc size) n bytes valid found =
     small_byte uninit _ _ never = absurd (cc only never)
     small_byte (byte own _) low small same = grind_qf only (small, some-injective own low same)
 
-mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ x86_64) (ty : Concrete)
-    (variant : ℕ) (fields : Values) (whole : Bytes)
+mod _ (declarations : Declarations) (is_for_x86 : declarations.target ≡ build_target)
+    (ty : Concrete) (variant : ℕ) (fields : Values) (whole : Bytes)
     (it : IsImage declarations (aggregate ty variant fields) whole) where
   pub record HasField (index : ℕ) (value : Value) : Type 0 where
     pub offset : ℕ

@@ -73,11 +73,11 @@ from RattleLanguage.Layout.Scalars use scalar_layout
 use RattleLanguage.Layout.Shapes
 from RattleLanguage.Proofs.Options use index_in_bounds
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, scalar
 from RattleLanguage.Value use Value, int
 from RattleLemmas.Memory use can_read
 from RattleLemmas.Proofs.Memory use load_bytes_of_digits, update_same
+from RattlePlatform.Target use build_target
 from native.Bool use eqb, leb
 from native.List use get_elem?
 from std.Bool use Bool, false, true
@@ -96,7 +96,7 @@ due_size {it} {value = value} due =
     typed_size it.context due.ty value due.is_typed ∙ ap (size_in it.context) (sym due.exists)
 
 scalar_size : (it : Run) (ty : Mir.Ty) (layout : Layout)
-    → scalar_layout x86_64 ty ≡ some layout
+    → scalar_layout build_target ty ≡ some layout
     → type_size it.context.declarations (scalar ty) ≡ layout.size
 scalar_size it ty layout found =
     size_of_layout it.context.declarations (scalar ty) layout

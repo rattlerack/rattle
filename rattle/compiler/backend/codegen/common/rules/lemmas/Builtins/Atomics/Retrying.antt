@@ -56,12 +56,13 @@ from RattleLanguage.Layout use Layout
 from RattleLanguage.Options use bind
 use RattleLanguage.Syntax as Mir
 from RattleLanguage.Syntax use BinaryOp, Intrinsic, Ordering, Ty, add, can_fetch
-from RattleLanguage.Target use little_endian, x86_64
+from RattleLanguage.Target use little_endian
 from RattleLanguage.Types use Concrete
 from RattleLanguage.Value use Pointer, Value, byte, has_nan, no_provenance, ptr
 from RattleLemmas.Memory use update
 from RattleLemmas.Proofs.Memory use update_other, update_same
 from RattleMachine.Thread use Computation
+from RattlePlatform.Target use build_target
 from RattleTables.Proofs.View use same_view
 from RattleTrees.Node use choose, fin, ◌⊕◌
 from RattleTrees.Proofs.Tree use
@@ -424,7 +425,7 @@ mod _ {it : Run} {taken : Taken} {from to : Code} {known : Known} {w : Width} {w
   retries :
       IsSettled it scope known first
       → At it points
-          (by_tries x86_64 order change pointer layout.size >>= answering)
+          (by_tries build_target order change pointer layout.size >>= answering)
           first from
           (ShowsAlso it known Kept first)
   retries settled =
@@ -468,9 +469,11 @@ mod _ {it : Run} {taken : Taken} {from to : Code} {known : Known} {now : MirStat
   if_fetching : {A : Type 0} (option : Option A) (action : A → Option Action)
       → ((a : A)
           → option ≡ some a
-          → Operates it taken from to known now (run_fetch x86_64 operator (action a)) Given result)
+          → Operates it taken from to known now
+              (run_fetch build_target operator (action a))
+              Given result)
       → Operates it taken from to known now
-          (run_fetch x86_64 operator (bind option action))
+          (run_fetch build_target operator (bind option action))
           Given result
   if_fetching none _ _ = faults
   if_fetching (some a) _ rest = rest a refl

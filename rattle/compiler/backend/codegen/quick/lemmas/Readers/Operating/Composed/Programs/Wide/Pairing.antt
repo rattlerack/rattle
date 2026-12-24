@@ -57,13 +57,13 @@ from RattleLanguage.Operators use wide_values
 from RattleLanguage.Options use bind
 from RattleLanguage.Proofs.Options use bind_found
 use RattleLanguage.Syntax as Mir
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, scalar, variants_of
 from RattleLanguage.Value use Value, aggregate, to_values
 from RattleLemmas.Options use IfSome
 from RattleLists.Cases use same_some
 from RattleLists.Elements use mapped_at
 from RattleLists.Members use in_map
+from RattlePlatform.Target use build_target
 from RattleSpecializer.Leaves use intrinsic_parts
 from RattleTables.Proofs.View use same_view
 from RattleTables.Table use IsIn
@@ -78,7 +78,7 @@ from std.Path use refl, sym, ◌∙◌, ◌≡◌
 
 -- ## Where the fields are
 
-mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ x86_64) where
+mod _ (declarations : Declarations) (for_x86 : declarations.target ≡ build_target) where
   mod _ (parts : Shape) (own : Concrete) (is_shape : IsShapeOf declarations parts own) where
     lies_at : (index offset : ℕ) → IsAt parts index offset → LiesAt declarations own index offset
     lies_at index _ (bytes, is_at, low) start _ found small =
@@ -130,7 +130,7 @@ has_first_sign layouts declarations shape parts own _ _ (stands, got) (_, (bytes
 first_has_sign :
     (declarations : Declarations) (own : Concrete) (first : Value) (rest : List Value)
     (sign : Maybe Bool)
-    → declarations.target ≡ x86_64
+    → declarations.target ≡ build_target
     → IsWellTyped declarations (aggregate own 0 (to_values (first ∷ rest)))
     → HasFirstSign declarations own sign
     → IsOfSign sign first

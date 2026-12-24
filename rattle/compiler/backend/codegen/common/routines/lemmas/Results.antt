@@ -19,10 +19,10 @@ from RattleLanguage.Bytes use digits
 from RattleLanguage.Layout.Scalars use scalar_layout
 from RattleLanguage.Proofs.Options use bind_found
 from RattleLanguage.Syntax use Ty, u128
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations
 from RattleLanguage.Value use Provenance, Value, no_provenance
 from RattleMemory.Memory use Memory
+from RattlePlatform.Target use build_target
 from RattleRoutines.Tree use result_bits, result_in
 from std.Bool use Bool, false, true
 from std.List use List
@@ -41,12 +41,12 @@ in_registers _ = true
 
 scalar_bits : (declarations : Declarations) (ty : Ty) (s : Registers)
     → let passing =
-        direct_returning (record declarations { target = x86_64 }) (Concrete.scalar ty) in
+        direct_returning (record declarations { target = build_target }) (Concrete.scalar ty) in
       (in_registers passing ≡ true) × (bits_by passing s ≡ result_bits ty s)
 scalar_bits _ (Ty.int u128) _ = (refl, refl)
 scalar_bits _ _ _ = (refl, refl)
 
-mod _ (setting : Setting) (is_x86 : setting.program.declarations.target ≡ x86_64)
+mod _ (setting : Setting) (is_x86 : setting.program.declarations.target ≡ build_target)
     (parameters : List Passing) (first last : Core) (s : Registers)
     (general : (last.register Rax ≡ s.general Regs.rax) × (last.register Rdx ≡ s.general Regs.rdx))
     (vector : last.xmm Xmm0 ≡ s.vector 0 % 2 ^ 64) where
@@ -72,7 +72,7 @@ mod _ (setting : Setting) (is_x86 : setting.program.declarations.target ≡ x86_
             first last)
   has_result Describes memory (Concrete.scalar ty) value found =
       let declarations = setting.program.declarations in
-      let (layout, has_layout, decodes) = bind_found (scalar_layout x86_64 ty) _ found in
+      let (layout, has_layout, decodes) = bind_found (scalar_layout build_target ty) _ found in
       let n = result_bits ty s in
       let passed =
         subst⁻¹ (λ it. (in_registers it ≡ true) × (bits_by it s ≡ n))

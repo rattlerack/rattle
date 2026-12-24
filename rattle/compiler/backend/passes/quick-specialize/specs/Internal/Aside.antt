@@ -12,7 +12,7 @@ from Rattle.specializer.types use
     code-Code as Code, lender-Lender as Lender, policy-exposed-Exposed as Exposed,
     session-run-Entry as Entry
 from RattleDenotation.Program use Program
-from RattleLanguage.Target use x86_64
+from RattlePlatform.Target use build_target
 from std.List use List
 from std.Option use Option, some as Some
 from std.Path use ◌≡◌
@@ -25,6 +25,6 @@ AreAside it found =
 abbrev pub AreKept : Lender → Core → List (Entry × Code) → Type 1
 AreKept lender it kept =
     (program : Program)
-    → program.declarations.target ≡ x86_64
+    → program.declarations.target ≡ build_target
     → HasLent lender program.declarations
     → AreVersions it program kept

@@ -17,8 +17,8 @@ from Rattle.to_mid.types use place-pieces-Cursor as Cursor, place-pieces-Leaf as
 from Rattle.x64_refinement.specs.Internal.Shapes use field_at
 from RattleLanguage.Bytes use in_range, range
 from RattleLanguage.Options use any, is_some, is_some as is_found
-from RattleLanguage.Target use x86_64
 from RattleLanguage.Types use Concrete, Declarations, Environment
+from RattlePlatform.Target use build_target
 from native.List use get_elem?, length
 from std.Bool use Bool, true
 from std.List use List, [], ◌∷◌
@@ -45,7 +45,7 @@ IsNear layouts shape offset = offset + size_of layouts shape ≤ largest_in_regi
 abbrev pub ForTypes : Layouts → ShapeId → (Claim : Declarations → Concrete → Type 0) → Type 0
 ForTypes layouts shape Claim =
     (program : Declarations) (environment : Environment) (ty : Concrete)
-    → program.target ≡ x86_64
+    → program.target ≡ build_target
     → AreSound (answers_of layouts) program environment (StandsFor layouts program)
     → StandsFor layouts program shape ty
     → Claim program ty
