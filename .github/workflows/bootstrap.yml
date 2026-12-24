@@ -175,13 +175,14 @@ jobs:
           retention-days: 5
           if-no-files-found: error
 
+  # The part `programs` proves the own theorems of the two programs whose verdicts these machines can't hold.
   theorems:
     needs: contracts
     if: ${{ !cancelled() && needs.contracts.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, programs]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -205,11 +206,30 @@ jobs:
         working-directory: src/rattle
         run: |
           zstd -dc "$GITHUB_WORKSPACE/contracts.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
-          python3 ../.github/bootstrap/split_proofs.py "$PART" 16 > "$RUNNER_TEMP/tests"
-          wc -l "$RUNNER_TEMP/tests"
-          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
-            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/tests" 2>&1 |
+          (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
+          if [ "$PART" = programs ]; then
+            split=(too-large) command=(build --output_groups=theorem)
+          else
+            split=(theorems "$PART" 16) command=(test)
+          fi
+          python3 ../.github/bootstrap/split_proofs.py "${split[@]}" | tee "$RUNNER_TEMP/names"
+          bazel "${command[@]}" --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
+            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
             tee "$GITHUB_WORKSPACE/theorems.log"
+          bazel shutdown
+          # Only what this part added goes on to the verdicts.
+          cd "$RUNNER_TEMP"
+          find cache -type f | sort | comm -13 had - > added
+          test -s added
+          tar -cf - -T added | zstd -3 -T0 -o "$GITHUB_WORKSPACE/theorems.tar.zst"
+          ls -l "$GITHUB_WORKSPACE/theorems.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theorems-${{ matrix.part }}
+          path: theorems.tar.zst
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
       - name: Say how it went
         if: always()
         run: |
@@ -220,6 +240,60 @@ jobs:
           name: logs-theorems-${{ matrix.part }}
           path: |
             theorems.log
+            profile.gz
+
+  # A verdict reads the theorems of all the crates below its program. Two of the compiler's need more memory than
+  # these machines have, so they are left to a larger one.
+  verdicts:
+    needs: theorems
+    if: ${{ !cancelled() && needs.theorems.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - uses: actions/download-artifact@v4
+        with:
+          name: contracts
+          path: caches/contracts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: theorems-*
+          path: caches
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Get the verdicts
+        working-directory: src/rattle
+        run: |
+          count=0
+          for cache in "$GITHUB_WORKSPACE"/caches/*/*.tar.zst; do
+            zstd -dc "$cache" | tar -C "$RUNNER_TEMP" -xf -
+            rm "$cache"
+            count=$((count + 1))
+          done
+          test "$count" = 18
+          python3 ../.github/bootstrap/split_proofs.py verdicts | tee "$RUNNER_TEMP/names"
+          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
+            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
+            tee "$GITHUB_WORKSPACE/verdicts.log"
+      - name: Say how it went
+        if: always()
+        run: |
+          { echo '```'; tail -n 30 verdicts.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo 'Not here, since they need more memory:'; (cd src/rattle && python3 ../.github/bootstrap/split_proofs.py too-large); } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-verdicts
+          path: |
+            verdicts.log
             profile.gz
 
   same-programs:

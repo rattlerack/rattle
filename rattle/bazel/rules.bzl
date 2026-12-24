@@ -197,9 +197,9 @@ def _prove(ctx, is_program):
     is_shared = not (is_program or ctx.attr.keeps_tests)
     return prove_crate(ctx, [dep[CrateInfo].interface for dep in ctx.attr.deps], _for_constants(ctx), is_shared)
 
-def _verdict(ctx, options, bodies, listed):
+def _verdict(ctx, proof, options, bodies, listed):
     interfaces = [dep[CrateInfo].interface for dep in ctx.attr.deps] if is_io_harness(ctx) else []
-    return prove_and_compile(ctx, _prove(ctx, is_program = True), options + if_io_tests(ctx, interfaces), bodies, interfaces + _profile(ctx), listed)
+    return prove_and_compile(ctx, proof, options + if_io_tests(ctx, interfaces), bodies, interfaces + _profile(ctx), listed)
 
 def _publish(ctx, linked):
     executable = ctx.actions.declare_file(ctx.label.name)
@@ -236,20 +236,22 @@ def _binary_impl(ctx):
     if foreign_info(ctx).shims:
         fail("a crate below this program calls foreign code, so the program needs `cc_deps = []`")
 
-    crate, listed, checks = _compile(ctx), [], []
+    crate, listed, checks, theorem = _compile(ctx), [], [], []
     if ctx.attr.proved:
+        proof = _prove(ctx, is_program = True)
+        theorem = [proof.theorem]
         checks = ctx.attr.with_tests[ProofInfo].checks
 
         # An IO harness with no test writes no list, so only the plain harness declares one. The two would be equal.
         if ctx.attr.axioms and not is_io_harness(ctx):
             listed.append(ctx.actions.declare_file(ctx.label.name + ".verdict.axioms"))
-        executable = _verdict(ctx, _level_options(ctx) + _runtime_options(ctx), _hints(ctx, crate), listed)
+        executable = _verdict(ctx, proof, _level_options(ctx) + _runtime_options(ctx), _hints(ctx, crate), listed)
     elif ctx.attr.o3:
         executable = _build_whole(ctx, crate)
     else:
         executable = _link(ctx, "link", "unproved", _unproved_objects(ctx, crate))
     published = _publish(ctx, executable)
-    return [crate, DefaultInfo(executable = published, files = depset([published] + listed)), OutputGroupInfo(_validation = checks)]
+    return [crate, DefaultInfo(executable = published, files = depset([published] + listed)), OutputGroupInfo(_validation = checks, theorem = theorem)]
 
 def _test_impl(ctx):
     files = [ctx.file._runner, ctx.executable.harness, ctx.executable.io_harness, ctx.attr.crate[CrateInfo].test_list]

@@ -2,15 +2,25 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""split_proofs.py PART PARTS: prints one part of the tests in //compiler:proved, a name on each line.
+"""Splits the tests in //compiler:proved over jobs. It prints a name on each line, and runs in the folder rattle/.
 
-PART counts from 1. The parts have every test once. Each is about as much work as the others, judged by the size of
-a crate's sources, specs and proofs. It runs in the folder rattle/.
+split_proofs.py theorems PART PARTS: one part of the theorem tests, counted from 1. The parts have each test once,
+and each is about as much work as the others, judged by the size of a crate's sources, specs and proofs.
+split_proofs.py verdicts: the verdict tests that fit a machine with 16 GB. A verdict reads the theorems of all the
+crates below its program, so it comes after them.
+split_proofs.py too-large: the programs whose verdicts don't fit.
 """
 
 import os
 import re
 import sys
+
+
+# The peak in GB of each verdict that a machine with 16 GB can't hold: a program's `proof_megabytes` is four fifths of it.
+TOO_LARGE = {
+    "//compiler/cli/rattle:rattle_verdict_test": 27,
+    "//compiler/cli/verified:verified_verdict_test": 21,
+}
 
 
 def suite():
@@ -41,12 +51,24 @@ def split(tests, count):
 
 
 def main():
-    part, count = int(sys.argv[1]), int(sys.argv[2])
     tests = suite()
-    parts = split(tests, count)
-    if len(tests) < 300 or sorted(sum(parts, [])) != sorted(set(tests)) or not all(parts):
-        sys.exit("error: the parts don't have each test of the suite once")
-    print("\n".join(parts[part - 1]))
+    verdicts = [it for it in tests if it.endswith("_verdict_test")]
+    theorems = [it for it in tests if it not in verdicts]
+    if len(set(tests)) != len(tests) or len(theorems) < 290 or not set(TOO_LARGE) < set(verdicts):
+        sys.exit("error: //compiler:proved doesn't have the tests that this script expects")
+
+    match sys.argv[1:]:
+        case ["theorems", part, count]:
+            parts = split(theorems, int(count))
+            if sorted(sum(parts, [])) != sorted(theorems) or not all(parts) or int(part) < 1:
+                sys.exit("error: the parts don't have each theorem test once")
+            print("\n".join(parts[int(part) - 1]))
+        case ["verdicts"]:
+            print("\n".join(it for it in verdicts if it not in TOO_LARGE))
+        case ["too-large"]:
+            print("\n".join(it.removesuffix("_verdict_test") for it in TOO_LARGE))
+        case _:
+            sys.exit(__doc__)
 
 
 if __name__ == "__main__":
