@@ -536,10 +536,14 @@ impl<'a> Arguments<'a> {
             .with_search_depth(self.search_depth, self.limits)
     }
 
+    /// Every step that writes an executable asks for this. The start code that the runtime picks and the file
+    /// that the linker writes are x86-64 Linux's, so another target has to choose its own before it has one here.
     pub fn runtime(&self) -> RuntimeConfig {
-        codegen::runtime_config()
-            .with_stack_size(self.stack_size)
-            .with_table_space(self.table_space)
+        match self.target {
+            BuildTarget::X64Linux => codegen::runtime_config()
+                .with_stack_size(self.stack_size)
+                .with_table_space(self.table_space),
+        }
     }
 
     pub fn features_of(&self, krate: &str) -> Vec<String> {
