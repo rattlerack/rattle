@@ -65,7 +65,7 @@ pub record Host (linked : Linked) (caller : Caller) : Type 1 where
   pub is_lent : Setting → Routine → List Value → Cpu chip.Registers → ℕ → Bool
   pub IsConstant : Provenance → Type 0
   pub setting : Setting
-  pub has_code : HasCode setting.image linked
+  pub has_code : HasCode chip.processor setting.image linked
   pub has_runtime : HasRuntime caller.executable linked setting
 
 mod _ {linked : Linked} {caller : Caller} (host : Host linked caller) where

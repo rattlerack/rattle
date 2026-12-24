@@ -12,7 +12,7 @@ from Rattle.assembler.specs.Loaded use IsLoaded, Linked, displace, sign_extend
 from Rattle.o3_refinement_tests.specs.Lemmas.Written.Listing use are_listed, does, names
 from Rattle.o3_refinement_tests.specs.Measure use wrapper
 from Rattle.object.specs.Code use little_endian
-from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Instructions use
     Alu, And, Bits64, Call, Cmp, Imm, JumpIf, Lea, Less, LoadAddress, Mem, Mov, NotEqual, R10, R15,
     Rax, Rbp, Rdi, Reg, Relative, Ret, Rsi, Rsp, Store, Sub
@@ -50,7 +50,7 @@ goes_ahead : (from by : ℕ) → from < 2 ^ 47 → by < 256 → displace from by
 unfolding sign_extend
 goes_ahead _ _ is_low is_near = grind_qf only (is_low, is_near)
 
-mod _ (linked : Linked) (base : ℕ) (id : FunctionId)
+mod _ (linked : Linked) (is_x86 : linked.processor ≡ X86_64) (base : ℕ) (id : FunctionId)
     (loaded : IsLoaded linked base (wrapper id)) where
   is_inside : (linked.start ≤ base) × (base + 97 ≤ linked.end)
   is_inside = loaded.is_inside
@@ -69,7 +69,7 @@ mod _ (linked : Linked) (base : ℕ) (id : FunctionId)
   has_wrapper =
       let abort = Symbol.Runtime Runtime.Overflow in
       let i0 =
-        are_listed placement base [ does (Store Bits64 (below Rsp 8) Rbp),
+        are_listed placement is_x86 base [ does (Store Bits64 (below Rsp 8) Rbp),
             does (Lea Rbp (below Rsp 8)), does (Lea Rsp (below Rbp 16)),
             does (Alu Cmp Rsp (Reg R15)), names (JumpIf Less) abort, does (Mov Rax (Reg R10)),
             does (Mov Rsi (Mem (below Rax 16))), does (Alu Cmp Rsi (small 0)),

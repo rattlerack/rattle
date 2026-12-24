@@ -4,7 +4,7 @@
 -- The image has the linked bytes, and the pool among them.
 
 from Prim.Native.Nat use suc, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from Rattle.assembler.specs.Follows use HasCode
+from Rattle.assembler.specs.Follows use HoldsText
 from Rattle.assembler.specs.Lemmas.Detours use length-linked_bytes, width-through
 from Rattle.assembler.specs.Loaded use Detours, HasText, Linked, linked_bytes
 from Rattle.o3_bytes.specs.Internal use HasBytes
@@ -67,7 +67,7 @@ mod _ {lines : List Line} {constants : List ℕ} {code : Code}
           (end_is_inside, ends_in_piece k _ (get_elem?-eq-get_or code.relocations default inside))
 
     pub has_bytes : (image : Image)
-        → HasCode image linked
+        → HoldsText image linked
         → HasText linked.text entry bytes
         → HasBytes image entry bytes
     has_bytes image has_code has_text = record {

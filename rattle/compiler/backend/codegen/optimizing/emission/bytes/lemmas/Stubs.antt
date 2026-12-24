@@ -4,7 +4,7 @@
 -- What the processor does at a stub, and on the way through one.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌
-from Rattle.assembler.specs.Follows use HasCode
+from Rattle.assembler.specs.Follows use HoldsText
 from Rattle.assembler.specs.Lemmas.Appends use split_text
 from Rattle.assembler.specs.Lemmas.Symbols use lands, lands_far
 from Rattle.assembler.specs.Loaded use HasStub, HasText, Linked, displace, rotate_right
@@ -162,7 +162,7 @@ abbrev changing : (r next : ℕ) (change : ℕ → ℕ) → Core → Option Stat
 changing r next change core = some (at next (set_gpr core r (change (core.gpr r))))
 
 mod _ {host : Host} (image : Image) (linked : Linked) (version : IsVersion3 host)
-    (has_code : HasCode image linked) where
+    (has_code : HoldsText image linked) where
   comes_later : {rights : Rights} {Middle Then : Cpu Registers → Type 0} {cpu : Cpu Registers}
       → Comes host image rights Middle cpu
       → ((later : Cpu Registers) → Middle later → Comes host image rights Then later)
