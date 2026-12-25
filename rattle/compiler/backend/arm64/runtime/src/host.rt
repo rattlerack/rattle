@@ -76,7 +76,7 @@ pub enum Kind {
 const ERROR_SLOT: u32 = 0;
 
 /// The slot of `_exit`, which ends a process.
-pub const EXIT_SLOT: u32 = 8;
+pub const EXIT_SLOT: u8 = 8;
 
 /// Each function's slot in `calls::IMPORTS`, where the runtime's own come first, and how its result says that it failed.
 fn slot_of(host: Host) -> (u32, Kind)
@@ -197,13 +197,21 @@ fn call_slot(asm: &mut Assembler, slot: u32)
     ensures appends { Appends asm.old asm.new (spec.CallsSlot slot) }
     ensures settles { SettlesWithin asm.old asm.new 4 }
 {
-    let bytes = bytes_of(&[0x9000_0010, 0x9100_0210, 0xF940_0210 + slot * 1024, 0xD63F_0200]);
+    asm.append(&through_table(slot, 0xD63F_0200));
+}
+
+/// `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]`, and then `last`, which may call or jump to X16.
+pub fn through_table(slot: u32, last: u32) -> Code
+    requires { slot < 4096 }
+    ensures { result ≡ spec.through_table slot last }
+{
+    let bytes = bytes_of(&[0x9000_0010, 0x9100_0210, 0xF940_0210 + slot * 1024, last]);
     let table = Symbol::Marker(Marker::LocalsEnd);
     let relocations = vec![
         Relocation::new(0, Field::PageHigh(16), table),
         Relocation::new(4, Field::PageLow(16), table),
     ];
-    asm.append(&Code::new(bytes, relocations));
+    Code::new(bytes, relocations)
 }
 
 /// Appends words that the runtime's code can't say in its own instructions.
@@ -276,14 +284,13 @@ const LEAVE: &[u32] = &[
 
 /// The routine through which a program calls one of the functions of `calls::CALLS`, which is in `slot`. `fixed` is how
 /// many arguments come before C's `...`, or 0 if it has none.
-pub fn routine(slot: u32, fixed: u32, answer: Answer) -> Code
-    requires { slot < 4096 }
+pub fn routine(slot: u8, fixed: u32, answer: Answer) -> Code
     ensures { MeetsOn Aarch64 result (spec.ForeignCode slot fixed answer) }
 {
     let mut asm = Assembler::for_processor(Processor::Aarch64);
     raw(&mut asm, ENTER);
     after_fixed(&mut asm, fixed);
-    call_slot(&mut asm, slot);
+    call_slot(&mut asm, slot as u32);
     foreign_answer(&mut asm, answer);
     raw(&mut asm, LEAVE);
     asm.finish_short()

@@ -18,7 +18,7 @@ ghost { from Rattle.arm64_macho.types use Placed };
 use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u32_at, u64_at};
 use base::{ItemId, Name};
 use object::{
-    Code, Contents, Data, Declaration, Definition, Field, Marker, Object, Relocation, Symbol,
+    Code, Contents, Data, Declaration, Definition, Object, Symbol,
 };
 use pool::Pool;
 
@@ -125,17 +125,10 @@ fn stubs(names: &[&str]) -> Result<Object, Error> {
 }
 
 /// `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]; br x16`
-fn stub(slot: u32) -> Code {
-    let mut bytes = Vec::new();
-    for word in [0x9000_0010, 0x9100_0210, 0xF940_0210 | slot << 10, 0xD61F_0200] {
-        bytes.extend_from_slice(&word.to_le_bytes());
-    }
-    let table = Symbol::Marker(Marker::LocalsEnd);
-    let relocations = vec![
-        Relocation::new(0, Field::PageHigh(16), table),
-        Relocation::new(4, Field::PageLow(16), table),
-    ];
-    Code::new(bytes, relocations)
+fn stub(slot: u32) -> Code
+    requires { slot < 4096 }
+{
+    arm64_runtime::through_table(slot, 0xD61F_0200)
 }
 
 fn check_alignments(objects: &[Object]) -> Result<(), Error> {

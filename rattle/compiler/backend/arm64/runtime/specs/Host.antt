@@ -24,15 +24,19 @@ words list = record { bytes = code_bytes list; relocations = [] }
 abbrev pub Words : List ℕ → Fragment
 Words list = Contains (words list)
 
--- `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]; blr x16`, where the table is at `LocalsEnd`.
-abbrev pub table_call : (slot : ℕ) → Code
-table_call slot = record {
-  bytes = code_bytes [ 0x9000_0010, 0x9100_0210, 0xF940_0210 + slot * 1024, 0xD63F_0200 ];
+-- `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]`, where the table is at `LocalsEnd`, and then `last`.
+abbrev pub through_table : (slot last : ℕ) → Code
+through_table slot last = record {
+  bytes = code_bytes [ 0x9000_0010, 0x9100_0210, 0xF940_0210 + slot * 1024, last ];
   relocations = [
     record { offset = 0; field = PageHigh 16; target = Symbols.Marker LocalsEnd },
     record { offset = 4; field = PageLow 16; target = Symbols.Marker LocalsEnd }
   ];
 }
+
+-- With `blr x16`.
+abbrev pub table_call : (slot : ℕ) → Code
+table_call slot = through_table slot 0xD63F_0200
 
 abbrev pub CallsSlot : (slot : ℕ) → Fragment
 CallsSlot slot = Contains (table_call slot)

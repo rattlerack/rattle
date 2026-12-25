@@ -1,0 +1,28 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What appending some A64 words does to a draft.
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌≤◌
+from Rattle.assembler.specs.Arm64 use code_bytes
+from Rattle.assembler.specs.Assembler use Draft, size_of, units_in
+from Rattle.assembler.specs.Labels use Settles, SettlesWithin
+from Rattle.assembler.specs.Lemmas.Arm64 use length-code_bytes, length-words
+from Rattle.object.specs.Processor use IsWhole
+from Rattle.object.types use Aarch64, processor-Processor as Processor
+from native.List use length
+from std.List use List
+from std.Path use subst, sym, ◌≡◌
+
+pub are_whole : {p : Processor} (words : List ℕ) → p ≡ Aarch64 → IsWhole p (length (code_bytes words))
+are_whole words is_arm = subst (λ p. IsWhole p (length (code_bytes words))) (sym is_arm) (length-code_bytes words)
+
+pub settles_words : {old new : Draft} (words : List ℕ)
+    → old.processor ≡ Aarch64
+    → new.processor ≡ old.processor
+    → Settles old new
+    → length new.code.bytes ≡ length old.code.bytes + length (code_bytes words)
+    → SettlesWithin old new (length words)
+unfolding units_in
+settles_words {old} {new} words is_arm same settles grows =
+    (settles, (same, rw (same, is_arm, grows, length-words words) omega))

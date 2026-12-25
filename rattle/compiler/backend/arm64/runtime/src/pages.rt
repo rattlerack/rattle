@@ -3,6 +3,9 @@
 
 //! Mapping, unmapping and remapping memory. What follows from macOS's ways is as in roscopeco's port of Rattle to it.
 
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
 use crate::host::{self, Host};
 use crate::thread::make_room;
 use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs, Ret, Store};
@@ -78,7 +81,10 @@ pub fn remap() -> Code {
 /// aligned, the same request made longer by the excess is. macOS would put it above, so this asks for the place just
 /// below the lowest mapping so far, from `TOP` down. That is only a hint: macOS never puts a mapping over another,
 /// and goes elsewhere if the place is taken. Threads may race to note the lowest, which only changes the hint.
-pub fn call_mmap(asm: &mut Assembler) {
+pub fn call_mmap(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 1024 }
+{
     let anywhere = asm.new_label();
     let to_anywhere = anywhere.label();
     let asked = asm.new_label();

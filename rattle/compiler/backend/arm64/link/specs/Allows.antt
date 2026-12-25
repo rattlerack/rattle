@@ -14,4 +14,5 @@ allowances = [
   ("Error::impl-Drop::drop", fallible_allocations),
   ("bounds", unrestricted),
   ("link", unrestricted),
+  ("stubs", unrestricted),
 ]

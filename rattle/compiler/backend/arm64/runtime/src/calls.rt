@@ -89,7 +89,7 @@ pub const IMPORTS: &[&str] = &[
 
 /// Each has the name that a program calls it by, its function's slot, how many arguments come before C's `...` (0 if
 /// it has none), and what its result is.
-pub const CALLS: &[(&str, u32, u32, Answer)] = &[
+pub const CALLS: &[(&str, u8, u32, Answer)] = &[
     ("read", 15, 0, Answer::Long),
     ("write", 16, 0, Answer::Long),
     ("pread", 17, 0, Answer::Long),

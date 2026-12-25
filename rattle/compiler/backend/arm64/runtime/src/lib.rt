@@ -7,6 +7,8 @@
 //! The runtime over macOS's library, on arm64. It gives a program what Linux's gives: the same symbols, with the same
 //! meaning for the code that calls them. No theorem covers it yet.
 
+ghost { from Rattle.runtime.specs.Routines use AreFew };
+
 mod calls;
 mod host;
 mod pages;
@@ -21,6 +23,7 @@ use assembler::Assembler;
 use base::{ItemId, Name};
 pub use calls::IMPORTS;
 use host::{Answer, EXIT_SLOT, Host};
+pub use host::through_table;
 use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use runtime::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_bytes};
 
@@ -34,7 +37,10 @@ pub fn object(
     fills: &Fills,
     defaults: RuntimeConfig,
     reserve: u32,
-) -> Option<Object> {
+) -> Option<Object>
+    requires fits { reserve < 2 ^ 31 }
+    requires few { AreFew fills.now.ids fills.now.holes }
+{
     let (stack, tables) = (defaults.stack_size(), table_bytes(defaults.table_space()));
     let reserve = reserve as i32;
     let start = start::start(main.symbol(), stack, tables, reserve, fills)?;
@@ -77,7 +83,7 @@ pub fn system_call_names() -> Vec<String> {
 }
 
 /// A program's `exit` is `_exit`, which runs nothing first, as Linux's `exit_group` doesn't.
-fn system_call(name: &str, slot: u32, fixed: u32, answer: Answer) -> Definition {
+fn system_call(name: &str, slot: u8, fixed: u32, answer: Answer) -> Definition {
     let symbol = Runtime::SystemCall(ItemId::root(name));
     routine(symbol, &format!("_{name}"), host::routine(slot, fixed, answer))
 }

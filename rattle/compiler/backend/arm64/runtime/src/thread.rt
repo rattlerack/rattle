@@ -4,6 +4,9 @@
 //! Threads, which macOS starts as C code, each on a stack of its own at SP. A thread's region is as on Linux: the
 //! program's stack and the thread locals. This follows roscopeco's port of Rattle to macOS.
 
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
 use crate::host::{self, Host};
 use crate::pages;
 use assembler::AluOp::{Add, Cmp, Sub};
@@ -85,7 +88,10 @@ pub fn spawn(reserve: i32) -> Code {
 
 /// Puts in `rax` a region whose size is in `rsi`, or an error. It may come from a slot if the stack's size in `rdx` is
 /// the default, in `r9`.
-fn find_region(asm: &mut Assembler) {
+fn find_region(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 3072 }
+{
     let fresh = asm.new_label();
     let to_fresh = fresh.label();
     let taken = asm.new_label();
@@ -110,7 +116,10 @@ fn find_region(asm: &mut Assembler) {
     asm.bind(found);
 }
 
-fn run_child(asm: &mut Assembler, reserve: i32) {
+fn run_child(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 6144 }
+{
     asm.emit(Mov(Rbx, Reg(Rdx)));
     enter_region(asm, reserve);
 
@@ -125,7 +134,10 @@ fn run_child(asm: &mut Assembler, reserve: i32) {
 
 /// The thread gives up its region, and doesn't touch it again before it exits. macOS's functions run on the stack at SP,
 /// which isn't in the region.
-fn end_child(asm: &mut Assembler, reserve: i32) {
+fn end_child(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 5120 }
+{
     let not_left = asm.new_label();
     let to_not_left = not_left.label();
     let gone = asm.new_label();
@@ -147,7 +159,10 @@ fn end_child(asm: &mut Assembler, reserve: i32) {
 }
 
 /// Unmaps a region whose stack ends at `rsi`.
-fn unmap(asm: &mut Assembler, region: Register) {
+fn unmap(asm: &mut Assembler, region: Register)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 1024 }
+{
     asm.emit(Mov(Rdi, Reg(region)));
     load_locals_size(asm);
     asm.emit(Alu(Add, Rsi, Reg(Rcx)));
@@ -156,14 +171,23 @@ fn unmap(asm: &mut Assembler, region: Register) {
 }
 
 /// Unmaps what the slots hold. After a refusal, that may leave room to ask again.
-pub fn make_room(asm: &mut Assembler, reserve: i32) {
-    for slot in [slots::FIRST, slots::SECOND] {
-        let done = asm.new_label();
-        let to_done = done.label();
-        slots::take(asm, slot, Rdi);
-        asm.jump(JumpIf(Condition::Equal), to_done);
-        slots::find_size(asm, reserve);
-        host::call(asm, Host::Unmap);
-        asm.bind(done);
-    }
+pub fn make_room(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 6144 }
+{
+    release(asm, slots::FIRST, reserve);
+    release(asm, slots::SECOND, reserve);
+}
+
+fn release(asm: &mut Assembler, slot: i32, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 3072 }
+{
+    let done = asm.new_label();
+    let to_done = done.label();
+    slots::take(asm, slot, Rdi);
+    asm.jump(JumpIf(Condition::Equal), to_done);
+    slots::find_size(asm, reserve);
+    host::call(asm, Host::Unmap);
+    asm.bind(done);
 }
