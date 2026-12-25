@@ -18,6 +18,8 @@ on:
 
       program:
         description: Bazel's name of a program whose output to keep, or nothing
+      mac:
+        description: Programs to build for macOS, by their Bazel names without the slashes, or nothing
 
 permissions:
   contents: read
@@ -97,3 +99,42 @@ jobs:
           path: |
             tests.log
             output
+
+  mac:
+    if: ${{ inputs.mac != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILT_RUN: ${{ inputs.built_run }}
+      PROGRAMS: ${{ inputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "$BUILT_RUN" -R "$GITHUB_REPOSITORY" -n built-from -D built && sha256sum built/*
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Build the compiler, and the programs with it
+        working-directory: src/rattle
+        run: |
+          set -o pipefail
+          {
+            bazel build --define checked=off --run_validations=false --curses=no --show_progress_rate_limit=60 //compiler/cli/bootstrap
+            install -D "$(bazel cquery --define checked=off --output=files //compiler/cli/bootstrap 2> /dev/null | head -n 1)" ../../new/bootstrap
+            ../.github/mac.sh "$PWD/../../new/bootstrap" "$PWD/../../mac" $PROGRAMS
+          } 2>&1 | tee ../../tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac
+          path: |
+            tests.log
+            mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-bootstrap
+          path: new

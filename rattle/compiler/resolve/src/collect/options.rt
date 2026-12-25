@@ -46,10 +46,10 @@ impl Edition {
         }
     }
 
-    /// The edition fixes these, so a new compiler never makes an old crate claim another target.
+    /// A crate that names no target may be built for each. Whether it is proved there, its proofs for that target say.
     fn default_targets(self) -> Vec<BuildTarget> {
         match self {
-            Edition::Year2026 => vec![BuildTarget::X64Linux],
+            Edition::Year2026 => vec![BuildTarget::X64Linux, BuildTarget::Arm64Macos],
         }
     }
 }

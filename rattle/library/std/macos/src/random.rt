@@ -1,0 +1,21 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+
+//! Random bytes from macOS's entropy source. Asking for them is a call, so it needs an unconfined function or `io`
+//! clauses.
+
+use crate::os::macos;
+
+/// The most that `getentropy` gives at once.
+const MOST_BYTES: usize = 256;
+
+/// Fills `buffer` with random bytes, and says whether it did. It is false if macOS refuses, or the buffer holds more
+/// than 256 bytes.
+#[partial]
+#[unconfined]
+pub fn fill_ready(buffer: &mut [u8]) -> bool
+    requires { 0 < length buffer.old }
+{
+    let size = buffer.len();
+    size <= MOST_BYTES && macos::getentropy(Some(buffer), size) == 0
+}

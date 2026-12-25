@@ -174,9 +174,9 @@ require_plain_files() {
   done
 }
 
-# step COMPILER FOLDER CRATE STEP ARGUMENT..
+# step COMPILER FOLDER CRATE STEP ARGUMENT.. It is for this machine, unless $TARGET names another target.
 step() {
-  ${RUN_UNDER:-} "$1" "$4" --library-crates core,os,access,heap,global,alloc,std \
+  ${RUN_UNDER:-} "$1" "$4" ${TARGET:+--target "$TARGET"} --library-crates core,os,access,heap,global,alloc,std \
     --crate-name "$(name "$3")" --output "$2/$(name "$3").$4" "${@:5}"
 }
 
