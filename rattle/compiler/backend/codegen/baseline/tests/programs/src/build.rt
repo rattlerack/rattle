@@ -118,7 +118,7 @@ pub fn macos_executable(program: &Program) -> Result<Vec<u8>, Unbuilt> {
         byte_routines(Processor::Aarch64),
         code,
     ];
-    match arm64_link::link(objects, "program", &Pool::new(1)) {
+    match arm64_link::link(objects, "program", None, &Pool::new(1)) {
         Ok(file) => Ok(file),
         Err(error) => Err(Unbuilt::LinkForMacos(error)),
     }

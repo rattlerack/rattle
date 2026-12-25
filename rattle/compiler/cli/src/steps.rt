@@ -209,7 +209,7 @@ pub fn link_inputs(
 ) -> Result<(), String> {
     if let Some(path) = arguments.image {
         if let BuildTarget::Arm64Macos = arguments.target {
-            return Err(String::from("error: a program for aarch64-macos can't have an `--image`"));
+            return link_beside(arguments, path, stored::load_whole(inputs, pool)?, pool);
         }
         return link_hosted(arguments, path, stored::load_whole(inputs, pool)?, pool);
     }
@@ -221,11 +221,7 @@ pub fn link_inputs(
 
     let (limits, config) = (arguments.limits, arguments.runtime());
     if let BuildTarget::Arm64Macos = arguments.target {
-        let name = arguments.crate_name;
-        let program = codegen::link_for_macos(needed, name, name, limits, config, pool).map_err(
-            |error| link_error(arguments, &error),
-        )?;
-        return disk::write_executable(arguments.output, &Rope::from_vec(program));
+        return link_for_macos(arguments, needed, None, pool);
     }
     let program = codegen::link_program(needed, arguments.crate_name, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
@@ -234,6 +230,41 @@ pub fn link_inputs(
     let outcome = disk::write_executable(arguments.output, &program);
     parallel::leave(pool, program.into_runs());
     outcome
+}
+
+#[unconfined]
+fn link_for_macos(
+    arguments: &Arguments<'_>,
+    needed: Vec<Object>,
+    foreign: Option<&arm64_link::Foreign<'_>>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let (name, limits, config) = (arguments.crate_name, arguments.limits, arguments.runtime());
+    let program = codegen::link_for_macos(needed, name, name, foreign, limits, config, pool).map_err(
+        |error| link_error(arguments, &error),
+    )?;
+    disk::write_executable(arguments.output, &Rope::from_vec(program))
+}
+
+/// Links a program for macOS that calls the functions of a library. It is found by the path in its own header.
+#[unconfined]
+fn link_beside(
+    arguments: &Arguments<'_>,
+    path: &str,
+    objects: Vec<Object>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let image = disk::read(path)?;
+    let Some(library) = arm64_link::library_path(&image) else {
+        return Err(format!("error: {path} isn't a library of macOS's for arm64"));
+    };
+    let (objects, names) = arm64_adapters::add(objects, arguments.limits).map_err(
+        |error| format!("error: {}", messages::macos_adapter_error(&error)),
+    )?;
+    let main = ItemId::root(arguments.crate_name).child("main");
+    let needed = pruned(objects, vec![main], pool);
+    let names = names.iter().map(|name| name.as_str()).collect();
+    link_for_macos(arguments, needed, Some(&arm64_link::Foreign { library, names }), pool)
 }
 
 pub fn check_needs_no_image(objects: &[Object]) -> Result<(), String> {

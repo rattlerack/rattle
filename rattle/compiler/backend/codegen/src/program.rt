@@ -116,11 +116,13 @@ pub(crate) fn link_calling(
     linked.map_err(|error| BuildError::Link(error))
 }
 
-/// Like [`link_program`], for macOS on arm64. `name` is the program's, for its signature.
+/// Like [`link_program`], for macOS on arm64, which may call these foreign functions. `name` is the
+/// program's, for its signature.
 pub fn link_for_macos(
     mut objects: Vec<Object>,
     main_crate: &str,
     name: &str,
+    foreign: Option<&arm64_link::Foreign<'_>>,
     limits: CompilationConfig,
     config: RuntimeConfig,
     pool: &Pool,
@@ -132,7 +134,7 @@ pub fn link_for_macos(
     objects.push(arm64_runtime::object(main, &calls, &fills, config, reserve));
     objects.push(tables::object(Processor::Aarch64, limits));
     objects.push(byte_routines(Processor::Aarch64));
-    arm64_link::link(objects, name, pool).map_err(|error| BuildError::MacosLink(error))
+    arm64_link::link(objects, name, foreign, pool).map_err(|error| BuildError::MacosLink(error))
 }
 
 /// Like [`link_program`], for a program that libc starts. `objects` has its image's stubs too. A

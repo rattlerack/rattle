@@ -1,0 +1,128 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Adapters from our calling convention to C's on macOS and arm64, which the link writes for each foreign function that a
+//! program calls. They are those of roscopeco's port of Rattle to macOS. The runtime starts the program and ends its
+//! threads itself there, so C calls none of its code.
+//!
+//! This crate has no spec, and no theorem covers what it makes.
+
+#![targets("x86_64-linux")]
+#![total]
+#![never_panics]
+
+mod classes;
+mod code;
+mod plan;
+
+use base::Name;
+use foreign::{Crossing, Role};
+use layout::{ItemMap, Types};
+use limits::CompilationConfig;
+use mir::PackedDeclaration;
+use object::{Contents, Declaration, Definition, Object, Symbol, foreign_id};
+use plan::Plan;
+
+#[derive(Debug, Drop)]
+pub enum Error {
+    /// This function's values take more than `MAX_TYPE_BYTES` together, or C can't pass one.
+    TooLarge(Name),
+    /// C may call this function, as an export or through a pointer.
+    CalledBack(Name),
+}
+
+/// Adds an object of adapters, and gives the names of the functions that they call.
+#[partial]
+pub fn add(objects: Vec<Object>, limits: CompilationConfig) -> Result<(Vec<Object>, Vec<Name>), Error> {
+    let items = declared_items(&objects, limits);
+    let mut types = Types::new(&items);
+    let (mut adapters, mut imports, mut names) = (Vec::new(), Vec::new(), Vec::new());
+    for crossing in crossings(&objects) {
+        match crossing.role() {
+            Role::Entry => {
+                let name = crossing.symbol().unwrap_or(crossing.name()).clone();
+                return Err(Error::CalledBack(name));
+            }
+            Role::ThreadEnd => continue,
+            Role::Import | Role::ShimImport | Role::CallOfPointer => {}
+        }
+        match adapter(&mut types, &crossing) {
+            Some(adapter) => adapters.push(adapter),
+            None => return Err(Error::TooLarge(crossing.name().clone())),
+        }
+        if let Role::Import | Role::ShimImport = crossing.role()
+            && let Some(name) = crossing.symbol()
+            && !names.contains(name)
+        {
+            imports.push(Declaration::foreign(name.as_str()));
+            names.push(name.clone());
+        }
+    }
+
+    // An object has to declare all that it refers to, and any may refer to an adapter.
+    let mut shared = Vec::new();
+    for definition in &adapters {
+        shared.push(definition.declaration().clone());
+    }
+    let mut linked = Vec::new();
+    for object in objects {
+        let mut declared = object.imports().to_vec();
+        declared.append(&mut shared.clone());
+        linked.push(Object::from_batches(object.into_batches(), declared));
+    }
+    linked.push(Object::new(adapters, imports));
+    Ok((linked, names))
+}
+
+#[partial]
+fn adapter(types: &mut Types<'_>, crossing: &Crossing) -> Option<Definition> {
+    let plan = Plan::new(types, crossing)?;
+    let callee = match crossing.role() {
+        Role::Import | Role::ShimImport => Some(foreign_id(crossing.symbol()?.as_str())),
+        _ => None,
+    };
+    let name = foreign::adapter_name(crossing.name().as_str());
+    let code = code::call(&plan, callee)?;
+    Some(Definition::new(Declaration::foreign(name.as_str()), Contents::Code(code)))
+}
+
+fn crossings(objects: &[Object]) -> Vec<Crossing> {
+    let mut found = Vec::new();
+    for definition in definitions(objects) {
+        if let Symbol::Static(id) = definition.symbol()
+            && let Contents::Constant(data) = definition.contents()
+            && let Some(first) = data.bytes().runs().first()
+            && Crossing::is_in(id, first.parts().0)
+            && let Some(crossing) = Crossing::from_bytes(&data.bytes().to_vec())
+        {
+            found.push(crossing);
+        }
+    }
+    found
+}
+
+/// A type's or an impl's declaration is the interface of its recipe.
+fn declared_items(objects: &[Object], limits: CompilationConfig) -> ItemMap {
+    let mut items = ItemMap::new(limits);
+    for definition in definitions(objects) {
+        let interface = definition.declaration().interface();
+        if let Symbol::Recipe(id) = definition.symbol()
+            && let Ok(packed) = encoding::from_bytes::<PackedDeclaration>(interface)
+        {
+            items.insert(id, &packed.get());
+        }
+    }
+    items
+}
+
+fn definitions(objects: &[Object]) -> Vec<&Definition> {
+    let mut all = Vec::new();
+    for object in objects {
+        for batch in object.batches() {
+            for definition in batch.definitions() {
+                all.push(definition);
+            }
+        }
+    }
+    all
+}

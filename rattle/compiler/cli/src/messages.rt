@@ -141,6 +141,19 @@ pub fn adapter_error(error: &adapters::Error) -> String {
     )
 }
 
+pub fn macos_adapter_error(error: &arm64_adapters::Error) -> String {
+    use arm64_adapters::Error;
+
+    match error {
+        Error::TooLarge(name) =>
+            format!("a value that `{}` passes to foreign code is too large", name.as_str()),
+        Error::CalledBack(name) => format!(
+            "foreign code may call `{}`, which a program for aarch64-macos can't have yet",
+            name.as_str()
+        ),
+    }
+}
+
 pub fn export_error(error: &hosted::ExportError) -> String {
     use hosted::ExportError;
 

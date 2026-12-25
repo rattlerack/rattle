@@ -14,9 +14,11 @@
 ghost { use Rattle.arm64_macho.specs as macho };
 ghost { from Rattle.arm64_macho.types use Placed };
 
-use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u64_at};
+use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u32_at, u64_at};
 use base::{ItemId, Name};
-use object::{Code, Contents, Data, Declaration, Definition, Object, Symbol};
+use object::{
+    Code, Contents, Data, Declaration, Definition, Field, Marker, Object, Relocation, Symbol,
+};
 use pool::Pool;
 
 /// A call reaches this far, unless it has a stub.
@@ -31,10 +33,25 @@ pub enum Error {
     TooLarge,
 }
 
+/// Functions of another library, which macOS's loader finds at this path.
+#[derive(Drop)]
+pub struct Foreign<'a> {
+    pub library: &'a str,
+    pub names: Vec<&'a str>,
+}
+
 /// Makes an executable that starts at `Runtime::Start`. `name` goes in its signature.
-pub fn link(objects: Vec<Object>, name: &str, pool: &Pool) -> Result<Vec<u8>, Error> {
+pub fn link(
+    objects: Vec<Object>,
+    name: &str,
+    foreign: Option<&Foreign<'_>>,
+    pool: &Pool,
+) -> Result<Vec<u8>, Error> {
     check_alignments(&objects)?;
     let mut objects = objects;
+    if let Some(foreign) = foreign {
+        objects.push(stubs(&foreign.names)?);
+    }
     let [text, variables, _] = bounds(&objects, pool)?;
     if variables - text >= FARTHEST_CALL {
         objects = objects.into_iter().map(|it| with_stubs(it)).collect();
@@ -50,7 +67,12 @@ pub fn link(objects: Vec<Object>, name: &str, pool: &Pool) -> Result<Vec<u8>, Er
         Ok(program) => program.to_vec(),
         Err(error) => return Err(Error::Link(error)),
     };
-    made_of(&program, name, arm64_runtime::IMPORTS, None, &[]).ok_or(Error::TooLarge)
+    let imports = arm64_runtime::IMPORTS;
+    let made = match foreign {
+        Some(it) => made_of(&program, name, imports, Some(it.library), &it.names),
+        None => made_of(&program, name, imports, None, &[]),
+    };
+    made.ok_or(Error::TooLarge)
 }
 
 fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {
@@ -86,6 +108,33 @@ fn filler(constants: u64, code: u64, zeros: u64) -> Object {
 /// No program's item has such a name.
 fn unused(symbol: Symbol, contents: Contents) -> Definition {
     Definition::new(Declaration::new(symbol, Name::new("-unused"), Vec::new()), contents)
+}
+
+/// The table that macOS's loader fills in has these functions after macOS's own, and ends where a load reaches.
+fn stubs(names: &[&str]) -> Result<Object, Error> {
+    let mut stubs = Vec::new();
+    for (index, name) in names.iter().enumerate() {
+        let slot = arm64_runtime::IMPORTS.len() + index;
+        if slot >= 4096 {
+            return Err(Error::TooLarge);
+        }
+        stubs.push(Definition::new(Declaration::foreign(name), Contents::Code(stub(slot as u32))));
+    }
+    Ok(Object::new(stubs, Vec::new()))
+}
+
+/// `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]; br x16`
+fn stub(slot: u32) -> Code {
+    let mut bytes = Vec::new();
+    for word in [0x9000_0010, 0x9100_0210, 0xF940_0210 | slot << 10, 0xD61F_0200] {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    let table = Symbol::Marker(Marker::LocalsEnd);
+    let relocations = vec![
+        Relocation::new(0, Field::PageHigh(16), table),
+        Relocation::new(4, Field::PageLow(16), table),
+    ];
+    Code::new(bytes, relocations)
 }
 
 fn check_alignments(objects: &[Object]) -> Result<(), Error> {
@@ -165,6 +214,27 @@ pub fn made_of(
         name,
     };
     arm64_macho::write(&image)
+}
+
+/// The path that a library's own header says that macOS's loader finds it at, if it is a library for arm64.
+pub fn library_path(file: &[u8]) -> Option<&str> {
+    if u32_at(file, 0)? != 0xFEED_FACF || u32_at(file, 4)? != 0x0100_000C || u32_at(file, 12)? != 6 {
+        return None;
+    }
+    let (count, mut at) = (u32_at(file, 16)?, 32usize);
+    for _ in 0..count {
+        let (command, size) = (u32_at(file, at)?, u32_at(file, at.checked_add(4)?)?);
+        if command == 0xD {
+            // `LC_ID_DYLIB`: where its name starts, from the command's start.
+            let start = at.checked_add(usize::try_from(u32_at(file, at.checked_add(8)?)?).ok()?)?;
+            let end = at.checked_add(usize::try_from(size).ok()?)?;
+            let name = file.get(start..end)?;
+            let length = name.iter().position(|&byte| byte == 0)?;
+            return std::str::from_utf8(name.get(..length)?).ok();
+        }
+        at = at.checked_add(usize::try_from(size).ok()?)?;
+    }
+    None
 }
 
 /// A segment that starts at a page in the file and in memory, with no more bytes than memory.
