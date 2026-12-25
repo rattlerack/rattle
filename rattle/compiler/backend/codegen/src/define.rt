@@ -59,8 +59,13 @@ impl Scratch {
     #[never_panics]
     pub fn for_processor(processor: Processor) -> Self {
         let mut scratch = Scratch::new();
-        scratch.processor = processor;
+        scratch.set_processor(processor);
         scratch
+    }
+
+    #[never_panics]
+    pub fn set_processor(&mut self, processor: Processor) {
+        self.processor = processor;
     }
 }
 

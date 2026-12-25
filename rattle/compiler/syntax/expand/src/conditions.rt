@@ -30,12 +30,14 @@ pub struct TestBelow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Processor {
     X64,
+    Arm64,
 }
 
 impl Processor {
     fn arch(self) -> &'static str {
         match self {
             Processor::X64 => "x86_64",
+            Processor::Arm64 => "aarch64",
         }
     }
 }
@@ -44,24 +46,27 @@ impl Processor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum System {
     Linux,
+    Macos,
 }
 
 impl System {
     fn os(self) -> &'static str {
         match self {
             System::Linux => "linux",
+            System::Macos => "macos",
         }
     }
 
     fn family(self) -> &'static str {
         match self {
-            System::Linux => "unix",
+            System::Linux | System::Macos => "unix",
         }
     }
 
     fn vendor(self) -> &'static str {
         match self {
             System::Linux => "unknown",
+            System::Macos => "apple",
         }
     }
 }

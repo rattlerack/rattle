@@ -166,12 +166,14 @@ impl CrateSettings {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BuildTarget {
     X64Linux,
+    Arm64Macos,
 }
 
 impl BuildTarget {
     pub fn named(name: &str) -> Option<BuildTarget> {
         match name {
             "x86_64-linux" => Some(BuildTarget::X64Linux),
+            "aarch64-macos" => Some(BuildTarget::Arm64Macos),
             _ => None,
         }
     }
@@ -179,6 +181,7 @@ impl BuildTarget {
     pub fn name(self) -> &'static str {
         match self {
             BuildTarget::X64Linux => "x86_64-linux",
+            BuildTarget::Arm64Macos => "aarch64-macos",
         }
     }
 
@@ -187,6 +190,10 @@ impl BuildTarget {
             BuildTarget::X64Linux => Platform {
                 processor: Processor::X64,
                 system: System::Linux,
+            },
+            BuildTarget::Arm64Macos => Platform {
+                processor: Processor::Arm64,
+                system: System::Macos,
             },
         }
     }
@@ -429,6 +436,7 @@ impl Encode for BuildTarget {
     fn encode(&self, out: &mut Encoder) {
         match self {
             BuildTarget::X64Linux => 0u8.encode(out),
+            BuildTarget::Arm64Macos => 1u8.encode(out),
         }
     }
 
@@ -436,6 +444,7 @@ impl Encode for BuildTarget {
     fn decode(input: &mut Decoder<'_>) -> Result<Self, DecodeError> {
         match u8::decode(input)? {
             0 => Ok(BuildTarget::X64Linux),
+            1 => Ok(BuildTarget::Arm64Macos),
             _ => Err(input.error(DecodeErrorKind::InvalidValue)),
         }
     }

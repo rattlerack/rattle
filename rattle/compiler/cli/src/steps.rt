@@ -17,9 +17,9 @@ use files::Disk;
 use hosted::{Boundary, Image};
 use link_versions::Versions;
 use mir_library::{Foreign, Layouts};
-use object::Object;
+use object::{Object, Rope};
 use pool::Pool;
-use resolve::Interface;
+use resolve::{BuildTarget, Interface};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -208,6 +208,9 @@ pub fn link_inputs(
     pool: &Pool,
 ) -> Result<(), String> {
     if let Some(path) = arguments.image {
+        if let BuildTarget::Arm64Macos = arguments.target {
+            return Err(String::from("error: a program for aarch64-macos can't have an `--image`"));
+        }
         return link_hosted(arguments, path, stored::load_whole(inputs, pool)?, pool);
     }
     check_needs_no_image(&stored::load_crossings(&inputs, pool)?)?;
@@ -217,6 +220,13 @@ pub fn link_inputs(
     parallel::leave(pool, inputs);
 
     let (limits, config) = (arguments.limits, arguments.runtime());
+    if let BuildTarget::Arm64Macos = arguments.target {
+        let name = arguments.crate_name;
+        let program = codegen::link_for_macos(needed, name, name, limits, config, pool).map_err(
+            |error| link_error(arguments, &error),
+        )?;
+        return disk::write_executable(arguments.output, &Rope::from_vec(program));
+    }
     let program = codegen::link_program(needed, arguments.crate_name, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
     )?;

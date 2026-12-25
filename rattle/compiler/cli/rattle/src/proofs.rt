@@ -699,6 +699,9 @@ fn start(arguments: &Arguments<'_>) -> Result<(Prover, KnownLogic), String>
     // The prover states every theorem for this target. Another one has to reach it first.
     match arguments.target {
         BuildTarget::X64Linux => {}
+        BuildTarget::Arm64Macos => return Err(String::from(
+            "error: the steps that prove a crate don't support aarch64-macos yet",
+        )),
     }
     base::start_claims();
     if arguments.contracts.len() < arguments.interfaces.len() {

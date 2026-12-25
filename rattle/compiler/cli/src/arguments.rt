@@ -39,8 +39,8 @@ options:
   --incremental             make build run again for each line of its standard input, redoing only
                             what has changed; it prints `ok` or `failed` after each build
   --watch                   the same, but each time that one of its files changes
-  --target NAME             the processor and the operating system to build for (default and only
-                            one: x86_64-linux); every crate has to support it
+  --target NAME             the processor and the operating system to build for (x86_64-linux, or
+                            aarch64-macos; default: x86_64-linux); every crate has to support it
   --tests                   keep the crate's tests, for the harness to call, and read ForTests.antt
   --if-io-tests INTERFACE   only write an empty file, unless one of the interfaces so given has a
                             test with `io` clauses; this is for those tests' harness
@@ -536,11 +536,10 @@ impl<'a> Arguments<'a> {
             .with_search_depth(self.search_depth, self.limits)
     }
 
-    /// Every step that writes an executable asks for this. The start code that the runtime picks and the file
-    /// that the linker writes are x86-64 Linux's, so another target has to choose its own before it has one here.
+    /// What every step that writes an executable asks of the runtime, which picks the start code of the target's system.
     pub fn runtime(&self) -> RuntimeConfig {
         match self.target {
-            BuildTarget::X64Linux => codegen::runtime_config()
+            BuildTarget::X64Linux | BuildTarget::Arm64Macos => codegen::runtime_config()
                 .with_stack_size(self.stack_size)
                 .with_table_space(self.table_space),
         }

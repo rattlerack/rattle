@@ -86,6 +86,7 @@ pub fn executable<B: Backend>(
     link(compile(program, keeps_layouts, backend, Processor::X86_64)?)
 }
 
+#[derive(Clone, Copy)]
 struct NoBackend;
 
 impl Backend for NoBackend {

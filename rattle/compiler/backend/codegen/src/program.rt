@@ -116,6 +116,25 @@ pub(crate) fn link_calling(
     linked.map_err(|error| BuildError::Link(error))
 }
 
+/// Like [`link_program`], for macOS on arm64. `name` is the program's, for its signature.
+pub fn link_for_macos(
+    mut objects: Vec<Object>,
+    main_crate: &str,
+    name: &str,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<Vec<u8>, BuildError> {
+    let fills = fills::unproved(&[fills::holders(&objects, pool)])?;
+    let reserve = tables::stack_reserve();
+    let calls = system_calls::in_objects(&objects, pool);
+    let main = declare_main(main_crate);
+    objects.push(runtime::macos::object(main, &calls, &fills, config, reserve));
+    objects.push(tables::object(Processor::Aarch64, limits));
+    objects.push(byte_routines(Processor::Aarch64));
+    arm64_link::link(objects, name, pool).map_err(|error| BuildError::MacosLink(error))
+}
+
 /// Like [`link_program`], for a program that libc starts. `objects` has its image's stubs too. A
 /// library has no `main_crate`.
 #[never_panics]

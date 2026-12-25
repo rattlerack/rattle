@@ -33,6 +33,7 @@ use engine::{Cycle, Engine, Mode};
 use expansion::Configuration;
 use limits::{CompilationConfig, EffortConfig, QUICK_QUERIES_PER_THREAD};
 use mir_library::Layouts;
+use object::Processor;
 use pool::Pool;
 use resolve::{BuildTarget, Interface};
 use std::collections::{HashMap, HashSet};
@@ -178,6 +179,7 @@ impl Session {
     /// The buffers that another crate's passes have grown serve this one too.
     pub fn share_scratches(&mut self, scratches: Scratches) {
         self.passes.scratches = scratches;
+        self.passes.scratches.set_processor(processor_of(self.target));
     }
 
     /// A build calls this, before it asks for any output. Only the library can declare intrinsics,
@@ -190,6 +192,7 @@ impl Session {
     pub fn set_target(&mut self, target: BuildTarget) {
         self.target = target;
         self.configuration.platform = target.platform();
+        self.passes.scratches.set_processor(processor_of(target));
     }
 
     pub fn set_interfaces(&mut self, dependencies: Vec<Interface>) {
@@ -536,4 +539,11 @@ fn callees_in(engine: &Engine<Passes>, keys: &[Key]) -> Vec<ItemId> {
 
 fn made(units: &[Arc<Unit>]) -> Vec<Layouts> {
     units.iter().map(|it| Layouts::Made(it.clone())).collect()
+}
+
+fn processor_of(target: BuildTarget) -> Processor {
+    match target {
+        BuildTarget::X64Linux => Processor::X86_64,
+        BuildTarget::Arm64Macos => Processor::Aarch64,
+    }
 }

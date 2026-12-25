@@ -6,6 +6,7 @@
 use crate::passes::Claim;
 use crate::passes::locations::Printed;
 use base::ItemId;
+use object::Processor;
 use std::collections::{HashMap, HashSet};
 use std::mem::swap;
 use std::sync::{Arc, Mutex};
@@ -154,20 +155,28 @@ impl Scratch {
 /// Those not in use. There are never more than there are threads. A build's crates share them.
 #[derive(Drop)]
 pub struct Scratches {
+    processor: Processor,
     spare: Arc<Mutex<Vec<Box<Scratch>>>>,
 }
 
 impl Scratches {
     pub fn new() -> Self {
         Scratches {
+            processor: Processor::X86_64,
             spare: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
     pub fn share(&self) -> Self {
         Scratches {
+            processor: self.processor,
             spare: self.spare.clone(),
         }
+    }
+
+    /// From now on, code is for this processor.
+    pub(crate) fn set_processor(&mut self, processor: Processor) {
+        self.processor = processor;
     }
 
     pub fn take(&self) -> Box<Scratch> {
@@ -175,6 +184,7 @@ impl Scratches {
         let mut scratch = spare.unwrap_or_else(|| Scratch::new());
         // It may come from another crate.
         scratch.forget();
+        scratch.codegen.set_processor(self.processor);
         scratch
     }
 
