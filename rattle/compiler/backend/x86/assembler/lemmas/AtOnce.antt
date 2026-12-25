@@ -13,33 +13,33 @@ in_steps once = record {
   are_halves = once.are_halves;
   has_unknown_flags = once.has_unknown_flags;
   executes =
-      λ image at readable writable i from to registers s has_code code shows are_bytes has_image
-          _ can allows.
+      λ image at readable writable i from to registers s has_code code shows are_bytes has_image _
+          can allows.
         let (may_run, goes) =
-          once.executes image at _ i from to registers s (has_code.0 ∙ once.is_x86, has_code.1) code shows
-            are_bytes
-            (λ address n found. subst (λ it. it < 256) (has_image address n found) (are_bytes address))
+          once.executes image at _ i from to registers s (has_code.0 ∙ once.is_x86, has_code.1) code
+            shows are_bytes
+            (λ address n found.
+              subst (λ it. it < 256) (has_image address n found) (are_bytes address))
             can allows tt in
         (may_run, λ after step. Runs.arrives (goes after step));
-  executes_atomic =
-      λ image at access i from to registers s has_code code shows suits.
-        settles λ bytes are_bytes has_image can allows.
-          let (may_run, goes) =
-            once.executes image at _ i from to registers (record s { bytes = bytes })
-              (has_code.0 ∙ once.is_x86, has_code.1) code
-              (record {
-                is_at = shows.is_at;
-                register = shows.register;
-                xmm = shows.xmm;
-                wide = shows.wide;
-                flags = shows.flags;
-              })
-              are_bytes
-              (λ address n found.
-                subst (λ it. it < 256) (has_image address n found) (are_bytes address))
-              can allows suits in
-          (may_run,
-            λ after step.
-              let (result, may_give, now_shows, has_bytes) = goes after step in
-              (result, may_give, has_bytes, settles now_shows));
+  executes_atomic = λ image at access i from to registers s has_code code shows suits.
+      settles λ bytes are_bytes has_image can allows.
+        let (may_run, goes) =
+          once.executes image at _ i from to registers (record s { bytes = bytes })
+            (has_code.0 ∙ once.is_x86, has_code.1) code
+            (record {
+              is_at = shows.is_at;
+              register = shows.register;
+              xmm = shows.xmm;
+              wide = shows.wide;
+              flags = shows.flags;
+            })
+            are_bytes
+            (λ address n found.
+              subst (λ it. it < 256) (has_image address n found) (are_bytes address))
+            can allows suits in
+        (may_run,
+          λ after step.
+            let (result, may_give, now_shows, has_bytes) = goes after step in
+            (result, may_give, has_bytes, settles now_shows));
 }

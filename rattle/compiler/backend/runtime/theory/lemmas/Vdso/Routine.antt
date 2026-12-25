@@ -49,8 +49,7 @@ from std.List use [], map, ◌∷◌
 from std.Option use some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-pub returns_inside :
-    {linked : Linked} {address : ℕ}
+pub returns_inside : {linked : Linked} {address : ℕ}
     → linked.processor ≡ X86_64
     → (has : HasFragment linked address (CallCode 228 1))
     → (last : ℕ) × return_point has ≤ last × (linked.text last ≡ some 0xC3)

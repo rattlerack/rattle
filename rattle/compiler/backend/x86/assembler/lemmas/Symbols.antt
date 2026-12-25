@@ -157,8 +157,7 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) where
       → Is i at from (from + length (encode i))
   is_at i {from} in_range has_text = record {
     has_text = subst⁻¹ (λ p. HasText at.image.text from (encode_for p i)) is_x86 has_text;
-    ends =
-        subst⁻¹ (λ p. from + length (encode i) ≡ from + length (encode_for p i)) is_x86 refl;
+    ends = subst⁻¹ (λ p. from + length (encode i) ≡ from + length (encode_for p i)) is_x86 refl;
     in_range = in_range;
     is_whole = subst⁻¹ (λ p. IsWhole p from) is_x86 (omega only);
   }
@@ -209,15 +208,16 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) (target : ℕ)
           code = record {
             middle = _;
             first =
-                is_at at is_x86 (Relative (LoadAddress r) low) (field_value-lt FarLow (start + 3) target)
-                  first.0;
+                is_at at is_x86 (Relative (LoadAddress r) low)
+                  (field_value-lt FarLow (start + 3) target) first.0;
             rest = record {
               middle = _;
               first = is_at at is_x86 (Rorx r 31) (omega only) second.0;
               rest = record {
                 middle = _;
                 first =
-                    is_at at is_x86 (LeaWide r high) (field_value-lt FarHigh (start + 17) target) third.0;
+                    is_at at is_x86 (LeaWide r high) (field_value-lt FarHigh (start + 17) target)
+                      third.0;
                 rest = is_at at is_x86 (Rorx r 33) (omega only) fourth.0;
               };
             };
@@ -276,13 +276,15 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) (target : ℕ)
           stub_end = start + 32;
           jump_end = place + 5;
           leaves =
-              refers_by at is_x86 Jump gap jump.0 (omega only (stub.is_short, ends, (jump_is gap).1))
+              refers_by at is_x86 Jump gap jump.0
+                (omega only (stub.is_short, ends, (jump_is gap).1))
                 (skips (place + 5) gap (omega only (all_low, stub.is_short)));
           comes_back = record {
             middle = end;
             first = load;
             rest =
-                refers_by at is_x86 Jump back last (omega only, omega only (is_end, (jump_is back).1))
+                refers_by at is_x86 Jump back last
+                  (omega only, omega only (is_end, (jump_is back).1))
                   (lands (start + 32) (place + 7) (omega only (all_low, stub.is_short))
                     ∙ sym ends.0);
           };
@@ -290,11 +292,11 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) (target : ℕ)
         }
 
   pub refers : (op : RelativeOp) (gap : Option ℕ) (from to place : ℕ)
-      → (to ≡ place + width (field_for X86_64 op)) × (place ≡ from + lead X86_64 op)
+      → (to ≡ place + width (field_for X86_64 op))
+        × (place ≡ from + lead X86_64 op)
         × (to ≤ at.image.end)
       → HasText at.image.text from
-          (fill (through gap (field_for X86_64 op)) (lead X86_64 op) place target
-            (relative op 0))
+          (fill (through gap (field_for X86_64 op)) (lead X86_64 op) place target (relative op 0))
       → Reaches at.image gap (field_for X86_64 op) place target
       → RefersToAddress op target at from to
   refers op none from to place ends has_text reaches = from_near (
@@ -337,7 +339,8 @@ mod _ (draft : Draft) (op : RelativeOp) (symbol : Symbol) where
     code.relocations = draft.code.relocations ++ [ reference ];
   }
 
-  size : length with_reference.code.bytes
+  size :
+      length with_reference.code.bytes
       ≡ length draft.code.bytes + lead draft.processor op + width (field_for draft.processor op)
   size = omega only (length-with_placeholder draft (opcode_for draft.processor op),
       length-append draft.code.bytes (opcode_for draft.processor op),
@@ -346,10 +349,9 @@ mod _ (draft : Draft) (op : RelativeOp) (symbol : Symbol) where
 mod _ {draft : Draft} (op : RelativeOp) (symbol : Symbol) (valid : IsValid draft) where
   pub valid_with_reference : IsValid (with_reference draft op symbol)
   valid_with_reference =
-      let longer =
-        valid_with_word 0
-          (valid_with_bytes (opcode_for draft.processor op)
-            (Units.opcode_is_whole draft.processor op) valid) in
+      let longer = valid_with_word 0 (
+        valid_with_bytes (opcode_for draft.processor op) (Units.opcode_is_whole draft.processor op)
+          valid) in
       record {
         is_whole = longer.is_whole;
         relocations =
@@ -375,7 +377,8 @@ mod _ {draft : Draft} (op : RelativeOp) (symbol : Symbol) (valid : IsValid draft
           ∙ resolved-append at valid (relative_for p op 0))
         ∙ rw (map_next route draft.code.relocations added) (
             relocate-more at.image.address at.base (map route draft.code.relocations) (route added)
-              (resolved at draft) (relative_for p op 0) (lead p op) (inside_resolved at valid detours)
+              (resolved at draft) (relative_for p op 0) (lead p op)
+              (inside_resolved at valid detours)
               (omega only (size draft op symbol, length-resolved at valid))) in
       record {
         same_processor = refl;
@@ -385,7 +388,7 @@ mod _ {draft : Draft} (op : RelativeOp) (symbol : Symbol) (valid : IsValid draft
             let place = at.base + added.offset in
             refers_for p at (at.image.address symbol)
               (omega only (at.image.has_symbol symbol, at.image.in_user_space))
-              placed.same_processor op
-              (code.detours place) _ _ place (omega only (size draft op symbol, code.is_inside))
-              code.has_text (code.reaches 0 added (omega only) (field_is_near p op));
+              placed.same_processor op (code.detours place) _ _ place
+              (omega only (size draft op symbol, code.is_inside)) code.has_text
+              (code.reaches 0 added (omega only) (field_is_near p op));
       }

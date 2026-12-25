@@ -143,9 +143,9 @@ calls_start site id {to} writable s code has_room may_write =
 
 mod _ {linked : Linked} {chip : Chip} (follows : FollowsAtOnce chip) (linking : Linking)
     (setting : Setting) (has_code : HasCode chip.processor setting.image linked)
-    (runtime : HasTableRuntime linked chip (in_steps follows) linking setting has_code) (abi : Abi chip)
-    {host : Host (processor_of chip abi)} (can : CanRunTables host setting.stack setting)
-    (Then : Range → Cpu chip.Registers → Type 0)
+    (runtime : HasTableRuntime linked chip (in_steps follows) linking setting has_code)
+    (abi : Abi chip) {host : Host (processor_of chip abi)}
+    (can : CanRunTables host setting.stack setting) (Then : Range → Cpu chip.Registers → Type 0)
     (is_loaded : HasCode X86_64 host.image linked
       × ((address n : ℕ) → host.image.bytes address ≡ some n → n < 256))
     (stack : Stack)
@@ -202,8 +202,8 @@ mod _ {linked : Linked} {chip : Chip} (follows : FollowsAtOnce chip) (linking : 
         λ pc u there pushed.
           let calling = subst (λ own. IsCalling own id to s pc u) is_ours there in
           subst⁻¹ (λ address. IsSafe address u) calling.is_at.0
-            (starts_item (in_steps follows) linking setting has_code runtime abi can Then id to tables u it
-              calling.has_item
+            (starts_item (in_steps follows) linking setting has_code runtime abi can Then id to
+              tables u it calling.has_item
               (record {
                 has_room = omega only (has_room, calling.has_pushed.0);
                 is_free =

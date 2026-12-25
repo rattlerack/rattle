@@ -65,7 +65,8 @@ pub record HasCode (own : Scene) (other : FunctionId) : Type 0 where
   pub load : Is (Mov Rdi (InMemory (above Rdi 0))) (placed own.linked) loads jumps
   pub jump : RefersToSymbol Jump (Symbol.Function other) (placed own.linked) jumps end
 
-mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (other : FunctionId) (code : HasCode own other) where
+mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (other : FunctionId)
+    (code : HasCode own other) where
   abbrev scene : Scene
   scene = record own { names = names other; area = 0 }
 
@@ -173,8 +174,8 @@ mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (other : FunctionId) (c
               λ _ _.
                 run scene once readable writable _ _ code.compare (λ _. (tt, tt))
                   λ _ _.
-                    run_branch_out scene once readable writable _ code.check (symbol_is_low own.linked _)
-                      refl
+                    run_branch_out scene once readable writable _ code.check
+                      (symbol_is_low own.linked _) refl
                       (λ _ _. record {
                         reaches = λ _ now. arrives (inl (record { is_at = now.is_at }));
                       })
@@ -217,8 +218,8 @@ mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (other : FunctionId) (c
           let address : ((core scene cpu).register Rdi + 0) % 2 ^ 64 ≡ pointer =
             omega only (inside.rdi, is_low) in
           let (may_run, goes) =
-            once.executes own.host.setting.image (placed own.linked) rights _ code.again
-              code.tests cpu.registers before
+            once.executes own.host.setting.image (placed own.linked) rights _ code.again code.tests
+              cpu.registers before
               (own.host.same_processor ∙ once.is_x86, own.host.is_linked.has_code) code.acquire
               (record {
                 is_at = inside.is_at;

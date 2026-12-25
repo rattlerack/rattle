@@ -21,8 +21,7 @@ from std.Path use refl, subst, ◌≡◌
 pub opcode_is_short : (p : Processor) (op : RelativeOp) → length (opcode_for p op) ≤ 20
 opcode_is_short X86_64 op = omega only (Lengths.opcode_is_brief op)
 
-pub both_whole :
-    (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
+pub both_whole : (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
 both_whole X86_64 _ _ _ _ = omega
 
 pub adds_units : (p : Processor) (a b units : ℕ)
@@ -35,8 +34,7 @@ adds_units X86_64 _ _ _ _ few = omega only few
 pub word_is_whole : (p : Processor) → IsWhole p 4
 word_is_whole X86_64 = omega
 
-pub instruction_is_whole :
-    (p : Processor) (i : Instruction) → IsWhole p (length (encode_for p i))
+pub instruction_is_whole : (p : Processor) (i : Instruction) → IsWhole p (length (encode_for p i))
 instruction_is_whole X86_64 _ = omega
 
 pub opcode_is_whole : (p : Processor) (op : RelativeOp) → IsWhole p (length (opcode_for p op))
@@ -79,8 +77,8 @@ adds_reference p bytes op n =
         ≡ length bytes + (length (opcode_for p op) + 4) =
       omega only (length-append (bytes ++ opcode_for p op) (little_endian 4 n),
         length-append bytes (opcode_for p op), length-little_endian 4 n) in
-    rw size
-      (adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
+    rw size (
+      adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
         (reference_is_brief p op))
 
 pub few_units : (p : Processor) (bytes : List ℕ) (units : ℕ)

@@ -86,10 +86,9 @@ assembler-impl-Assembler-emit-returns-clause-appends known = rw known.end-self (
 
 pub assembler-impl-Assembler-emit-returns-clause-size :
     goal.assembler-impl-Assembler-emit-returns-clause-size-goal
-assembler-impl-Assembler-emit-returns-clause-size known =
-    grind
-      (Units.adds_instruction known.fields_of-self.processor known.fields_of-self.bytes
-        known.args.instruction)
+assembler-impl-Assembler-emit-returns-clause-size known = grind (
+    Units.adds_instruction known.fields_of-self.processor known.fields_of-self.bytes
+      known.args.instruction)
 
 pub assembler-impl-Assembler-finish_short-copy_out-requires-clause-bound :
     goal.assembler-impl-Assembler-finish_short-copy_out-requires-clause-bound-goal
@@ -131,8 +130,9 @@ assembler-impl-Assembler-jump-returns-clause-appends known = elim known.if-is_sh
 pub assembler-impl-Assembler-jump-returns-clause-size :
     goal.assembler-impl-Assembler-jump-returns-clause-size-goal
 assembler-impl-Assembler-jump-returns-clause-size known =
-    grind
-      (Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op 0)
+    grind (
+      Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op
+        0)
 
 pub assembler-impl-Assembler-label_here-invariant_of-self :
     goal.assembler-impl-Assembler-label_here-invariant_of-self-goal
@@ -207,9 +207,8 @@ assembler-impl-Assembler-place-returns-clause-labels known =
 
 pub assembler-impl-Assembler-refer-overflow_sub-offset :
     goal.assembler-impl-Assembler-refer-overflow_sub-offset-goal
-assembler-impl-Assembler-refer-overflow_sub-offset known =
-    grind (length-append, length-little_endian 4 0,
-      field_is_last known.fields_of-self.processor known.args.op)
+assembler-impl-Assembler-refer-overflow_sub-offset known = grind (length-append,
+    length-little_endian 4 0, field_is_last known.fields_of-self.processor known.args.op)
 
 pub assembler-impl-Assembler-refer-invariant_of-self :
     goal.assembler-impl-Assembler-refer-invariant_of-self-goal
@@ -238,8 +237,9 @@ assembler-impl-Assembler-refer-returns-clause-appends known =
 pub assembler-impl-Assembler-refer-returns-clause-size :
     goal.assembler-impl-Assembler-refer-returns-clause-size-goal
 assembler-impl-Assembler-refer-returns-clause-size known =
-    grind
-      (Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op 0)
+    grind (
+      Units.adds_reference known.fields_of-self.processor known.fields_of-self.bytes known.args.op
+        0)
 
 pub assembler-push_shifted-loop-relocation-init :
     goal.assembler-push_shifted-loop-relocation-init-goal
@@ -343,8 +343,8 @@ pub assembler-impl-Assembler-finish_short-copy_out-requires-clause-short :
     goal.assembler-impl-Assembler-finish_short-copy_out-requires-clause-short-goal
 assembler-impl-Assembler-finish_short-copy_out-requires-clause-short known =
     rw known.fields_of-self.is (
-      omega
-        (Units.few_units known.fields_of-self.processor _ _
+      omega (
+        Units.few_units known.fields_of-self.processor _ _
           known.invariant_of-self.invariant.0.is_whole
           (rw known.fields_of-self.is at known.requires.short)))
 
@@ -361,12 +361,11 @@ assembler-impl-Assembler-finish_x86-copy_out-requires-clause-bound known =
 pub assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short :
     goal.assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short-goal
 assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short known =
-    omega
-      (Units.units_are_bytes known.args.self.now.code.bytes,
-        subst (λ p. units_in p known.args.self.now.code.bytes ≤ MAX_OFFSET) known.requires.is_x86
-          known.requires.short)
+    omega (Units.units_are_bytes known.args.self.now.code.bytes,
+      subst (λ p. units_in p known.args.self.now.code.bytes ≤ MAX_OFFSET) known.requires.is_x86
+        known.requires.short)
 
 pub assembler-impl-Assembler-finish_x86-returns-clause-meets :
     goal.assembler-impl-Assembler-finish_x86-returns-clause-meets-goal
-assembler-impl-Assembler-finish_x86-returns-clause-meets known = λ fragment appends.
-    known.copy_out.ensures.meets X86_64 fragment appends
+assembler-impl-Assembler-finish_x86-returns-clause-meets known =
+    λ fragment appends. known.copy_out.ensures.meets X86_64 fragment appends

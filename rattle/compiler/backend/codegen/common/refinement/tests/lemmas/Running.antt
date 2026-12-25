@@ -36,8 +36,7 @@ placed linked = record { image = linked; base = 0; offset = λ _. 0; has_label =
 
 pub first_instruction : (linked : Linked)
     → linked.processor ≡ X86_64
-    → (from : ℕ) (i : Instruction) (rest : List ℕ)
-    → InRange i
+    → (from : ℕ) (i : Instruction) (rest : List ℕ) → InRange i
     → HasText linked.text from (encode i ++ rest)
     → Is i (placed linked) from (from + length (encode i))
       × HasText linked.text (from + length (encode i)) rest

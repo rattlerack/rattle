@@ -71,7 +71,8 @@ nowhere processor = record {
 
 from_empty : {new : Draft} {p : Processor}
     → new.processor ≡ p
-    → (at : Placement) → IsPlaced at new → IsPlaced at (empty_for p)
+    → (at : Placement) → IsPlaced at new
+    → IsPlaced at (empty_for p)
 from_empty same at placed =
     let inside = placed.is_loaded.is_inside in
     record {

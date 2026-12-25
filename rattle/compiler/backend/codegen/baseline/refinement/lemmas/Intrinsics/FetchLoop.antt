@@ -8,10 +8,10 @@ from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Is, Placement, When
 from Rattle.assembler.specs.Follows use Allows
 from Rattle.assembler.specs.Lemmas.Bytes use load-lt
-from Rattle.assembler.specs.Lemmas.Units use takes_room
 from Rattle.assembler.specs.Lemmas.Running use
     From, World, after_a_step, after_an_instruction, assume_words, label_is_low, rights_of, run_any,
     run_counted, same_address, same_core, set_register-own, take_step
+from Rattle.assembler.specs.Lemmas.Units use takes_room
 from Rattle.assembler.specs.Loaded use IsUserAddress, Linked, displace, sign_extend
 from Rattle.assembler.specs.Machine use
     CanExecute, Core, access_of, bit_count, byte_count, compared, destination, effective, exchanged,

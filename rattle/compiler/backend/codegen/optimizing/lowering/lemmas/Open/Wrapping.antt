@@ -118,8 +118,7 @@ pub ends_with_code : {draft : Draft} {code : Code} {fragment : Fragment}
     → ((p : Processor) (any : Fragment) → Appends (empty_for p) draft any → MeetsOn p code any)
     → length code.bytes ≡ length draft.code.bytes
     → Appends empty draft fragment
-    → (linked : Linked) (address : ℕ)
-    → linked.processor ≡ X86_64
+    → (linked : Linked) (address : ℕ) → linked.processor ≡ X86_64
     → IsLoaded linked address code
     → (has : HasFragment linked address fragment) × (has.to ≡ address + length code.bytes)
 ends_with_code {draft} {fragment} meets same_size appends linked address is_x86 loaded =

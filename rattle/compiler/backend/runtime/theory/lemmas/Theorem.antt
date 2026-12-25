@@ -101,8 +101,8 @@ mod _ {source : Behavior.Source} {host : Processor.Host} {mapped : Mapped} {ids 
             linking_at mapped compiled.linkings space (compiled.growth space is_space) in
           starts_items follows linking
             (setting_of (build_for source host mapped space linking) region) has_code
-            (compiled.has_table_runtime space is_space region (in_steps follows) has_code) abi can Then
-            is_loaded stack is_own at is_ours ids code (compiled.can_start space is_space)
+            (compiled.has_table_runtime space is_space region (in_steps follows) has_code) abi can
+            Then is_loaded stack is_own at is_ours ids code (compiled.can_start space is_space)
             linking.growth.first s on_stack holds λ later t _. rest later t;
     holes_fit = compiled.holes_fit;
     are_distinct = compiled.are_distinct;

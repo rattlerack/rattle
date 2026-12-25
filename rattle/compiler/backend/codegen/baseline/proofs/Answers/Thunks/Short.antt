@@ -96,7 +96,8 @@ thunks-short-make_words-returns-clause-appends known =
     rw known.end-asm (
       index-loop.holds.code known.loop-index.asm (
         subst⁻¹
-          (λ left. Appends known.loop-index.asm known.loop-index.asm (MakeWords (map move_from left)))
+          (λ left.
+            Appends known.loop-index.asm known.loop-index.asm (MakeWords (map move_from left)))
           (drop_of_length-le moves has_all) appends_nothing))
 
 pub thunks-short-moves_of-loop-ty-preserved : goal.thunks-short-moves_of-loop-ty-preserved-goal

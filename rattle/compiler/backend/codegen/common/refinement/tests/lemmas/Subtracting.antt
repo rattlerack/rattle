@@ -26,7 +26,8 @@ from std.List use [], map, ◌∷◌
 from std.Logic use inl, inr
 from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
-mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (first second : Register) (middle last end : ℕ) where
+mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (first second : Register)
+    (middle last end : ℕ) where
   abbrev pub scene : Scene
   scene = record own { names = names_with [ in_register first, in_register second ]; area = 0 }
 

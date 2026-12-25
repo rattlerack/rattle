@@ -12,7 +12,7 @@ from Rattle.assembler.specs.Machine use
 from Rattle.assembler.types use
     Alu, Bits64, Cmp, CompareSwap, Imm, Locked, R10, R8, R9, Rax, Rdi, Rdx, Rsi, Rsp, Store, Swap,
     instruction-Address as Address, instruction-Register as Register
-from Rattle.object.types use X86_64, LocalsEnd, Settings, symbol-Symbol as Symbols
+from Rattle.object.types use LocalsEnd, Settings, X86_64, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Routines use
     ClearsLocals, ClearsWords, FindsDefaultSize, MakesRoom, MapCode, Releases, TakesFrom
 from Rattle.runtime_theory.specs.Built use locals_size, region_with, settings_address

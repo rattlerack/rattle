@@ -101,7 +101,10 @@ mod _ {linked : Linked} (x86 : X86 linked) (program : Program) (entry : ℕ) whe
     -- The assembler has no short jump, so this goes by the processor's own rule.
     run_short_jump : {count from target : ℕ} {it : Core}
         → JumpsTo linked from target
-        → From scene x86.follows readable writable Goal (suc count) target (set_flags unknown_flags it)
+        → From scene x86.follows readable writable Goal
+            (suc count)
+            target
+            (set_flags unknown_flags it)
         → From scene x86.follows readable writable Goal count from it
     unfolding exec
     run_short_jump {from} {target} {it} jump rest = record {
@@ -194,10 +197,14 @@ mod _ {linked : Linked} (x86 : X86 linked) (program : Program) (entry : ℕ) whe
             → Is Ret (placed linked) from to
             → IsIntact it
             → (result ≡ it.register Rax) × (second ≡ it.register Rdx) × (float ≡ it.xmm Xmm0)
-            → (third ≡ it.register Rcx) × (fourth ≡ it.register Rsi) × (fifth ≡ it.register Rdi)
-              × (sixth ≡ it.register R8) × (seventh ≡ it.register R9)
-            → Does 0 (returns [ result, second, float, third, fourth, fifth, sixth, seventh ]) from
-                it
+            → (third ≡ it.register Rcx)
+              × (fourth ≡ it.register Rsi)
+              × (fifth ≡ it.register Rdi)
+              × (sixth ≡ it.register R8)
+              × (seventh ≡ it.register R9)
+            → Does 0
+                (returns [ result, second, float, third, fourth, fifth, sixth, seventh ])
+                from it
 
       record Holds (rank : ℕ) (now : State) (bytes : Bytes) (cpu : CpuOf scene) : Type 0 where
         is_entered : IsAtEntry frame

@@ -21,15 +21,14 @@ thunks-forward_all-returns-clause-appends known = λ plan starts covered.
     let own = plan_of plan known.args.function.now known.args.layouts.now in
     let has_ended : known.loop-ty.ty-iterator ≡ [] = grind usual in
     let same : known.clone.result ≡ known.args.function.now.parameters = grind usual in
-    let (_, goes_on) =
-      rw has_ended at (
-        known.loop-ty.invariant.code plan starts
-          (subst⁻¹ (λ types. HaveReprs own (map ty_of types)) same covered)) in
+    let (_, goes_on) = rw has_ended at (
+      known.loop-ty.invariant.code plan starts
+        (subst⁻¹ (λ types. HaveReprs own (map ty_of types)) same covered)) in
     rw known.end-asm (
       subst
         (λ types.
-          Appends known.args.asm.old known.loop-ty.asm (
-            ForwardAll own (map ty_of types) 0 none_taken))
+          Appends known.args.asm.old known.loop-ty.asm
+            (ForwardAll own (map ty_of types) 0 none_taken))
         same (goes_on known.loop-ty.asm appends_nothing))
 
 pub thunks-leave-returns-clause-appends : goal.thunks-leave-returns-clause-appends-goal
