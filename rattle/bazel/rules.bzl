@@ -15,6 +15,8 @@ by its verdict. In an unproved dev build, each object also reads the generic and
 NAME.tests is the same crate as a library, with its tests. Building a proved crate proves that too, and every crate below.
 Building an unproved one proves nothing, and nor does building a library with `--output_groups=code`.
 
+A target with no optimizer gets the baseline generator's code everywhere, and no program for it can have `o3 = True`.
+
 A crate is identified by its target's name alone, so two crates in one program can't share one.
 TODO(crate-ids): give each crate an id apart from its name.
 """
@@ -24,6 +26,7 @@ load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "fore
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load(":malloc.bzl", "MALLOC_TUNING")
 load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate")
+load(":target.bzl", "HAS_OPTIMIZER")
 
 CrateInfo = provider(
     doc = "A compiled crate.",
@@ -106,6 +109,27 @@ def _check_names(named_interfaces):
         if first != interface.owner:
             fail("%s and %s are both crates named `%s`, so rename one" % (first, interface.owner, name))
 
+def _objects(ctx, below, bodies, bodies_below, exports_below):
+    """The crate's code by the baseline generator, at O3, as a dev build, and at O3 with all the crates below it."""
+    if not HAS_OPTIMIZER:
+        baseline = _run_source_step(ctx, "object", "rto", below, options = ["--baseline"])
+        return baseline, baseline, baseline, None
+
+    # `rattle build` links the .rts that lies beside a crate's interface, or with `--baseline` the .rto. At O3 it reads the .rtb.
+    ships_optimized = _ships_optimized(ctx)
+    plain, optimized, threads = ("baseline.rto", "rto", _LIBRARY_THREADS) if ships_optimized else ("rto", "crates.rts", 1)
+    baseline = _run_source_step(ctx, "object", plain, below, options = ["--baseline"])
+    at_o3 = _optimize(ctx, optimized, ["-O3"], bodies, bodies_below, threads)
+    if ships_optimized:
+        dev = ctx.actions.declare_file(ctx.label.name + ".rts")
+        ctx.actions.symlink(output = dev, target_file = at_o3)
+    else:
+        dev = _optimize(ctx, "rts", _fuel_options(ctx), bodies, exports_below)
+    return baseline, at_o3, dev, _optimize(ctx, "program.rts", ["-O3", "--whole-program"], bodies, bodies_below)
+
+def _ships_optimized(ctx):
+    return HAS_OPTIMIZER and is_library(ctx) and not ctx.attr.keeps_tests
+
 def _compile(ctx):
     deps = [dep[CrateInfo] for dep in ctx.attr.deps]
     below = [dep.codegen_interface for dep in deps]
@@ -116,16 +140,7 @@ def _compile(ctx):
     exports_below = depset(transitive = [dep.exports for dep in deps])
     bodies_below = depset(transitive = [dep.bodies for dep in deps])
 
-    # `rattle build` links the .rts that lies beside a crate's interface, or with `--baseline` the .rto. At O3 it reads the .rtb.
-    ships_optimized = is_library(ctx) and not ctx.attr.keeps_tests
-    plain, optimized, threads = ("baseline.rto", "rto", _LIBRARY_THREADS) if ships_optimized else ("rto", "crates.rts", 1)
-    baseline = _run_source_step(ctx, "object", plain, below, options = ["--baseline"])
-    at_o3 = _optimize(ctx, optimized, ["-O3"], bodies, bodies_below, threads)
-    if ships_optimized:
-        dev = ctx.actions.declare_file(ctx.label.name + ".rts")
-        ctx.actions.symlink(output = dev, target_file = at_o3)
-    else:
-        dev = _optimize(ctx, "rts", _fuel_options(ctx), bodies, exports_below)
+    baseline, at_o3, dev, whole_program = _objects(ctx, below, bodies, bodies_below, exports_below)
 
     interface = _run_source_step(ctx, "interface", "rti", below, {"--codegen-output": layouts})
     named_interfaces = depset([(crate_name(ctx), interface)], transitive = [dep.named_interfaces for dep in deps])
@@ -135,14 +150,14 @@ def _compile(ctx):
         interface = interface,
         codegen_interface = layouts,
         mir = depset([_run_source_step(ctx, "mir", "rtm", _for_constants(ctx))], transitive = [dep.mir for dep in deps]),
-        objects = _above(at_o3 if ships_optimized else baseline, [dep.objects for dep in deps]),
+        objects = _above(at_o3 if _ships_optimized(ctx) else baseline, [dep.objects for dep in deps]),
         unoptimized_objects = _above(baseline, [dep.unoptimized_objects for dep in deps]),
         bodies = depset([bodies], transitive = [bodies_below]),
         named_interfaces = named_interfaces,
         exports = depset([export], transitive = [exports_below]),
         dev_objects = _above(dev, [dep.dev_objects for dep in deps]),
         o3_objects = _above(at_o3, [dep.o3_objects for dep in deps]),
-        whole_program_object = _optimize(ctx, "program.rts", ["-O3", "--whole-program"], bodies, bodies_below),
+        whole_program_object = whole_program,
         test_list = _run_source_step(ctx, "test-list", "test-list", below),
     )
 
@@ -161,6 +176,8 @@ def _link(ctx, step, extension, objects, images = []):
 def _check_level(ctx):
     if ctx.attr.o3 and ctx.attr.baseline:
         fail("a program has only one of `o3` and `baseline`")
+    if not HAS_OPTIMIZER and (ctx.attr.o3 or ctx.attr.fuel != _DEFAULT_FUEL):
+        fail("the compiler has no optimizer for this target, so a program for it takes no `o3` and no `fuel`")
     if ctx.attr.fuel != _DEFAULT_FUEL and (ctx.attr.o3 or ctx.attr.baseline):
         fail("only a dev build takes `fuel`")
     if ctx.attr.whole_program and not ctx.attr.o3:
@@ -173,7 +190,7 @@ def _profile(ctx):
 
 def _level_options(ctx):
     _check_level(ctx)
-    if ctx.attr.baseline:
+    if ctx.attr.baseline or not HAS_OPTIMIZER:
         return ["--baseline"]
 
     words = ["-O3"] if ctx.attr.o3 else _fuel_options(ctx)
@@ -185,7 +202,7 @@ def _level_options(ctx):
 
 def _hints(ctx, crate):
     """The bodies that guide a verdict."""
-    return [] if ctx.attr.baseline else crate.bodies.to_list()
+    return [] if ctx.attr.baseline or not HAS_OPTIMIZER else crate.bodies.to_list()
 
 def _unproved_objects(ctx, crate):
     _check_level(ctx)

@@ -1,7 +1,10 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""The logic's libraries that only one target has. These are macOS's."""
+"""What differs from target to target. This is macOS's."""
+
+# Whether the compiler has an optimizer that writes code for it. The baseline generator writes code for every target.
+HAS_OPTIMIZER = False
 
 # What `//logic/system` imports, beyond the libraries that every target has.
 TARGETS_CALLS = {
