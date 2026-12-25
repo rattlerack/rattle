@@ -92,6 +92,7 @@ logic(
         "//logic/floats": "RattleFloats",
         "//logic/foreign": "RattleForeign",
         "//logic/swapping": "RattleSwapping",
+        "//logic/linux/platform": "RattlePlatform",
     },
 )
 

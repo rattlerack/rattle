@@ -160,8 +160,9 @@ write_call_table() {
 of_target() {
   if [ "${TARGET:-x86_64-linux}" = aarch64-macos ]; then
     awk '$2 == "RattleSystem" {
-        print "logic/macos/platform RattlePlatform"; print "logic/macos/calls RattleMacos"
-        print "logic/macos/signatures RattleMacosSignatures"; print "logic/macos/system RattleSystem"; found = 1; next }
+        print "logic/macos/calls RattleMacos"; print "logic/macos/signatures RattleMacosSignatures"
+        print "logic/macos/system RattleSystem"; next }
+      $2 == "RattlePlatform" { print "logic/macos/platform RattlePlatform"; found = 1; next }
       { print } END { exit !found }'
   else
     cat

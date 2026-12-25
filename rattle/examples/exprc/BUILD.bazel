@@ -7,7 +7,6 @@ load("//bazel:rules.bzl", "rattle_library")
 rattle_logic(
     name = "with_x86",
     libraries = {
-        "//logic/linux/platform": "RattlePlatform",
         "//compiler/backend/abi/layout/usable": "RattleUsable",
         "//compiler/backend/abi/tables/model": "RattleTables",
         "//compiler/base/lists": "RattleLists",
