@@ -20,6 +20,11 @@ on:
         description: Bazel's name of a program whose output to keep, or nothing
       mac:
         description: Programs to build for macOS, by their Bazel names without the slashes, or nothing
+      mac_from:
+        description: The run whose compiler for macOS gets its library, or nothing
+      mac_runner:
+        description: The machine for that
+        default: macos-15
 
 permissions:
   contents: read
@@ -31,6 +36,7 @@ defaults:
 
 jobs:
   prove:
+    if: ${{ inputs.tests != '[]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -142,9 +148,8 @@ jobs:
           path: new
 
   mac-antt:
-    needs: mac
-    if: ${{ contains(inputs.mac, 'compiler/cli/rattle') && !cancelled() }}
-    runs-on: macos-15
+    if: ${{ inputs.mac_from != '' }}
+    runs-on: ${{ inputs.mac_runner }}
     timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
@@ -152,7 +157,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src
-      - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
+      - run: gh run download "${{ inputs.mac_from }}" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
       - name: Build AnTT's library in two folders, and try the compiler
         run: |
           set -o pipefail
