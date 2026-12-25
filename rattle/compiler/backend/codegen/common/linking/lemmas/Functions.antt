@@ -284,7 +284,7 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
                         loaded.meets);
                   }
               | inl (inl own) ↦
-                  let loaded = own.1 (linked_of mapped) _ (is_loaded mapped own.0.is_defined) in
+                  let loaded = own.1 (linked_of mapped) _ refl (is_loaded mapped own.0.is_defined) in
                   record {
                     offset = loaded.offset;
                     has_label = loaded.has_label;
