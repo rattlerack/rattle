@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:logic.bzl", "logic_test")
 load("//bazel:rules.bzl", "rattle_library")

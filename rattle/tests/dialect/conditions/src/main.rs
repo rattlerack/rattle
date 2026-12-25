@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Each place that a `cfg` can be in.
 
 #[cfg(windows)]

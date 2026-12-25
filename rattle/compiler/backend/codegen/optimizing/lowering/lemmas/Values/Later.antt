@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- An operand's value, as Mid reads it after MIR has stored to memory.
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌

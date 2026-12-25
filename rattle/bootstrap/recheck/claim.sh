@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # claim.sh PROGRAM FOLDER: lays out the claim, and the crates that it cites under the names that the prover uses.
 
 set -euo pipefail

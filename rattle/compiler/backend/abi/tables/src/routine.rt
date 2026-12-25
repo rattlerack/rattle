@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The runtime, as compiled code and the linker see it.
 
 ghost { from Rattle.object.specs.Object use symbol_of };

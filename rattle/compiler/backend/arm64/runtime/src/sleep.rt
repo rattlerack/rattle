@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Sleeping and waking, with macOS's `os_sync` functions, which wait on a word as Linux's futexes do. This follows
 //! roscopeco's port of Rattle to macOS.
 

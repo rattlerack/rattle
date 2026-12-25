@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 use crate::fixture::{accepted, core, resolve};
 use limits::Limit;
 use resolve::{BuildTarget, Error, ImplError, Interface};

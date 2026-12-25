@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """antt's crates, as the one package of @antt_src. Adapted from the earlier Rattle's build."""
 
 load("%{rust.bzl}", "RUSTC_FLAGS")

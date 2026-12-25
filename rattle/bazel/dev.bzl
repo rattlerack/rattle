@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """Rechecks one crate as its author edits it: `bazel run //PACKAGE:NAME.dev`.
 
 A build proves a crate afresh after any edit. This keeps antt's cache between runs, so antt skips most of

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What handles stand for.
 --
 -- A contract holds for every meaning that fits the table after the call. Such a meaning fits all

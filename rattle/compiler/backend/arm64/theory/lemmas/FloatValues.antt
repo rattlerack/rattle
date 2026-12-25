@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The processor's float instructions give what IEEE 754 says, with some NaN for a NaN.
 
 from Arm64.Decode use

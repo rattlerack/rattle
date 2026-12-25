@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Adapters from our calling convention to C's on macOS and arm64, which the link writes for each foreign function that a
 //! program calls. They are those of roscopeco's port of Rattle to macOS. The runtime starts the program and ends its
 //! threads itself there, so C calls none of its code.

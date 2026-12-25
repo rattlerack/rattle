@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What a table of terms means.
 --
 -- A draft's types and terms are indices into the table, so it runs in a context whose environment

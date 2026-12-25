@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The machine that interleaves a program's threads. See `Machine.antt` and `Thread.antt`.
 
 ghost {

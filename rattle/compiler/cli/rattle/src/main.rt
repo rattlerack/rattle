@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The `rattle` command: `cli`'s steps that compile, and those that optimize, prove and interpret.
 
 #![targets("x86_64-linux")]

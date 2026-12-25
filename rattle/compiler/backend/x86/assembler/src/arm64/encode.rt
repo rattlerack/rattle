@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Turns an instruction into A64 words, as `specs/Arm64.antt` defines.
 
 ghost { use Rattle.assembler.specs.Arm64 as spec };

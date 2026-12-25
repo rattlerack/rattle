@@ -4,7 +4,6 @@
 -- The build's target. A proof that is about x86-64 or its Linux alone names `x86_64` itself.
 
 from Prim.Native.Nat use ℕ
-
 pub from RattleLanguage.Target use x86_64 as build_target
 
 -- The size of its pages is this power of two.

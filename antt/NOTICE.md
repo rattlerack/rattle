@@ -1,6 +1,7 @@
 # Third-party notices
 
 This page lists work by others that AnTT's folder ports, transcribes, follows or links, and where each license text is kept.
+RattleRack contributors have changed this folder since Anthropic released it. Each file that they changed says so, but for this one and those that can't hold a comment, which are the lock files.
 A file that is ported or copied lies under `third_party/PROJECT/`, with upstream's header where it has one, and a link stands at its place in the tree. Some files of ours lie among them, in `third_party/cubical` and `third_party/mathlib`, since they belong to those ports; they have our header. The table names the main places, not every file that cites an upstream.
 Each license file under `third_party/` is kept as we received it: do not edit it. The files named `COPYRIGHT`, but for Isabelle's and Rust's, gather the copyright and author lines of the upstream files that are ported or cited.
 

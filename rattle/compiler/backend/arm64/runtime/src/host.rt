@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Calls to macOS's library, which stands where Linux's kernel did.
 //!
 //! macOS keeps the numbers of its kernel's calls private, and changes them. A program reaches the kernel through the

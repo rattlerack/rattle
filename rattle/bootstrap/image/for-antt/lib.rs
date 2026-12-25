@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Gives stage 0 the image's allocator and, on x86-64, its memory functions. macOS has fast ones of its own.
 
 #[path = "../allocator.rs"]

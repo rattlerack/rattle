@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 from RattleGenerated.Prelude use ThisTarget
 mod Function {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 pub mod ImplCodegenAEnter
@@ -173,7 +173,8 @@ function-compile_with-returns-clause-is_compiled known =
                 (ap (λ (pass : Codegen). pass.asm) known.begin_prologue-body.ensures.rest
                   ∙ buffers.1)
                 opening)
-              (subst⁻¹ (λ draft. Appends (empty_for known.args.processor) draft Rest) known.begin_prologue-body.ensures.body
+              (subst⁻¹ (λ draft. Appends (empty_for known.args.processor) draft Rest)
+                known.begin_prologue-body.ensures.body
                 (subst (λ draft. Appends draft ended.asm Rest) (state.0 ∙ buffers.0) body));
         is_plan = record { has_function = refl; has_shapes = refl; has_system_calls = refl };
         has_signatures = refl;

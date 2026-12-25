@@ -1,5 +1,5 @@
 -- Modified by Anthropic, 2026-12-14
-
+-- Modified by RattleRack contributors, 2026.
 -- What the rules say of all of a type's variants, by counting over them.
 
 from Prim.Native.Nat use max, min, suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌

@@ -10,7 +10,11 @@
 # step that ended. Of the first folder it keeps only the digests and the result, so the two never lie there at once.
 #
 # START has `rattle` and `antt.shims`, which a compiler for Linux made for macOS from these same sources, and any
-# `antt` and `libantt.dylib` for that compiler to run with. JOBS is how many jobs run at once.
+# `antt` and `libantt.dylib` for that compiler to run with. JOBS is how many jobs run at once. With STEPS, the script
+# ends after that many steps, so that something else can use the machine before it goes on.
+#
+# If a cache of compiled crates stands behind this machine's cargo, turn it off. The second folder would take its crates
+# from the first one's build, and the comparison would show nothing.
 
 set -euo pipefail
 usage() { echo "usage: $0 compiler | antt START FOLDER" >&2; exit 2; }
@@ -42,14 +46,13 @@ commit=$(cd "$sources" && find antt rattle x86-model -type f -not -path 'rattle/
 [ -e "$folder/sources" ] || echo "$commit" > "$folder/sources"
 [ "$(cat "$folder/sources")" = "$commit" ] || { echo "error: $folder was started with other sources" >&2; exit 1; }
 
-# QuickRust would take the second folder's crates from the first one's build.
-export QRUST_CACHE_ARTIFACTS=off
-
 # once NAME COMMAND...: runs a step, unless it ended in an earlier run.
 once() {
   local name=$1
   shift
   if [ -e "$folder/done/$name" ]; then echo "$name: done before"; return; fi
+  if [ "${STEPS:-}" = 0 ]; then echo "Next is $name. Start this again to go on."; exit; fi
+  [ -z "${STEPS:-}" ] || STEPS=$((STEPS - 1))
   echo "$name: started $(date)"
   "$@"
   touch "$folder/done/$name"

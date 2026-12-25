@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- From what the functions of `src/thunks.rt` say, to the thunk of a whole plan.
 
 from Prim use omega, rw

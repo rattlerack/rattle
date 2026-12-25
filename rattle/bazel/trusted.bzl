@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """Keeps the logic's trusted definitions apart from its lemmas."""
 
 load(":antt.bzl", "AnttLibraryInfo")

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- macOS has what crates ask of a host: Linux's `RattleLinuxHost.Proofs.known_linux`, with macOS's table.
 --
 -- The loader is Linux's `known_linux_loader`. It is about the program's arguments and environment only, and macOS
@@ -21,7 +21,7 @@ from RattleMacosHost.Proofs use Described, described
 from RattlePlatform.Target use build_target
 from RattleSpecs.ThisTarget use targeting
 from RattleStatements.Linking.Programs {𝓁} use HostFact, KnownHost, nothing_foreign
-from std.List use List, map, ◌++◌, ◌∷◌, []
+from std.List use List, [], map, ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use refl
 

@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The allocator of the antt that the bootstrap builds. With musl's, antt is many times slower.
 //!
 //! Each thread keeps a few free blocks of each size, and trades them in batches with shared spans.

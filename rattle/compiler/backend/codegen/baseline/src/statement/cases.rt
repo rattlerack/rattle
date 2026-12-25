@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Jumps on an integer's value, by tests, a binary search or a table.
 
 ghost { from Rattle.assembler.specs.Labels use IsMade };

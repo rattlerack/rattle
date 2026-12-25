@@ -1,5 +1,5 @@
--- Copyright 2026 RattleRack contributors
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The words with which the runtime calls a function of macOS's library. `src/host.rt` explains each of them. They are those
 -- of roscopeco's port of Rattle to macOS.
@@ -30,7 +30,7 @@ through_table slot last = record {
   bytes = code_bytes [ 0x9000_0010, 0x9100_0210, 0xF940_0210 + slot * 1024, last ];
   relocations = [
     record { offset = 0; field = PageHigh 16; target = Symbols.Marker LocalsEnd },
-    record { offset = 4; field = PageLow 16; target = Symbols.Marker LocalsEnd }
+    record { offset = 4; field = PageLow 16; target = Symbols.Marker LocalsEnd },
   ];
 }
 
@@ -42,19 +42,15 @@ abbrev pub CallsSlot : (slot : ℕ) → Fragment
 CallsSlot slot = Contains (table_call slot)
 
 abbrev pub save : List ℕ
-save = [
-  0xD102_03FF, 0xA900_0FE2, 0xA901_17E4, 0xA902_1FE6, 0xA903_27E8, 0xA904_33EA, 0xA905_3BED, 0xA906_7BEF,
-  0xD53B_4210, 0xF900_3BF0
-]
+save = [ 0xD102_03FF, 0xA900_0FE2, 0xA901_17E4, 0xA902_1FE6, 0xA903_27E8, 0xA904_33EA, 0xA905_3BED,
+    0xA906_7BEF, 0xD53B_4210, 0xF900_3BF0 ]
 
 abbrev pub arguments : List ℕ
 arguments = [ 0xAA07_03E0, 0xAA06_03E1, 0xAA0A_03E3, 0xAA08_03E4, 0xAA09_03E5 ]
 
 abbrev pub restore : List ℕ
-restore = [
-  0xF940_3BF0, 0xD51B_4210, 0xA940_0FE2, 0xA941_17E4, 0xA942_1FE6, 0xA943_27E8, 0xA944_33EA, 0xA945_3BED,
-  0xA946_7BEF, 0x9102_03FF
-]
+restore = [ 0xF940_3BF0, 0xD51B_4210, 0xA940_0FE2, 0xA941_17E4, 0xA942_1FE6, 0xA943_27E8,
+    0xA944_33EA, 0xA945_3BED, 0xA946_7BEF, 0x9102_03FF ]
 
 -- `cmn x0, #1` and `b.ne` past the rest; `__error`, in slot 0; `ldrsw x0, [x0]` and `neg x0, x0`.
 abbrev pub ReadsErrorIfFailed : Fragment
@@ -103,18 +99,21 @@ host_kind Limit = Narrow
 -- failure into minus an error number, and restores.
 abbrev pub CallsHost : Host → Fragment
 CallsHost host =
-    Words save ▹ Words arguments ▹ CallsSlot (host_slot host) ▹ Answers (host_kind host) ▹ Words restore
+    Words save
+    ▹ Words arguments
+    ▹ CallsSlot (host_slot host)
+    ▹ Answers (host_kind host)
+    ▹ Words restore
 
 -- ## A program's calls, through `macos::routine`
 
 abbrev pub enter : List ℕ
-enter = [
-  0xD101_83FF, 0xA902_13E3, 0xA903_33E5, 0xA904_3BED, 0xF900_2BEF, 0xAA01_03E3, 0xAA07_03E0, 0xAA06_03E1,
-  0xAA08_03E4, 0xAA09_03E5
-]
+enter = [ 0xD101_83FF, 0xA902_13E3, 0xA903_33E5, 0xA904_3BED, 0xF900_2BEF, 0xAA01_03E3, 0xAA07_03E0,
+    0xAA06_03E1, 0xAA08_03E4, 0xAA09_03E5 ]
 
 abbrev pub leave : List ℕ
-leave = [ 0xA942_13E3, 0xA943_33E5, 0xA944_3BED, 0xF940_2BEF, 0x9101_83FF, 0xF840_849E, 0xD65F_03C0 ]
+leave =
+    [ 0xA942_13E3, 0xA943_33E5, 0xA944_3BED, 0xF940_2BEF, 0x9101_83FF, 0xF840_849E, 0xD65F_03C0 ]
 
 abbrev pub AfterFixed : (fixed : ℕ) → Fragment
 AfterFixed fixed =

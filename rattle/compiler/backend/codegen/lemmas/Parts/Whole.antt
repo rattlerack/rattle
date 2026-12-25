@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Crates that were compared with what their pieces assumed hold a whole program's code.
 
 from Prim use grind_qf
@@ -447,7 +447,8 @@ mod _ (program : Program) (sides : Sides) (has_all_code : HasAllCode sides)
         values.are_these program.declarations lists.is_x86, and_of_both _ _ values.lack_none refl))
 
   mod _ (routines : HasByteRoutines whole)
-      (table_runtime : (own : List Definition) × DefinesRuntime X86_64 program.declarations.limits own
+      (table_runtime : (own : List Definition) × DefinesRuntime X86_64 program.declarations.limits
+          own
         × ((it : Definition) → IsIn it own → IsIn it whole)) where
     holds_code :
         HoldsCode program choices whole

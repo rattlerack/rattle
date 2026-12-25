@@ -1,5 +1,5 @@
 -- Modified by Anthropic, 2026-12-14
-
+-- Modified by RattleRack contributors, 2026.
 -- A plan's tag words and discriminants say what its shape does.
 
 from Prim.Native.Nat use max, min, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌

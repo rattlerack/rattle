@@ -1,5 +1,5 @@
 // Modified by Anthropic, 2026-12-14
-
+// Modified by RattleRack contributors, 2026.
 //! Streams of bytes, and reading and writing files by their descriptors. A system call may wait forever.
 //!
 //! The clauses named `io` are a second contract, for a caller that says which system calls its program makes.

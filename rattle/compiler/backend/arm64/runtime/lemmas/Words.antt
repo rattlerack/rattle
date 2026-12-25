@@ -3,7 +3,7 @@
 
 -- What appending some A64 words does to a draft.
 
-from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
 from Rattle.assembler.specs.Arm64 use code_bytes
 from Rattle.assembler.specs.Assembler use Draft, size_of, units_in
 from Rattle.assembler.specs.Labels use Settles, SettlesWithin
@@ -14,8 +14,10 @@ from native.List use length
 from std.List use List
 from std.Path use subst, sym, ◌≡◌
 
-pub are_whole : {p : Processor} (words : List ℕ) → p ≡ Aarch64 → IsWhole p (length (code_bytes words))
-are_whole words is_arm = subst (λ p. IsWhole p (length (code_bytes words))) (sym is_arm) (length-code_bytes words)
+pub are_whole :
+    {p : Processor} (words : List ℕ) → p ≡ Aarch64 → IsWhole p (length (code_bytes words))
+are_whole words is_arm =
+    subst (λ p. IsWhole p (length (code_bytes words))) (sym is_arm) (length-code_bytes words)
 
 pub settles_words : {old new : Draft} (words : List ℕ)
     → old.processor ≡ Aarch64

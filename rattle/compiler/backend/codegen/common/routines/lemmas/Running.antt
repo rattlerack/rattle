@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The tree's machine and the processor run side by side, from the first instruction to the return.
 
 from Prim use cc, grind_qf, omega, rw

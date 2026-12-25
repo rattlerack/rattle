@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The linker. It joins objects into a static, position-independent ELF executable.
 //!
 //! Only adding up the items' sizes is serial. An executable of 2 GiB or more is laid out a second

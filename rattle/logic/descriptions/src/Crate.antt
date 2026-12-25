@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What is proved of one crate. It names no later crate, and nothing of an earlier one but what it imports.
 
 mod Crate {𝓁} where

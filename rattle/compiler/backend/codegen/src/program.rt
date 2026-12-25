@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Linking a whole program.
 
 ghost { from Rattle.codegen.specs.Internal.Definitions use AreRuntime, HasByteRoutines };
@@ -341,8 +341,7 @@ fn unproved_runtime(
     ]
 }
 
-/// The link fails unless `main` is a `fn() -> u8`.
-/// This crate's `main`, as a crate's own object declares it.
+/// This crate's `main`, as a crate's own object declares it. The link fails unless it is a `fn() -> u8`.
 #[never_panics]
 pub fn declare_main(main_crate: &str) -> Declaration {
     let symbol = Symbol::Function(ItemId::root(main_crate).child("main"));

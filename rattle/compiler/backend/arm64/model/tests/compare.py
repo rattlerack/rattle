@@ -206,3 +206,5 @@ ends on_stack word pc place page writable sp n z c v xs vs fault next flags last
     print(f"{count - len(wrong)} of {count} cases agree; {len(words)} different words, {faults} faults, {stacked} on the stack pointer, which the model refuses", *wrong[:40], sep="\n")
     if r.returncode and (not wrong or "SHOW" in os.environ): print("\n".join(l[:500] for l in said)[:6000])
     sys.exit(r.returncode)
+
+# Modified by RattleRack contributors, 2026.

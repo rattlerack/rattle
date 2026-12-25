@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 #![targets("x86_64-linux")]
 
 //! Writes an executable for macOS, which macOS's own loader starts.

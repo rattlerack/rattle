@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # Builds the compiler, as build/rattle.
 #
 #   Stage 0 is antt, which Cargo builds.

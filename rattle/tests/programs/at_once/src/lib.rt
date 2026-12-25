@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! Total code makes each call that Linux answers at once: it reads both clocks, asks for random bytes, waits a

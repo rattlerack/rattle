@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Compiles a whole function: first its body, and then the prologue that the body turned out to need.
 
 ghost { from Rattle.assembler.specs.Labels use IsComplete };

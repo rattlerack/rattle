@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # The steps of ../bootstrap.sh. A crate is named by its Bazel label, without the leading slashes.
 #
 # They run on Linux and, for the compiler's own steps, on macOS, with the shell and the tools that each comes with.
@@ -220,9 +220,12 @@ require_plain_files() {
   done
 }
 
-# step COMPILER FOLDER CRATE STEP ARGUMENT.. It is for this machine, unless $TARGET names another target.
+# step COMPILER FOLDER CRATE STEP ARGUMENT.. It is for this machine, unless $TARGET names another target. With JOBS=1
+# it has one thread.
 step() {
-  ${RUN_UNDER:-} "$1" "$4" ${TARGET:+--target "$TARGET"} --library-crates core,os,access,heap,global,alloc,std \
+  local alone=
+  [ "${JOBS:-}" != 1 ] || alone="--threads 1"
+  ${RUN_UNDER:-} "$1" "$4" $alone ${TARGET:+--target "$TARGET"} --library-crates core,os,access,heap,global,alloc,std \
     --crate-name "$(name "$3")" --output "$2/$(name "$3").$4" "${@:5}"
 }
 
@@ -237,11 +240,18 @@ source_step() {
   step "$@" ${options[@]+"${options[@]}"} "$(root "$3")"
 }
 
-# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it.
+# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it. With JOBS=1 no two
+# steps run at once.
 compile() {
   local crate job jobs=()
   for crate in $(crates "$3"); do
     echo "  $(name "$crate")"
+    if [ "${JOBS:-}" = 1 ]; then
+      source_step "$1" "$2" "$crate" interface
+      source_step "$1" "$2" "$crate" codegen-interface
+      source_step "$1" "$2" "$crate" "${4:-object}"
+      continue
+    fi
     [ ${#jobs[@]} -lt "${JOBS:-$(processors)}" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
     source_step "$1" "$2" "$crate" "${4:-object}" &
     jobs+=($!)
@@ -249,7 +259,7 @@ compile() {
     source_step "$1" "$2" "$crate" codegen-interface
     wait $!
   done
-  for job in "${jobs[@]}"; do wait "$job"; done
+  for job in ${jobs[@]+"${jobs[@]}"}; do wait "$job"; done
 }
 
 # compile_with_prover COMPILER FOLDER. It also writes the two files that the image needs.

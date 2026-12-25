@@ -528,3 +528,5 @@ The READMEs of [`core`](../library/core/README.md) and [`std`](../library/std/RE
 - **A build-time check of generic code's types.** One that is too large, nests too deeply or contains itself may compile, and then abort as the program runs, even a proved one. [A future](../tests/language/futures/aborts) can be such a type.
 - **Debug information.** Executables name their functions, but have no line or unwind tables. An inlined function loses its name, so a profile or a breakpoint sees only its caller. With `fuel = 0` in its rule, a proved program inlines nothing, and an unproved one nothing in that crate. `rattle build --fuel 0` does that for each crate that it compiles. At O3, [a tool](../tools/frames/README.md) gives a profile the inlined functions' names. At O3, a call just before a return may be a jump, so its caller is gone from the stack too. An endless recursion may then spin, where other levels abort with a stack overflow.
 - **Proofs of very large crates.** One of 3,000 generated functions takes over half of AnTT's step limit, which `rattle` has no option to raise.
+
+<!-- Modified by RattleRack contributors, 2026. -->

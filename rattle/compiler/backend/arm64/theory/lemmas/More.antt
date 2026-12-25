@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- More instructions that only change registers: shifts by a constant, rotation, multiplication, division, counts.
 
 from Arm64.Decode use Instr, asrv, decode, lslv, lsrv, rorv

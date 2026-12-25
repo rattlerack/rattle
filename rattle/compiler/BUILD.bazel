@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:proofs.bzl", "rattle_logic")
 
@@ -144,6 +144,12 @@ test_suite(
         "//compiler/backend/abi/tables/recipes:recipes_test",
         "//compiler/backend/abi/tables/tests/errors:tables_errors_test",
         "//compiler/backend/abi/tables:tables_test",
+        "//compiler/backend/arm64/adapters:arm64_adapters_test",
+        "//compiler/backend/arm64/link:arm64_link_test",
+        "//compiler/backend/arm64/macho:arm64_macho_test",
+        "//compiler/backend/arm64/program:arm64_program_test",
+        "//compiler/backend/arm64/runtime:arm64_runtime_test",
+        "//compiler/backend/arm64/theory:arm64_theory_test",
         "//compiler/backend/bodies:mir_library_test",
         "//compiler/backend/build/assembled:assembled_test",
         "//compiler/backend/build/beside:beside_test",

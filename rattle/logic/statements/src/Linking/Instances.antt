@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What a crate proves for every further level, added to its theorem at the levels that a program uses.
 
 mod Instances {𝓁} where

@@ -43,3 +43,5 @@ Those are trusted, as are the table of system calls that a program is linked wit
 - Going past the end of a heap allocation, or using a freed `Box`, needn't be undefined in MIR, so only the logic rules those out. Nothing rules out a leak.
 - A claim doesn't see mapping pages, spawning or futexes, which are built into MIR. `IsCorrect` covers foreign code, which only [`IsVerifiedBeside`](../foreign/README.md) links. Foreign code could put a reply in the trace with no request.
 - Nothing proves that crates which pass the type checker apart would pass it together.
+
+<!-- Modified by RattleRack contributors, 2026. -->

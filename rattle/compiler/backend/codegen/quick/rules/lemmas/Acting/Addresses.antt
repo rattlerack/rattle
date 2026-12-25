@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Intrinsics on addresses, and hints. A pointer to a hidden object may be moved and measured.
 
 from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌<◌, ◌^◌, ◌≤◌

@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! What the logic calls the platform that a proof is for: macOS on arm64. The prover names it nowhere else.
 
 ghost { from Rattle.antt.specs.Term use term_of };

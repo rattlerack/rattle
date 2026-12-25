@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """Rules for the crates that this compiler builds.
 
 Each step is its own action, so no crate waits for another's object or proofs. Compiling reads only the

@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! The allocator's locks. They must not allocate, and std's do on macOS: each makes itself a block when it is first

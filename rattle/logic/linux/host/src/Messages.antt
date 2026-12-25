@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- `sendmsg` and `recvmsg` have the signature `takes_header`.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
@@ -150,7 +150,8 @@ mod _ (may_pass : (flags : ℕ) → Bool) (descriptor : ℕ) (start : Pointer) (
 
     same_rest : (fills : Bool) (address : Option Buffer)
         → with_more fills address (of_list fills address)
-          ≡ message_footprint build_target fills descriptor start flags (record it { address = address })
+          ≡ message_footprint build_target fills descriptor start flags
+              (record it { address = address })
     same_rest false none = refl
     same_rest false (some _) = refl
     same_rest true none = refl

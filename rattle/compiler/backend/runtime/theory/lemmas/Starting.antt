@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Running the table runtime before MIR has begun.
 --
 -- Its theorem is about a thread of MIR, so this makes one up. That thread has no memory, and can only

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What happens after a statement, and the invariant of the simulation.
 --
 -- The invariant can't mention `Reaches`, whose goal mentions the invariant. So it describes the rest

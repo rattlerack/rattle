@@ -894,3 +894,5 @@ A sensible order: the one-file action contract exercised *without* Bazel by AnTT
 ## 7. Promises
 
 What a host may lean on is in §4.3a, "What a host may lean on".
+
+<!-- Modified by RattleRack contributors, 2026. -->

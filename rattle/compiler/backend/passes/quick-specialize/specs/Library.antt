@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What a specializer is given. It lists the bodies and the declarations that it reads.
 
 from Prim.Native.Nat use ℕ

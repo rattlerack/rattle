@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The rules for `readv` and `writev`, on a borrowed list.
 from RattleGenerated.Prelude use ThisTarget
 mod Calls {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -177,7 +177,8 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
   RestsIfListHangs c name file options F =
       (count : ℕ) (sizes : List ℕ) (sent : List (List ℕ))
       → S.machine.outside.may_hang
-          (record { name = name; arguments = file ∷ count ∷ options ++ sizes; sent = sent }) ≡ true
+          (record { name = name; arguments = file ∷ count ∷ options ++ sizes; sent = sent })
+        ≡ true
       → F ⊢ rests_in_call c
 
   on_list {ι} :

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Linux has what crates ask of a host.
 
 mod Proofs {𝓁} where
@@ -88,7 +88,8 @@ rest_are_sized _ _ it = it.1
 first_and_rest : (i : ℕ) (first : Argument) (rest : List Argument) (later : List Value)
     → (first_operands build_target (first ∷ rest) ++ later
         ≡ first_operands build_target [ first ] ++ (first_operands build_target rest ++ later))
-      × (i + length (first_operands build_target [ first ]) ≡ past (kinds_for i (parameter_of first)) i)
+      × (i + length (first_operands build_target [ first ])
+          ≡ past (kinds_for i (parameter_of first)) i)
 first_and_rest _ (sending_items (fixed_size _) _ _) _ _ = (refl, omega)
 first_and_rest _ (filling_items (fixed_size _) _ _ _) _ _ = (refl, omega)
 first_and_rest _ (sending_none (fixed_size _)) _ _ = (refl, omega)
@@ -284,7 +285,8 @@ mod _ (operands : List Value) where
           (add_argument first it)
           (rest_are_wide (parameter_of first) (map parameter_of rest) are_wide)
           (rest_are_sized first rest sized)
-          (subst (λ k. AreFrom k values) parts.1 (skipping (first_operands build_target [ first ]) own))
+          (subst (λ k. AreFrom k values) parts.1
+            (skipping (first_operands build_target [ first ]) own))
           (later_sizes first sizes counted).0 (later_sizes first sizes counted).1
     where
       later_sizes : (one : Argument)
@@ -302,7 +304,8 @@ both_lengths [] _ = omega
 both_lengths (_ ∷ first) rest = let shorter = both_lengths first rest in omega only shorter
 
 same_count : (arguments : List Argument) (i : ℕ)
-    → length (params_of i (map parameter_of arguments)) ≡ length (first_operands build_target arguments)
+    → length (params_of i (map parameter_of arguments))
+      ≡ length (first_operands build_target arguments)
 same_count [] _ = refl
 same_count (sending_items (fixed_size _) _ _ ∷ rest) i = λ j. suc (same_count rest (suc i) j)
 same_count (filling_items (fixed_size _) _ _ _ ∷ rest) i = λ j. suc (same_count rest (suc i) j)
@@ -502,7 +505,10 @@ by_parameters :
     → let kinds = params_of 0 parameters in
       table name ≡ some (record (call_with (on_list test) kind kinds) { accepts = accepts })
       → (is_unbounded kind kinds ≡ false
-          → HasCallAs (is_report name) build_target table name (signature_with test kind parameters))
+          → HasCallAs
+              (is_report name)
+              build_target table name
+              (signature_with test kind parameters))
         × HasCallAs (is_report name) build_target table name (word_signature test parameters)
 by_parameters test kind parameters accepts wide takes listed =
     let row = record (call_with (on_list test) kind (params_of 0 parameters)) {

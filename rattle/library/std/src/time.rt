@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Clocks, and spans of time. Reading a clock is a system call, so it needs an unconfined function or `io` clauses. It
 //! returns, so `Instant::checked_now` and `SystemTime::checked_now` are total.
 

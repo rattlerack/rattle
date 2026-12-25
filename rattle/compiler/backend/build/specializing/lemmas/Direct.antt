@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Code that was compiled directly is the code of its function.
 
 from Prim use omega
@@ -288,7 +288,8 @@ mod _ {Suits : Declarations → Type 0} {id : ℕ} {header : Written-Function} {
                     (subst (λ own. AreCovered (plan_for id own shapes needs)) is_f
                       (same_reprs (plan_for id shown shapes needs) f.variables f.body is_closed
                         (shown.result ∷ shown.parameters) covered))
-                    (subst (λ own. IsThunkFor X86_64 it.thunk id (plan_for id own shapes needs)) is_f
+                    (subst (λ own. IsThunkFor X86_64 it.thunk id (plan_for id own shapes needs))
+                      is_f
                       (still_thunk (plan_for id shown shapes needs) f.variables f.body is_closed id
                         it.thunk it.fits.needs_no_tables
                         (it.fits.is_thunk.fits _ refl refl refl (sym counts_up) covered)))

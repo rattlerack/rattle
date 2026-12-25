@@ -197,3 +197,5 @@ The files in `specs/Lemmas/`, for other crates' proofs. `specs/System/Lemmas/Net
 | `Streams` | For code that reads and writes |
 | `StreamsKnown` | For a stream whose bytes are a function of its state |
 | `Threadless` | For the goals of `Send` and `Sync`: one lemma for each formula that is shut or defined by cases |
+
+<!-- Modified by RattleRack contributors, 2026. -->

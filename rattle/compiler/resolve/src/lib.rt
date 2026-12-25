@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Name resolution: modules, headers, interfaces, and the names in bodies.
 //!
 //! [`resolve_crate`] turns a crate's headers and its dependencies' interfaces into [`Definitions`].

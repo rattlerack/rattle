@@ -1,5 +1,5 @@
-// Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! An adapter's code, in words of arm64. Rattle's code keeps its own stack at X4, with the address to return to on
 //! it, and C's runs on the thread's stack at SP, which Rattle's code doesn't use. So an adapter makes its frame below
