@@ -63,7 +63,8 @@ lay_over() {
 # name_macos FOLDER...: adds macOS to the targets of each crate below these that names Linux alone. The sources don't name
 # it, since the compiler that a bootstrap starts from may be older than that target. This too is for a copy of them.
 name_macos() {
-  find "$@" -type f -name '*.rt' -print0 |
+  # A link's file is another's too, so the link gets a file of its own, which is what Perl leaves.
+  find "$@" \( -type f -o -type l \) -name '*.rt' -print0 |
     xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "aarch64-macos")]/'
 }
 

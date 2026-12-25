@@ -489,9 +489,6 @@ pub from Rattle.std.crate.proofs.System.Vectored.Methods {𝓁} use
 pub from Rattle.std.crate.proofs.System.Vectored.Offsets {𝓁} use
     io-vectored-read_vectored_at-by_hand, io-vectored-read_vectored_at-io-by_hand,
     io-vectored-write_vectored_at-by_hand, io-vectored-write_vectored_at-io-by_hand
-pub from Rattle.std.crate.proofs.System.Vectored.Ready {𝓁} use
-    io-vectored-read_ready-by_hand, io-vectored-read_ready-io-by_hand, io-vectored-write_ready-by_hand,
-    io-vectored-write_ready-io-by_hand
 pub from Rattle.std.crate.proofs.System.Vectored.Receiving {𝓁} use
     io-messages-receive_message-by_hand, io-messages-receive_message-io-by_hand
 pub from Rattle.std.crate.proofs.System.Vectored.Sending {𝓁} use
