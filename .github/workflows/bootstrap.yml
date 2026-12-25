@@ -198,7 +198,7 @@ jobs:
             {
               echo '#!/bin/bash'
               echo 'args=(); skip='
-              echo 'for a; do if [ "$skip" ]; then skip=; elif [ "$a" = -Wl,-exported_symbols_list ]; then skip=1; else args+=("$a"); fi; done'
+              echo 'for a; do if [ "$skip" ]; then skip=; elif [ "$a" = -Wl,-exported_symbols_list ]; then skip=1; elif [ "$a" != -liconv ]; then args+=("$a"); fi; done'
               echo "exec '$PWD/zig/bin/python3' -m ziglang cc -target aarch64-macos.14.4 \"\${args[@]}\""
             } > cc-mac; chmod +x cc-mac; cat cc-mac
             (cd src/antt && rustup target add aarch64-apple-darwin)
