@@ -6,9 +6,9 @@
 
 split_proofs.py theorems PART PARTS: one part of the theorem tests, counted from 1. The parts have each test once,
 and each is about as much work as the others, judged by the size of a crate's sources, specs and proofs.
-split_proofs.py verdicts: the verdict tests that fit a machine with 16 GB. A verdict reads the theorems of all the
-crates below its program, so it comes after them.
-split_proofs.py too-large: the programs whose verdicts don't fit.
+split_proofs.py verdicts: the verdict tests, those that take the most memory last. A verdict reads the theorems of all
+the crates below its program, so it comes after them.
+split_proofs.py largest: the programs whose verdicts take the most memory.
 """
 
 import os
@@ -16,10 +16,10 @@ import re
 import sys
 
 
-# The peak in GB of each verdict that a machine with 16 GB can't hold: a program's `proof_megabytes` is four fifths of it.
-TOO_LARGE = {
-    "//compiler/cli/rattle:rattle_verdict_test": 27,
+# The peak in GB of each verdict that takes over 16 GB: a program's `proof_megabytes` is four fifths of it.
+LARGEST = {
     "//compiler/cli/verified:verified_verdict_test": 21,
+    "//compiler/cli/rattle:rattle_verdict_test": 27,
 }
 
 
@@ -54,7 +54,7 @@ def main():
     tests = suite()
     verdicts = [it for it in tests if it.endswith("_verdict_test")]
     theorems = [it for it in tests if it not in verdicts]
-    if len(set(tests)) != len(tests) or len(theorems) < 290 or not set(TOO_LARGE) < set(verdicts):
+    if len(set(tests)) != len(tests) or len(theorems) < 290 or not set(LARGEST) < set(verdicts):
         sys.exit("error: //compiler:proved doesn't have the tests that this script expects")
 
     match sys.argv[1:]:
@@ -64,9 +64,9 @@ def main():
                 sys.exit("error: the parts don't have each theorem test once")
             print("\n".join(parts[int(part) - 1]))
         case ["verdicts"]:
-            print("\n".join(it for it in verdicts if it not in TOO_LARGE))
-        case ["too-large"]:
-            print("\n".join(it.removesuffix("_verdict_test") for it in TOO_LARGE))
+            print("\n".join(sorted(verdicts, key=lambda it: LARGEST.get(it, 0))))
+        case ["largest"]:
+            print("\n".join(it.removesuffix("_verdict_test") for it in LARGEST))
         case _:
             sys.exit(__doc__)
 

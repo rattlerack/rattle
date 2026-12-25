@@ -175,7 +175,9 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-  # The part `programs` proves the own theorems of the two programs whose verdicts these machines can't hold.
+  # A verdict reads the theorems of all the crates below its program, and their caches fill several times the disk
+  # that these machines have. So no job here gets one: .github/bootstrap/verdicts.sh does, on a larger machine, from
+  # what these jobs hand on. The part `programs` proves the own theorems of the two largest programs.
   theorems:
     needs: contracts
     if: ${{ !cancelled() && needs.contracts.result == 'success' }}
@@ -208,7 +210,7 @@ jobs:
           zstd -dc "$GITHUB_WORKSPACE/contracts.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
           (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
           if [ "$PART" = programs ]; then
-            split=(too-large) command=(build --output_groups=theorem)
+            split=(largest) command=(build --output_groups=theorem)
           else
             split=(theorems "$PART" 16) command=(test)
           fi
@@ -240,74 +242,6 @@ jobs:
           name: logs-theorems-${{ matrix.part }}
           path: |
             theorems.log
-            profile.gz
-
-  # A verdict reads the theorems of all the crates below its program. Two of the compiler's need more memory than
-  # these machines have, so .github/bootstrap/large-verdicts.sh gets them
-  # on a larger one, from the caches of these jobs. This one's has the library's theorems.
-  verdicts:
-    needs: theorems
-    if: ${{ !cancelled() && needs.theorems.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: src
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
-          path: built
-      - uses: actions/download-artifact@v4
-        with:
-          name: contracts
-          path: caches/contracts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: theorems-*
-          path: caches
-      - uses: ./src/.github/actions/bazel
-        with:
-          source: src
-          built: built
-      - name: Get the verdicts
-        working-directory: src/rattle
-        run: |
-          count=0
-          for cache in "$GITHUB_WORKSPACE"/caches/*/*.tar.zst; do
-            zstd -dc "$cache" | tar -C "$RUNNER_TEMP" -xf -
-            rm "$cache"
-            count=$((count + 1))
-          done
-          test "$count" = 18
-          (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
-          python3 ../.github/bootstrap/split_proofs.py verdicts | tee "$RUNNER_TEMP/names"
-          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
-            --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
-            tee "$GITHUB_WORKSPACE/verdicts.log"
-          bazel shutdown
-          cd "$RUNNER_TEMP"
-          find cache -type f | sort | comm -13 had - > added
-          test -s added
-          tar -cf - -T added | zstd -3 -T0 -o "$GITHUB_WORKSPACE/verdicts.tar.zst"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verdicts
-          path: verdicts.tar.zst
-          compression-level: 0
-          retention-days: 14
-          if-no-files-found: error
-      - name: Say how it went
-        if: always()
-        run: |
-          { echo '```'; tail -n 30 verdicts.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          { echo 'Not here, since they need more memory:'; (cd src/rattle && python3 ../.github/bootstrap/split_proofs.py too-large); } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: logs-verdicts
-          path: |
-            verdicts.log
             profile.gz
 
   same-programs:
