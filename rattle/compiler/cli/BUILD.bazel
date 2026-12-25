@@ -15,6 +15,8 @@ rattle_library(
         "//compiler/backend/abi/ffi/adapters",
         "//compiler/backend/abi/ffi/foreign",
         "//compiler/backend/abi/ffi/hosted",
+        "//compiler/backend/arm64/adapters:arm64_adapters",
+        "//compiler/backend/arm64/link:arm64_link",
         "//compiler/backend/bodies:mir_library",
         "//compiler/backend/codegen",
         "//compiler/backend/link",

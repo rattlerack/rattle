@@ -9,9 +9,14 @@ rattle_binary(
     proved = False,
     tags = ["manual"],
     deps = [
+        "//compiler/backend/abi/layout",
         "//compiler/backend/arm64/macho:arm64_macho",
+        "//compiler/backend/codegen/baseline:x64_backend",
         "//compiler/backend/object",
         "//compiler/backend/x86/assembler",
+        "//compiler/base",
+        "//compiler/limits",
+        "//compiler/mir",
         "//library/std",
     ],
 )

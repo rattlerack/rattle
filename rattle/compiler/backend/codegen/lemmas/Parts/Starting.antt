@@ -21,7 +21,7 @@ from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.object.specs.Object use Definition
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    symbol-Runtime as Runtimes, symbol-Symbol as Symbol, symbol-Symbol as Symbols
+    X86_64, symbol-Runtime as Runtimes, symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.recipes.specs.Slots use as_known, is_plain
 from Rattle.runtime.specs.Routines use Hole
 from Rattle.table_linking.specs.Codes use a_descriptor, a_recipe, a_static, a_thunk
@@ -463,7 +463,7 @@ mod _ {program : Program} {choices : Choices} {compiled whole : List Definition}
       }
 
   pub with_thunk : (statics : HoldsStatics program compiled)
-      → ((own : List Definition) × DefinesRuntime program.declarations.limits own
+      → ((own : List Definition) × DefinesRuntime X86_64 program.declarations.limits own
           × ((it : Definition) → IsIn it own → IsIn it whole))
       → (moved_statics : HoldsStatics program whole) × (chosen : Choices) × HoldsCode program chosen
           whole

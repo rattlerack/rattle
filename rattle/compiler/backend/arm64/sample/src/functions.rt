@@ -1,0 +1,166 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The program's functions, as the front end would have written them.
+
+use base::ItemId;
+use layout::{ItemMap, Layouts};
+use limits::CompilationConfig;
+use mir::{
+    ArmBuf, BinaryOp, BodyBuf, BulkOp, Entry, Function, FunctionRef, Generics, IntTy, List, Local, Mode, Operand, Place,
+    Projection, Rvalue, Statement, Term, TermBuf, Ty,
+};
+use object::{Code, Processor};
+use x64_backend::{Scratch, Signature, Signatures, compile};
+
+pub const MAIN: &str = "main";
+const DEPTH: &str = "depth";
+const STEP: &str = "step";
+
+const WORD: Ty = Ty::Int(IntTy::U64);
+
+/// Enough that arrays are filled, copied and compared by routines.
+const WORDS: u64 = 40;
+
+fn word(bits: u64) -> Operand {
+    Operand::Constant(WORD, bits)
+}
+
+fn binary(into: Local, op: BinaryOp, left: Operand, right: Operand) -> Statement<'static> {
+    Statement::Assign(into, Rvalue::Binary(op, WORD, left, right))
+}
+
+fn function<'a>(terms: &'a TermBuf, parameters: &'a [Ty], variables: &'a [Ty], body: &'a BodyBuf) -> Function<'a> {
+    Function {
+        generics: Generics { parameter_count: 0, terms: terms.as_list() },
+        parameters: List::new(parameters),
+        result: WORD,
+        variables: List::new(variables),
+        entry: Entry::Start,
+        body: body.as_body(),
+    }
+}
+
+/// Six numbers whose sum is 42, by a table of jumps.
+fn step() -> BodyBuf {
+    let mut arms = ArmBuf::new();
+    for (key, value) in [1, 3, 5, 7, 11, 15].into_iter().enumerate() {
+        let mut arm = BodyBuf::new();
+        arm.push(&Statement::Return(word(value)));
+        arms.push_arm(List::new(&[key as u128]), &mut arm);
+    }
+    let mut otherwise = BodyBuf::new();
+    otherwise.push(&Statement::Return(word(1000)));
+    let mut body = BodyBuf::new();
+    body.push_switch(Operand::Copy(0), &mut arms, &mut otherwise);
+    body.push(&Statement::Unreachable);
+    body
+}
+
+/// The sum of the first numbers of `step`, by recursion.
+fn depth() -> BodyBuf {
+    let mut body = BodyBuf::new();
+    body.push(&Statement::Assign(1, Rvalue::Binary(BinaryOp::Eq, WORD, Operand::Copy(0), word(0))));
+    let mut none = BodyBuf::new();
+    none.push(&Statement::Return(word(0)));
+    body.push_cond(Operand::Copy(1), &mut none, &mut BodyBuf::new());
+
+    body.push(&binary(2, BinaryOp::Sub(Mode::Wrapping), Operand::Copy(0), word(1)));
+    let left = [Operand::Copy(2)];
+    for (into, name) in [(3, STEP), (4, DEPTH)] {
+        let callee = FunctionRef::Function(ItemId::root(name), List::new(&[]));
+        body.push(&Statement::Call(into, callee, List::new(&left)));
+    }
+    body.push(&binary(5, BinaryOp::Add(Mode::Wrapping), Operand::Copy(3), Operand::Copy(4)));
+    body.push(&Statement::Return(Operand::Copy(5)));
+    body
+}
+
+/// Takes `depth`'s sum through two arrays, adds 7 to it three times in a loop, and gives two thirds of that.
+fn main_body(array: Ty) -> BodyBuf {
+    let (total, first, second, unit, count, is_done, order, is_same) = (0, 1, 2, 3, 4, 5, 6, 7);
+    let third = [Projection::Element(Operand::Constant(Ty::Usize, 3))];
+    let place = |pointer| Place { pointer: Operand::Copy(pointer), ty: array, projections: List::new(&third) };
+    let size = Operand::Constant(Ty::Usize, 8 * WORDS);
+
+    let mut inner = BodyBuf::new();
+    let bytes = [Operand::Copy(first), Operand::Constant(Ty::Int(IntTy::U8), 9), size];
+    inner.push(&Statement::Bulk(unit, BulkOp::FillBytes, List::new(&bytes)));
+    inner.push(&Statement::Store(place(first), Operand::Copy(total)));
+    let both = [Operand::Copy(second), Operand::Copy(first), size];
+    inner.push(&Statement::Bulk(unit, BulkOp::CopyNonoverlapping, List::new(&both)));
+    inner.push(&Statement::Bulk(order, BulkOp::CompareBytes, List::new(&both)));
+    let same = Operand::Constant(Ty::Int(IntTy::I8), 0);
+    inner.push(&Statement::Assign(
+        is_same,
+        Rvalue::Binary(BinaryOp::Eq, Ty::Int(IntTy::I8), Operand::Copy(order), same),
+    ));
+    let mut differs = BodyBuf::new();
+    differs.push(&Statement::Return(word(1)));
+    inner.push_cond(Operand::Copy(is_same), &mut BodyBuf::new(), &mut differs);
+    inner.push(&Statement::Assign(total, Rvalue::Load(place(second))));
+
+    let mut outer = BodyBuf::new();
+    outer.push_storage(second, array, &mut inner);
+    let mut body = BodyBuf::new();
+    let six = [word(6)];
+    let callee = FunctionRef::Function(ItemId::root(DEPTH), List::new(&[]));
+    body.push(&Statement::Call(total, callee, List::new(&six)));
+    body.push_storage(first, array, &mut outer);
+
+    body.push(&Statement::Assign(count, Rvalue::Operand(word(3))));
+    let mut again = BodyBuf::new();
+    again.push(&Statement::Assign(is_done, Rvalue::Binary(BinaryOp::Eq, WORD, Operand::Copy(count), word(0))));
+    let mut leave = BodyBuf::new();
+    leave.push(&Statement::Exit(1));
+    again.push_cond(Operand::Copy(is_done), &mut leave, &mut BodyBuf::new());
+    again.push(&binary(total, BinaryOp::Add(Mode::Wrapping), Operand::Copy(total), word(7)));
+    again.push(&binary(count, BinaryOp::Sub(Mode::Wrapping), Operand::Copy(count), word(1)));
+    let mut block = BodyBuf::new();
+    block.push_loop(&mut again);
+    body.push_block(&mut block);
+
+    body.push(&binary(total, BinaryOp::Mul(Mode::Wrapping), Operand::Copy(total), word(2)));
+    body.push(&binary(total, BinaryOp::Div(Mode::Strict), Operand::Copy(total), word(3)));
+    body.push(&Statement::Return(Operand::Copy(total)));
+    body
+}
+
+/// Each function's code, `main`'s first.
+pub fn compiled() -> Vec<(ItemId, Code)> {
+    let (plain, mut terms) = (TermBuf::new(), TermBuf::new());
+    let array = Ty::Term(terms.push(&Term::FixedArray(WORD, WORDS)));
+    let (main_body, depth_body, step_body) = (main_body(array), depth(), step());
+
+    let flag = Ty::Bool;
+    let main_variables = [WORD, Ty::NonNull, Ty::NonNull, Ty::Unit, WORD, flag, Ty::Int(IntTy::I8), flag];
+    let (one_word, depth_variables) = ([WORD], [flag, WORD, WORD, WORD, WORD]);
+    let all = [
+        (MAIN, function(&terms, &[], &main_variables, &main_body)),
+        (DEPTH, function(&plain, &one_word, &depth_variables, &depth_body)),
+        (STEP, function(&plain, &one_word, &[], &step_body)),
+    ];
+
+    let items = ItemMap::new(CompilationConfig::default());
+    let (mut layouts, mut owned) = (Vec::new(), Vec::new());
+    for (_, function) in &all {
+        let mut known = &items;
+        layouts.push(Layouts::new(&function.generics, &mut known).ok().unwrap());
+    }
+    for (index, (name, function)) in all.iter().enumerate() {
+        let signature = Signature::new(function.parameters.clone(), function.result, &layouts[index]);
+        owned.push((ItemId::root(name), signature));
+    }
+    let mut signatures = Signatures::new();
+    for (id, signature) in &owned {
+        signatures.insert(*id, signature);
+    }
+
+    let (mut out, mut scratch) = (Vec::new(), Scratch::new());
+    for (index, (name, function)) in all.iter().enumerate() {
+        let id = ItemId::root(name);
+        let one = compile(id, function, &layouts[index], &signatures, false, Processor::Aarch64, &mut scratch);
+        out.push((id, one.ok().unwrap().code));
+    }
+    out
+}

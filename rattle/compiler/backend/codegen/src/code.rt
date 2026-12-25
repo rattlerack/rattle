@@ -18,6 +18,7 @@ pub use bounds::has_few_terms;
 use layout::Layouts;
 use mir::Function;
 pub use reprs::covers_signature;
+use object::Processor;
 use x64_backend::{Compiled, Refusal, Signatures, compile};
 
 #[never_panics]
@@ -39,7 +40,7 @@ pub(crate) fn compile_function<'a, B: ProvedBackend>(
     }
 
     let x64 = &mut scratch.x64;
-    let code = compile(id, function, layouts, signatures, PROVED_ONLY, x64)?;
+    let code = compile(id, function, layouts, signatures, PROVED_ONLY, Processor::X86_64, x64)?;
     crate::scopes::check_distinct(&code.slots)?;
     Ok(code)
 }

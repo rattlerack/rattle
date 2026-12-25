@@ -117,6 +117,19 @@ pub fn link_error(error: &link::Error, main: &str) -> String {
     }
 }
 
+fn macos_link_error(error: &arm64_link::Error, main: &str) -> String {
+    use arm64_link::Error;
+
+    match error {
+        Error::Link(error) => link_error(error, main),
+        Error::LargeAlignment(name) => format!(
+            "`{}` asks for a larger alignment than macOS's pages have, which are of 16 KiB",
+            name.as_str()
+        ),
+        Error::TooLarge => String::from("the program is too large for an executable of macOS's"),
+    }
+}
+
 pub fn needs_image(function: &str) -> String {
     format!("the program calls foreign code through `{function}`, so it needs an `--image`")
 }
@@ -126,6 +139,19 @@ pub fn adapter_error(error: &adapters::Error) -> String {
         "a value that `{}` passes to or from foreign code is too large",
         error.0.as_str()
     )
+}
+
+pub fn macos_adapter_error(error: &arm64_adapters::Error) -> String {
+    use arm64_adapters::Error;
+
+    match error {
+        Error::TooLarge(name) =>
+            format!("a value that `{}` passes to foreign code is too large", name.as_str()),
+        Error::CalledBack(name) => format!(
+            "foreign code may call `{}`, which a program for aarch64-macos can't have yet",
+            name.as_str()
+        ),
+    }
 }
 
 pub fn export_error(error: &hosted::ExportError) -> String {
@@ -214,6 +240,7 @@ pub fn build_error(error: &BuildError, main: &str) -> String {
             allocator_advice(name.as_str())
         ),
         BuildError::Link(error) => link_error(error, main),
+        BuildError::MacosLink(error) => macos_link_error(error, main),
         BuildError::ForeignStackTooLarge => String::from(
             "`--foreign-stack` has to be less than 2 GiB",
         ),

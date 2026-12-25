@@ -9,6 +9,7 @@ use mir::{
     BodyBuf, Entry, Function, GenericArg, Generics, IntTy, List, Operand, Rvalue, Statement, Term,
     TermBuf, Ty,
 };
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 fn check_compiled<'a>(
@@ -17,7 +18,7 @@ fn check_compiled<'a>(
     signatures: &'a Signatures<'a>,
 ) -> Option<bool> {
     let (id, mut scratch) = (ItemId::root("f"), Scratch::new());
-    match x64_backend::compile(id, function, layouts, signatures, true, &mut scratch) {
+    match x64_backend::compile(id, function, layouts, signatures, true, Processor::X86_64, &mut scratch) {
         Ok(compiled) => Some(compiled.slots.has_steps()),
         Err(_) => None,
     }

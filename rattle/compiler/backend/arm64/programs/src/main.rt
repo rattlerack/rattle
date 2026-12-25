@@ -1,0 +1,50 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Writes random programs for macOS on arm64 to its output, each with what the interpreter says that it prints and exits
+//! with. `run.py` runs them on a Mac and compares.
+
+use interpreter::{Options, Outcome, Run};
+use std::io::Write;
+use test_programs::{generate, interpret, macos_executable};
+
+const SEEDS: u64 = 60;
+
+/// The status that a shell gives a process that dies of SIGILL.
+const PANICKED: u128 = 132;
+
+/// The same for SIGTRAP.
+const OVERFLOWED: u128 = 133;
+
+fn status(run: &Run) -> u128 {
+    match run.outcome() {
+        Outcome::Returned(status) => status,
+        Outcome::Aborted(mir::AbortKind::UserAbort) => PANICKED,
+        Outcome::Aborted(_) => OVERFLOWED,
+        _ => panic!("the program faulted or didn't end"),
+    }
+}
+
+/// Each program has a line of its seed, its status, and the sizes of its output and its file, which follow.
+fn main() {
+    let words: Vec<String> = std::env::args().collect();
+    let first = words.get(1).map_or(0, |word| word.parse::<u64>().unwrap());
+    let count = words.get(2).map_or(SEEDS, |word| word.parse::<u64>().unwrap());
+
+    let mut out = std::io::stdout();
+    for seed in first..first + count {
+        let program = generate(seed);
+        let run = interpret(&program, &Options::new());
+        let file = match macos_executable(&program) {
+            Ok(file) => file,
+            Err(error) => {
+                eprintln!("{seed}: {error:?}");
+                continue;
+            }
+        };
+        let head = format!("{seed} {} {} {}\n", status(&run), run.stdout().len(), file.len());
+        out.write_all(head.as_bytes()).unwrap();
+        out.write_all(run.stdout()).unwrap();
+        out.write_all(&file).unwrap();
+    }
+}

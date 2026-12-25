@@ -9,7 +9,7 @@ use codegen::define::{Scratch, define_compiled, define_declaration, laid_out_ter
 use layout::{Item, Items, Layouts, Missing};
 use limits::CompilationConfig;
 use mir::{Function, Generics, List, Term};
-use object::{Code, Contents, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use pool::Pool;
 use runtime::RuntimeConfig;
 use x64_backend::{Compiled, Refusal, Signature, Signatures};
@@ -30,6 +30,7 @@ pub enum Unbuilt {
     Missing(Missing),
     Refused(Refusal),
     Link(link::Error),
+    LinkForMacos(arm64_link::Error),
 }
 
 impl From<Missing> for Unbuilt {
@@ -82,21 +83,64 @@ pub fn executable<B: Backend>(
     keeps_layouts: bool,
     backend: &mut B,
 ) -> Result<Vec<u8>, Unbuilt> {
-    link(compile(program, keeps_layouts, backend)?)
+    link(compile(program, keeps_layouts, backend, Processor::X86_64)?)
+}
+
+#[derive(Clone, Copy)]
+struct NoBackend;
+
+impl Backend for NoBackend {
+    fn compile<'a>(
+        &mut self,
+        _id: ItemId,
+        _function: &'a Function<'a>,
+        _layouts: &'a Layouts<'a>,
+        _signatures: &'a Signatures<'a>,
+    ) -> Option<Compiled> {
+        None
+    }
+}
+
+/// The program for macOS on arm64, by the one-pass backend alone.
+pub fn macos_executable(program: &Program) -> Result<Vec<u8>, Unbuilt> {
+    let code = compile(program, false, &mut NoBackend, Processor::Aarch64)?;
+    let main = declare(Symbol::Function(Fixed::Main.id()));
+    let reserve = tables::stack_reserve();
+    let objects = vec![
+        arm64_runtime::object(
+            main,
+            &runtime::Calls::all(),
+            &runtime::Fills::new(),
+            RuntimeConfig::new(reserve as u64),
+            reserve
+        )
+        .expect("the start is short"),
+        tables::object(Processor::Aarch64, CompilationConfig::default()),
+        byte_routines(Processor::Aarch64),
+        code,
+    ];
+    match arm64_link::link(objects, "program", None, &Pool::new(1)) {
+        Ok(file) => Ok(file),
+        Err(error) => Err(Unbuilt::LinkForMacos(error)),
+    }
+}
+
+fn byte_routines(processor: Processor) -> Object {
+    let routines = [
+        (Runtime::Copy, x64_backend::copy_routine(processor)),
+        (Runtime::Fill, x64_backend::fill_routine(processor)),
+        (Runtime::Compare, x64_backend::compare_routine(processor)),
+        (Runtime::Remainder, x64_backend::remainder_routine(processor)),
+    ];
+    let mut definitions = Vec::new();
+    for (routine, code) in routines {
+        definitions.push(define_code(Symbol::Runtime(routine), code));
+    }
+    Object::new(definitions, Vec::new())
 }
 
 /// Adds the runtime to the program's own code.
 fn link(code: Object) -> Result<Vec<u8>, Unbuilt> {
-    let copy = define_code(Symbol::Runtime(Runtime::Copy), x64_backend::copy_routine());
-    let fill = define_code(Symbol::Runtime(Runtime::Fill), x64_backend::fill_routine());
-    let compare = define_code(
-        Symbol::Runtime(Runtime::Compare),
-        x64_backend::compare_routine(),
-    );
-    let remainder = define_code(
-        Symbol::Runtime(Runtime::Remainder),
-        x64_backend::remainder_routine(),
-    );
     let main = declare(Symbol::Function(Fixed::Main.id()));
     let limits = CompilationConfig::default();
     let reserve = tables::stack_reserve();
@@ -108,8 +152,8 @@ fn link(code: Object) -> Result<Vec<u8>, Unbuilt> {
             RuntimeConfig::new(reserve as u64),
             reserve
         ),
-        tables::object(limits),
-        Object::new(vec![copy, fill, compare, remainder], Vec::new()),
+        tables::object(Processor::X86_64, limits),
+        byte_routines(Processor::X86_64),
         code,
     ];
     match link::link(&objects, &Pool::new(1)) {
@@ -122,12 +166,13 @@ fn compile<B: Backend>(
     program: &Program,
     keeps_layouts: bool,
     backend: &mut B,
+    processor: Processor,
 ) -> Result<Object, Unbuilt> {
     let (items, mut definitions) = (Declared::new(program, keeps_layouts)?, Vec::new());
     for (id, declaration) in &program.declarations {
         add_declaration(&mut definitions, *id, declaration.get(), &items)?;
     }
-    add_functions(&mut definitions, program, &items, backend)?;
+    add_functions(&mut definitions, program, &items, backend, processor)?;
     Ok(Object::new(definitions, Vec::new()))
 }
 
@@ -156,6 +201,7 @@ fn add_functions<B: Backend>(
     program: &Program,
     items: &Declared,
     backend: &mut B,
+    processor: Processor,
 ) -> Result<(), Unbuilt> {
     let mut scratch = x64_backend::Scratch::new();
     let mut owned = Vec::new();
@@ -181,11 +227,11 @@ fn add_functions<B: Backend>(
         let compiled = match compiled {
             Some(compiled) => compiled,
             None =>
-                x64_backend::compile(id, &function, &layouts, &signatures, false, &mut scratch)?,
+                x64_backend::compile(id, &function, &layouts, &signatures, false, processor, &mut scratch)?,
         };
 
         let declared = declare(Symbol::Function(id));
-        let mut rest = Scratch::new();
+        let mut rest = Scratch::for_processor(processor);
         define_compiled(
             &declared,
             id,

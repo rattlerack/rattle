@@ -11,6 +11,7 @@ use mir::{
     Statement, Term, TermBuf, Ty,
 };
 use o3::{Options, Tables};
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 const TOO_MANY_BYTES: u64 = MAX_OFFSET as u64 + 1;
@@ -54,7 +55,7 @@ fn compiles(backend: Backend, function: &Function<'_>) -> bool {
     match backend {
         Backend::OnePass => {
             let mut scratch = Scratch::new();
-            x64_backend::compile(id, function, &layouts, &signatures, true, &mut scratch).is_ok()
+            x64_backend::compile(id, function, &layouts, &signatures, true, Processor::X86_64, &mut scratch).is_ok()
         }
         Backend::Flat => {
             let mut flat = flat::Backend::new();

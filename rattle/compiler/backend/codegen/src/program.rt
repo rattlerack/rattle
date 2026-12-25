@@ -4,6 +4,7 @@
 //! Linking a whole program.
 
 ghost { from Rattle.codegen.specs.Internal.Definitions use AreRuntime, HasByteRoutines };
+ghost { from Rattle.object.types use X86_64 };
 ghost { from Rattle.runtime.specs.Object use CountsReserve, IsRuntimeWith, wanted_by };
 ghost { from Rattle.runtime.specs.Routines use AreFew };
 ghost { from RattleLemmas.Results use IfOk };
@@ -19,7 +20,7 @@ use holders::Holders;
 use limits::CompilationConfig;
 use link::{Relinker, Rope, Update};
 use mir::{BodyBuf, Entry, Function, Generics, IntTy, List, PackedFunction, Ty};
-use object::{Contents, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use pool::Pool;
 use runtime::{Calls, Fills, RuntimeConfig, Starter};
 pub use seen::Seen;
@@ -113,6 +114,30 @@ pub(crate) fn link_calling(
     }
     parallel::leave(pool, batches);
     linked.map_err(|error| BuildError::Link(error))
+}
+
+/// Like [`link_program`], for macOS on arm64, which may call these foreign functions. `main` is declared as the
+/// objects do, and `name` is the program's, for its signature.
+#[never_panics]
+pub fn link_for_macos(
+    mut objects: Vec<Object>,
+    main: Declaration,
+    name: &str,
+    foreign: Option<&arm64_link::Foreign<'_>>,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<Vec<u8>, BuildError> {
+    let fills = fills::unproved(&[fills::holders(&objects, pool)])?;
+    let reserve = tables::stack_reserve();
+    let calls = system_calls::in_objects(&objects, pool);
+    let Some(runtime) = arm64_runtime::object(main, &calls, &fills, config, reserve) else {
+        return Err(BuildError::MacosLink(arm64_link::Error::TooLarge));
+    };
+    objects.push(runtime);
+    objects.push(tables::object(Processor::Aarch64, limits));
+    objects.push(byte_routines(Processor::Aarch64));
+    arm64_link::link(objects, name, foreign, pool).map_err(|error| BuildError::MacosLink(error))
 }
 
 /// Like [`link_program`], for a program that libc starts. `objects` has its image's stubs too. A
@@ -283,8 +308,8 @@ pub(crate) fn runtime_objects(
 
     let mut objects = Vec::new();
     objects.push(start);
-    objects.push(tables::object(limits));
-    objects.push(byte_routines());
+    objects.push(tables::object(Processor::X86_64, limits));
+    objects.push(byte_routines(Processor::X86_64));
     Ok(objects)
 }
 
@@ -311,14 +336,14 @@ fn unproved_runtime(
 {
     vec![
         runtime::unproved_object(main, starter, calls, fills, config, reserve),
-        tables::object(limits),
-        byte_routines(),
+        tables::object(Processor::X86_64, limits),
+        byte_routines(Processor::X86_64),
     ]
 }
 
-/// The link fails unless `main` is a `fn() -> u8`.
+/// This crate's `main`, as a crate's own object declares it. The link fails unless it is a `fn() -> u8`.
 #[never_panics]
-fn declare_main(main_crate: &str) -> Declaration {
+pub fn declare_main(main_crate: &str) -> Declaration {
     let symbol = Symbol::Function(ItemId::root(main_crate).child("main"));
     Declaration::new(
         symbol,
@@ -349,29 +374,29 @@ fn declare_routine(routine: Runtime, name: &str) -> Declaration {
 }
 
 #[never_panics]
-pub(crate) fn byte_routines() -> Object
-    ensures { HasByteRoutines result.definitions }
+pub(crate) fn byte_routines(processor: Processor) -> Object
+    ensures { processor ≡ X86_64 → HasByteRoutines result.definitions }
 {
     let mut definitions = Vec::new();
     definitions.push(definition(
         &declare_routine(Runtime::Copy, "rattle_copy"),
         Symbol::Runtime(Runtime::Copy),
-        Contents::Code(x64_backend::copy_routine()),
+        Contents::Code(x64_backend::copy_routine(processor)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Fill, "rattle_fill"),
         Symbol::Runtime(Runtime::Fill),
-        Contents::Code(x64_backend::fill_routine()),
+        Contents::Code(x64_backend::fill_routine(processor)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Compare, "rattle_compare"),
         Symbol::Runtime(Runtime::Compare),
-        Contents::Code(x64_backend::compare_routine()),
+        Contents::Code(x64_backend::compare_routine(processor)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Remainder, "rattle_remainder"),
         Symbol::Runtime(Runtime::Remainder),
-        Contents::Code(x64_backend::remainder_routine()),
+        Contents::Code(x64_backend::remainder_routine(processor)),
     ));
     Object::new(definitions, Vec::new())
 }

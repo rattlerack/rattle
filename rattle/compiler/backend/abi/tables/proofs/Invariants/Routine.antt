@@ -12,5 +12,5 @@ abbrev pub routine-procedures : goal.routine-procedures-given {0}
 routine-procedures = record {
   loop-index = λ now.
       loops.Ranged now.index-initial (λ at. now.index-initial ≤ now.index-end → at ≤ now.index-end)
-        now.index λ index-at. HasFirst now.config index-at now.definitions;
+        now.index λ index-at. HasFirst now.processor now.config index-at now.definitions;
 }

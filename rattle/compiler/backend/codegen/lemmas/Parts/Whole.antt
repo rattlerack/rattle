@@ -43,6 +43,7 @@ from Rattle.mir.specs.Items use function_of
 from Rattle.mir.specs.Types.Items.ItemDeclaration use Declaration
 from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.object.specs.Object use Definition, Object
+from Rattle.object.types use X86_64
 from Rattle.recipes.specs.Writing use target_of
 from Rattle.recipes.types use data-Reference as Reference
 from Rattle.runtime.specs.Routines use Hole
@@ -446,7 +447,8 @@ mod _ (program : Program) (sides : Sides) (has_all_code : HasAllCode sides)
         values.are_these program.declarations lists.is_x86, and_of_both _ _ values.lack_none refl))
 
   mod _ (routines : HasByteRoutines whole)
-      (table_runtime : (own : List Definition) × DefinesRuntime program.declarations.limits own
+      (table_runtime : (own : List Definition) × DefinesRuntime X86_64 program.declarations.limits
+          own
         × ((it : Definition) → IsIn it own → IsIn it whole)) where
     holds_code :
         HoldsCode program choices whole
@@ -474,7 +476,7 @@ mod _ (program : Program) (sides : Sides) (has_all_code : HasAllCode sides)
 
     pub holds_program : (linked : List Definition) (by_thunk : Bool)
         → Enters sides startup.ids whole linked by_thunk
-        → ((own : List Definition) × DefinesRuntime program.declarations.limits own
+        → ((own : List Definition) × DefinesRuntime X86_64 program.declarations.limits own
             × ((it : Definition) → IsIn it own → IsIn it linked))
         → (statics : HoldsStatics program linked) × (chosen : Choices) × HoldsCode program chosen
             linked

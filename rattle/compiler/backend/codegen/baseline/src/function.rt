@@ -31,7 +31,7 @@ use base::ItemId;
 use layout::Layouts;
 use limits::MAX_OFFSET;
 use mir::{Body, Entry, Function, List, Place, Ty};
-use object::Code;
+use object::{Code, Processor};
 use recipes::Slots;
 
 #[derive(Drop)]
@@ -41,7 +41,7 @@ pub struct Compiled {
     pub slots: Slots,
 }
 
-/// Compiles one function, once for all its generic arguments.
+/// Compiles one function for this processor, once for all its generic arguments.
 ///
 /// With `proved_only`, this refuses any part of MIR that the backend's proof doesn't cover yet.
 pub fn compile<'a>(
@@ -50,12 +50,13 @@ pub fn compile<'a>(
     layouts: &'a Layouts<'a>,
     signatures: &'a Signatures<'a>,
     proved_only: bool,
+    processor: Processor,
     scratch: &mut Scratch,
 ) -> Result<Compiled, Refusal>
     ensures is_compiled {
         IfOk result λ it.
           proved_only ≡ true
-          → IsCompiled id function.now layouts.now it.code it.slots signatures.now
+          → IsCompiled processor id function.now layouts.now it.code it.slots signatures.now
     }
     ensures has_bytes { IfOk result λ it. 0 < length it.code.bytes }
 {
@@ -75,20 +76,20 @@ pub fn compile<'a>(
     if names_gaps(&function.generics, layouts) {
         way.key = key_for(function);
     }
-    match compile_with(id, function, layouts, signatures, proved_only, way, scratch) {
+    match compile_with(id, function, layouts, signatures, proved_only, processor, way, scratch) {
         Err(Refusal::Unsupported) => way.room = room_for(function, layouts)?,
         other => return other,
     }
 
     way.placed = &[];
     if way.room > 0 && way.key.is_some() {
-        match compile_with(id, function, layouts, signatures, proved_only, way, scratch) {
+        match compile_with(id, function, layouts, signatures, proved_only, processor, way, scratch) {
             Err(Refusal::Unsupported) => {}
             other => return other,
         }
     }
     way.key = None;
-    compile_with(id, function, layouts, signatures, proved_only, way, scratch)
+    compile_with(id, function, layouts, signatures, proved_only, processor, way, scratch)
 }
 
 fn compile_with<'a>(
@@ -97,13 +98,14 @@ fn compile_with<'a>(
     layouts: &'a Layouts<'a>,
     signatures: &'a Signatures<'a>,
     proved_only: bool,
+    processor: Processor,
     way: Way<'_>,
     scratch: &mut Scratch,
 ) -> Result<Compiled, Refusal>
     ensures is_compiled {
         IfOk result λ it.
           proved_only ≡ true
-          → IsCompiled id function.now layouts.now it.code it.slots signatures.now
+          → IsCompiled processor id function.now layouts.now it.code it.slots signatures.now
     }
     ensures has_bytes { IfOk result λ it. 0 < length it.code.bytes }
 {
@@ -117,7 +119,7 @@ fn compile_with<'a>(
         prologue,
         homes,
         mut scopes,
-    } = scratch.take();
+    } = scratch.take(processor);
     let mut codegen = Codegen::new(
         id,
         function,

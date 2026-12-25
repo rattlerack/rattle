@@ -35,7 +35,7 @@ from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.object.specs.Code use Code
 from Rattle.object.specs.Object use Definition
 from Rattle.object.types use
-    contents-Contents as Forms, symbol-Symbol as Symbol, symbol-Symbol as Symbols
+    X86_64, contents-Contents as Forms, symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.recipes.specs.Recipes use scopes_of, targets_of
 from Rattle.recipes.specs.Slots use needs_for, slot_count
 from Rattle.recipes.specs.Types.Slots use Slots
@@ -112,7 +112,7 @@ pub one_pass_is_code :
     (compiled : Compiled)
     → 0 < length compiled.code.bytes
     → ScopesDiffer compiled.slots (length compiled.slots.scopes)
-    → IsCompiled id function layouts compiled.code compiled.slots signatures
+    → IsCompiled X86_64 id function layouts compiled.code compiled.slots signatures
     → IsCode id function layouts signatures compiled
 one_pass_is_code id function _ _ own has_bytes own_ids compiled = record {
   has_bytes = has_bytes;
@@ -140,7 +140,7 @@ pub holds_thunk :
     (plan : Plan) (id : ℕ) (body : Definition) (thunk : Maybe (Code × Bool))
     (whole : List Definition)
     → AreCovered plan
-    → IsThunkFor thunk id plan
+    → IsThunkFor X86_64 thunk id plan
     → HasLabel id body thunk whole
     → HasThunkCode id thunk whole
     → ((it : DefinesCode whole (Symbols.Thunk id)) × Meets it.code

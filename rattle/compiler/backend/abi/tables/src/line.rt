@@ -3,7 +3,7 @@
 
 //! Assembles a listing.
 
-ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends, Meets, Nothing };
+ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends, MeetsOn, Nothing };
 ghost { from Rattle.assembler.specs.Labels use IsComplete };
 ghost { from Rattle.table_listings.types use Line as listed_Line_ };
 ghost {
@@ -15,17 +15,17 @@ ghost { from native.List use get_elem? as slice_get };
 
 use assembler::{Assembler, Instruction, Label, RelativeOp, Unbound};
 use limits::CompilationConfig;
-use object::{Code, Runtime, Symbol};
+use object::{Code, Processor, Runtime, Symbol};
 use table_listings::{Limit, Line};
 
 /// One for each number that a line can name.
 const MAX_LABELS: usize = 256;
 
-pub fn assemble(lines: &[Line], config: CompilationConfig) -> Code
+pub fn assemble(processor: Processor, lines: &[Line], config: CompilationConfig) -> Code
     requires { IsLabeled lines.now }
-    ensures { Meets result (IsListing config lines.now) }
+    ensures { MeetsOn processor result (IsListing config lines.now) }
 {
-    let mut asm = Assembler::new();
+    let mut asm = Assembler::for_processor(processor);
     let mut named = vec![None; MAX_LABELS];
     let mut unbound = Vec::new();
 

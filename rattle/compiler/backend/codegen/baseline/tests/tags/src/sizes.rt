@@ -8,6 +8,7 @@ use mir::{
     BodyBuf, Declaration, Entry, Function, Generics, IntTy, List, Operand, Repr, Rvalue, Statement,
     Term, TermBuf, Ty, TypeDefinition, VariantBuf,
 };
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 fn no_generics<'a>() -> Generics<'a> {
@@ -74,7 +75,7 @@ fn size_of_code<'a>(
     let (id, mut scratch) = (ItemId::root("f"), Scratch::new());
     let compiled = match backend {
         Backend::OnePass => {
-            x64_backend::compile(id, function, layouts, signatures, true, &mut scratch).ok()?
+            x64_backend::compile(id, function, layouts, signatures, true, Processor::X86_64, &mut scratch).ok()?
         }
         Backend::Flat => flat::Backend::new().compile(id, function, layouts, signatures)?,
         Backend::Wide => {

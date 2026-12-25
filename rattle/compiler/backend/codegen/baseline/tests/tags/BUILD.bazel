@@ -15,6 +15,7 @@ rattle_library(
         "//compiler/backend/codegen/baseline:x64_backend",
         "//compiler/backend/codegen/optimizing/lowering:to_mid",
         "//compiler/backend/codegen/quick:flat",
+        "//compiler/backend/object",
         "//compiler/base",
         "//compiler/lemmas/goals:goal_lemmas",
         "//compiler/limits",

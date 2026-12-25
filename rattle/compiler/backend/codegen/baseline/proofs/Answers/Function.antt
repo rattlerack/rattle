@@ -7,13 +7,12 @@ pub mod ImplCodegenAEnter
 pub mod HasShape
 from Prim use omega, rw
 from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌
-from Rattle.assembler.specs.Assembler use Appends, Is, empty, ◌▹◌
+from Rattle.assembler.specs.Assembler use Appends, Is, empty_for, ◌▹◌
 from Rattle.assembler.specs.Lemmas.Labels use empty_is_complete
 from Rattle.assembler.types use instruction-Instruction as Instruction
 from Rattle.mir.specs.Bodies use body_of
 from Rattle.mir.specs.Items use enter, function_of, generics_of, written_function_of
 from Rattle.mir.specs.Meaning use ty_of
-from Rattle.object.types use X86_64
 from Rattle.recipes.specs.Slots use is_plain, needs_for, slot_count
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Compiled use CompilesEntry
@@ -166,7 +165,7 @@ function-compile_with-returns-clause-is_compiled known =
       record {
         plan = plan;
         meets =
-            (rw known.in-Ok.is at known.finish_before-code.ensures).meets X86_64
+            (rw known.in-Ok.is at known.finish_before-code.ensures).meets known.args.processor
               (PrologueCode plan known.args.id) Rest
               (subst
                 (λ draft.
@@ -174,7 +173,8 @@ function-compile_with-returns-clause-is_compiled known =
                 (ap (λ (pass : Codegen). pass.asm) known.begin_prologue-body.ensures.rest
                   ∙ buffers.1)
                 opening)
-              (subst⁻¹ (λ draft. Appends empty draft Rest) known.begin_prologue-body.ensures.body
+              (subst⁻¹ (λ draft. Appends (empty_for known.args.processor) draft Rest)
+                known.begin_prologue-body.ensures.body
                 (subst (λ draft. Appends draft ended.asm Rest) (state.0 ∙ buffers.0) body));
         is_plan = record { has_function = refl; has_shapes = refl; has_system_calls = refl };
         has_signatures = refl;

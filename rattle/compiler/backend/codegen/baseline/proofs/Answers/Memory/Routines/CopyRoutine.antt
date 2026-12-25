@@ -5,14 +5,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod CopyRoutine {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Lemmas.Appends use with_label, ◌▸◌
-from Rattle.object.types use X86_64
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_refinement.specs.Internal.Memory.Routines use CopyRoutine
 
 pub memory-routines-copy_routine-returns : goal.memory-routines-copy_routine-returns-goal
 memory-routines-copy_routine-returns known =
-    let made = rw known.new-asm.ensures.value at known.new_label-down.ensures.appends in
-    known.finish_short.ensures.meets X86_64 CopyRoutine (
+    let made = rw known.for_processor-asm.ensures.value at known.new_label-down.ensures.appends in
+    known.finish_short.ensures.meets known.args.processor CopyRoutine (
       with_label _ known.label-to_down.result made (
         known.few_bytes.ensures.appends
         ▸ known.emit.ensures.appends

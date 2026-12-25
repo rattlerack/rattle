@@ -5,11 +5,12 @@
 -- a linked program, so `../common/linking/` proves it, from `is_plan_for` in `lemmas/Functions.antt`.
 
 from Prim.Native.Nat use ℕ
-from Rattle.assembler.specs.Assembler use Meets
+from Rattle.assembler.specs.Assembler use MeetsOn
 from Rattle.layout.specs.Types.Layouts use Layouts
 from Rattle.mir.specs.Items use generics_of
 from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.object.specs.Code use Code
+from Rattle.object.types use processor-Processor as Processor
 from Rattle.recipes.specs.Slots use is_plain, needs_for
 from Rattle.recipes.specs.Types.Slots use Slots
 from Rattle.x64_backend.specs.Frames.Tables use Each, IsListed
@@ -54,12 +55,12 @@ mod _ (f : Mir.Function) where
             after old new
             (EntryCode plan coroutine)
 
-mod _ (id : Mir.FunctionId) (function : Function) (layouts : Layouts) (code : Code)
-    (slots : Slots) where
+mod _ (processor : Processor) (id : Mir.FunctionId) (function : Function) (layouts : Layouts)
+    (code : Code) (slots : Slots) where
   pub record IsCompiledWith (known : Mir.FunctionId → Option Signature) (scopes : ℕ → Option Needs)
       : Type 0 where
     pub plan : Plan
-    pub meets : Meets code (FunctionCode plan id)
+    pub meets : MeetsOn processor code (FunctionCode plan id)
     pub is_plan : IsPlanOf plan function layouts
     pub has_signatures : plan.signatures ≡ known
     pub has_system_calls : plan.system_call_id ≡ system_call_id
