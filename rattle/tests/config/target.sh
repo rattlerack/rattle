@@ -13,8 +13,11 @@ cd "$1"
 
 # build OUTPUT ROOT OPTION...
 build() {
-    "$rattle" build --unproved --library-crates core --crate-name app --output "$1" "${@:3}" "core=$core" "app=$2,core"
+    "$rattle" build --unproved --library-crates core --crate-name app --output "$1" "${@:3}" "core=$core" ${below:+"below=$below,core"} \
+        "app=$2,core${below:+,below}"
 }
+
+below=
 
 # refused MESSAGE ROOT OPTION...
 refused() {
@@ -36,3 +39,11 @@ done
 { echo '#![targets()]'; cat app.rt; } > none.rt
 refused "this crate doesn't support \`x86_64-linux\`" none.rt
 refused "this crate doesn't support \`x86_64-linux\`" none.rt --target x86_64-linux
+
+# A crate that names no target supports those that all of its dependencies do, and one that names some needs them all to.
+{ echo '#![targets("x86_64-linux")]'; echo 'pub fn answer() -> u8 { 42 }'; } > linux.rt
+echo 'fn main() -> u8 { below::answer() }' > above.rt
+{ echo '#![targets("x86_64-linux", "aarch64-macos")]'; cat above.rt; } > both.rt
+below=linux.rt
+build unnamed above.rt
+refused "this crate supports \`aarch64-macos\`, but one of its dependencies doesn't" both.rt

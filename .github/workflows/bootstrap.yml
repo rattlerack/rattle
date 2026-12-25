@@ -244,6 +244,10 @@ jobs:
             link "$PWD/../../built/rattle" build/stage1 bootstrap
             install build/stage1/bootstrap ../../new/bootstrap
             date -u
+            # As the bootstrap's stage 2 does.
+            mkdir -p build/stage2
+            compile_with_prover "$PWD/../../new/bootstrap" build/stage2
+            date -u
             ../.github/mac.sh "$PWD/../../new/bootstrap" "$PWD/../../mac" $PROGRAMS
           } 2>&1 | tee ../../tests.log
       - uses: actions/upload-artifact@v4
