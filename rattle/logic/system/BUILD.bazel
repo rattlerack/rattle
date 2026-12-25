@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("//bazel:antt.bzl", "antt_library")
+load("//bazel:target.bzl", "TARGETS_CALLS")
 
 antt_library(
     name = "system",
-    deps = ["//logic/linux/signatures"],
+    deps = ["//logic/linux/signatures"] + TARGETS_CALLS.keys(),
 )

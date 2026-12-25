@@ -7,7 +7,7 @@
     "RattleIntegers": "../../../../../logic/semantics/integers",
     "RattleLanguage": "../../../../../logic/semantics/language",
     "RattleMirOptimizer": "../theory",
-    "RattlePlatform": "../../../../../logic/linux/platform",
+    "RattlePlatform": "../../../../../logic/platform",
     "RattleRoutines": "../../../../../logic/routines",
     "RattleTrees": "../../../../../logic/semantics/trees",
     "native": "../../../../../antt/lib/native",

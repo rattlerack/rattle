@@ -1,0 +1,23 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""What differs from target to target. This is macOS's."""
+
+# Whether the compiler has an optimizer that writes code for it. The baseline generator writes code for every target.
+HAS_OPTIMIZER = False
+
+# What `//logic/system` imports, beyond the libraries that every target has.
+TARGETS_CALLS = {
+    "//logic/macos/calls": "RattleMacos",
+    "//logic/macos/signatures": "RattleMacosSignatures",
+}
+
+# What a crate's proofs can import.
+TARGETS_DESCRIPTORS = {
+    "//logic/macos/descriptors": "RattleMacosDescriptors",
+}
+
+# The proofs about its platform.
+TARGETS_HOST = {
+    "//logic/macos/host": "RattleMacosHost",
+}

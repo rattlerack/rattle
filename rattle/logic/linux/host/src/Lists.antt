@@ -9,11 +9,12 @@ from RattleDenotation.Platform use Buffer, Exchange, Footprint, SystemCall
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from RattleLanguage.Bytes use Bytes, from_offset, read_digits, read_provenance
 from RattleLanguage.Options use all, bind, only_if
-from RattleLanguage.Target use is_report, x86_64
+from RattleLanguage.Target use is_report
 from RattleLanguage.Value use Pointer, Provenance, Value, ptr
 from RattleLinux.Vectored use
     Position as RowPosition, buffers_in, has_used, is_reserved, list_at, list_footprint, may_list,
     pointer_in, vectored
+from RattlePlatform.Target use build_target
 from RattleSep.Signature use HasCall, takes_list
 from RattleSpecs.SystemCalls use
     AreApart, AreOptions, HasCallAs, HasUsed, IsAnswer, IsList, LoadsList, Position, at_cursor,
@@ -41,7 +42,7 @@ is_read (some address) origin p e =
     (λ i. some (same i).address, λ i. (same i).provenance)
 
 same_buffers : (buffers : List Buffer) (bytes : Bytes)
-    → IsList x86_64 buffers bytes
+    → IsList build_target buffers bytes
     → buffers_in (length buffers) bytes ≡ some buffers
 same_buffers [] _ _ = refl
 same_buffers (it ∷ rest) bytes (start, size, _, later) =
@@ -64,7 +65,7 @@ either_first _ _ _ _ (inl h) = grind_qf only h
 either_first _ _ _ _ (inr h) = grind_qf only h
 
 pub all_listed : (fills : Bool) (list : Buffer) (buffers : List Buffer) (bytes : Bytes)
-    → IsList x86_64 buffers bytes
+    → IsList build_target buffers bytes
     → (fills ≡ true → AreApart list buffers)
     → all (may_list fills list) buffers ≡ true
 all_listed _ _ [] _ _ _ = refl
@@ -103,7 +104,7 @@ is_answer _ _ (negsuc error) h = let it : ltb error 4095 ≡ true = h in grind_q
 pub same_footprint :
     (fills : Bool) (descriptor : ℕ) (start : Pointer) (options : List ℕ) (buffers : List Buffer)
     (bytes : Bytes)
-    → IsList x86_64 buffers bytes
+    → IsList build_target buffers bytes
     → length buffers ≤ 1024
     → (fills ≡ true → AreApart (list_at start (length buffers)) buffers)
     → list_footprint fills descriptor start (length buffers) options bytes
@@ -138,7 +139,7 @@ may_take_options false _ _ (are_known, inl has_offset) = grind_qf only (are_know
 may_take_options false _ _ (are_known, inr has_flags) = grind_qf only (are_known, has_flags)
 
 loads_list : (fills : Bool) (position : Position)
-    → LoadsList x86_64 (row_with fills position) (takes_buffers fills position)
+    → LoadsList build_target (row_with fills position) (takes_buffers fills position)
 loads_list fills at_cursor = λ descriptor start buffers _ _ _.
     (refl, λ _. (refl, same_footprint fills descriptor start [] buffers))
 loads_list fills at_offset = λ descriptor start buffers offset _ _.
@@ -165,7 +166,7 @@ anywhere _ _ _ (negsuc _) it = it
 pub has_list :
     {table : String → Option SystemCall} {name : String} (fills : Bool) (position : Position)
     → table name ≡ some (row_with fills position)
-    → HasCallAs (is_report name) x86_64 table name (takes_buffers fills position)
+    → HasCallAs (is_report name) build_target table name (takes_buffers fills position)
 has_list fills position listed = record {
   row = row_with fills position;
   listed = listed;

@@ -14,6 +14,7 @@
     "RattleMachine": "../../semantics/machine",
     "RattleMemory": "../../semantics/memory",
     "RattleOwnership": "../../ownership",
+    "RattlePlatform": "../../platform",
     "RattleSep": "../../sep",
     "RattleSpecs": "../../specs",
     "RattleStatements": "../../statements",

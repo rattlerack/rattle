@@ -4,7 +4,7 @@
     "RattleIeee": "../../../../../logic/semantics/ieee",
     "RattleIntegers": "../../../../../logic/semantics/integers",
     "RattleLanguage": "../../../../../logic/semantics/language",
-    "RattlePlatform": "../../../../../logic/linux/platform",
+    "RattlePlatform": "../../../../../logic/platform",
     "native": "../../../../../antt/lib/native",
     "std": "../../../../../antt/lib"
   },

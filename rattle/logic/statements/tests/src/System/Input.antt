@@ -39,7 +39,7 @@ from RattleLanguage.Syntax use
     return, skip, store, u32, u8, usize, with_storage, ◌⨾◌ as ◌⨟◌
 from RattleLanguage.Value use Pointer, Value, uninit
 from RattleLinux.Proofs use call_table
-from RattleLinuxHost.Proofs {𝓁} use x86_64_is_valid
+from RattleLinuxHost.Proofs {𝓁} use target_is_valid
 from RattleMachine.Machine use Outcome
 from RattleMachineTests.Build use fn
 from RattleOwnership.Model use number
@@ -240,7 +240,7 @@ reads_just_once =
 
 abbrev built : Function → Measure → Chip → Executable
 built mir measure _ =
-    executable_of usual_linux x86_64_is_valid (all_code [ code_of (with_main mir) ]) the_main
+    executable_of usual_linux target_is_valid (all_code [ code_of (with_main mir) ]) the_main
       empty_launch measure
 
 it_runs : HasARun (built (reading_from 0 gives_zero) no_calls)

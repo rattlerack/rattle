@@ -13,15 +13,15 @@ from RattleDescriptions.Linking.HostFacts {𝓁} use
     SupportsSystemCalls, SupportsThreads, fact_for_call
 from RattleDescriptions.Use {𝓁} use Host
 from RattleLanguage.Limits use CompilationConfig
-from RattleLanguage.Target use x86_64
 from RattleLinuxHost.Loading {𝓁} use known_linux_loader
-from RattleLinuxHost.Proofs {𝓁} use x86_64_is_valid
+from RattleLinuxHost.Proofs {𝓁} use target_is_valid
 from RattleMacos.Calls use Row, every_row
 from RattleMacosHost.Host {𝓁} use macos_host
 from RattleMacosHost.Proofs use Described, described
+from RattlePlatform.Target use build_target
 from RattleSpecs.ThisTarget use targeting
 from RattleStatements.Linking.Programs {𝓁} use HostFact, KnownHost, nothing_foreign
-from std.List use List, map, ◌++◌, ◌∷◌, []
+from std.List use List, [], map, ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use refl
 
@@ -54,7 +54,7 @@ call_names = map (λ (row : Row). row.name) every_row ++ [ "exit", "report" ]
 
 abbrev pub known_macos : (limits : CompilationConfig) → KnownHost (macos_host limits)
 known_macos limits = record {
-  valid = x86_64_is_valid;
+  valid = target_is_valid;
   foreign = nothing_foreign;
   loading = known_linux_loader;
   facts =
@@ -62,7 +62,7 @@ known_macos limits = record {
         record { id = 0; Holds = Supports; proof = supports_core limits },
         record { id = 1; Holds = SupportsAtomicPointers; proof = supports_atomic_pointers limits },
         record { id = 2; Holds = Has64BitPointers; proof = record { size = refl } },
-        record { id = 3; Holds = HasTarget (targeting x86_64); proof = record { it = refl } },
+        record { id = 3; Holds = HasTarget (targeting build_target); proof = record { it = refl } },
         record { id = 4; Holds = SupportsMapping; proof = record { it = refl } },
         record { id = 5; Holds = SupportsThreads; proof = record { it = refl } },
         record { id = 6; Holds = SupportsSystemCalls; proof = record { it = refl } },

@@ -6,11 +6,12 @@ load("//bazel:antt.bzl", "antt_library")
 antt_library(
     name = "theory",
     deps = [
+        "//compiler/backend/abi/tables/model",
         "//compiler/backend/refinement/behavior",
         "//compiler/backend/refinement/instances",
-        "//compiler/backend/abi/tables/model",
         "//logic/linux/calls",
-        "//logic/linux/platform",
+        "//logic/linux/table",
+        "//logic/platform",
         "//logic/semantics/denotation",
         "//logic/semantics/ieee",
         "//logic/semantics/integers",
@@ -18,6 +19,5 @@ antt_library(
         "//logic/semantics/machine",
         "//logic/semantics/memory",
         "//logic/semantics/trees",
-        "//logic/linux/table",
     ],
 )

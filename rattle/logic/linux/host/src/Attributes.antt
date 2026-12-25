@@ -10,13 +10,14 @@ from RattleIntegers.Integer use negsuc, pos, ℤ
 from RattleLanguage.Bytes use Bytes, byte_number, from_offset, read_digits, read_provenance
 from RattleLanguage.Options use bind, find
 from RattleLanguage.Syntax use u32, u64
-from RattleLanguage.Target use is_report, x86_64
+from RattleLanguage.Target use is_report
 from RattleLanguage.Value use Pointer, Value, int, ptr
 from RattleLinux.Attributes use with_attribute
 from RattleLinux.Calls use Entry, Vetted, any_arguments, tested, vetted
 from RattleLinux.Proofs use attribute_row, call_of, call_table
 from RattleLinux.SystemCalls use command_of, meaning, same_name
 from RattleLinuxHost.Messages use joined, more, same_pointer
+from RattlePlatform.Target use build_target
 from RattleSep.Signature use HasCall
 from RattleSpecs.SystemCalls use
     Attribute, HasCallAs, HasForms, IsAnswer, IsAttribute, attribute_footprint, parameters_of,
@@ -130,7 +131,7 @@ pub has_attribute : {table : String → Option SystemCall} {name : String} (fill
         → HasForms (parameters_of (takes_attribute fills)) sent
         → (by_header_of fills).accepts sent ≡ true)
     → table name ≡ some (by_header_of fills)
-    → HasCallAs (is_report name) x86_64 table name (takes_attribute fills)
+    → HasCallAs (is_report name) build_target table name (takes_attribute fills)
 has_attribute fills accepts listed = record {
   row = by_header_of fills;
   listed = listed;

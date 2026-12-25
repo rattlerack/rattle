@@ -8,7 +8,6 @@ rattle_logic(
     name = "front_logic",
     tags = ["manual"],
     libraries = {
-        "//logic/linux/platform": "RattlePlatform",
         "//compiler/backend/refinement/behavior": "RattleBehavior",
         "//compiler/backend/refinement/instances": "RattleInstances",
         "//compiler/backend/refinement/function": "RattleFunction",
@@ -28,7 +27,6 @@ rattle_logic(
     name = "backend_logic",
     tags = ["manual"],
     libraries = {
-        "//logic/linux/platform": "RattlePlatform",
         "//compiler/backend/refinement/behavior": "RattleBehavior",
         "//compiler/backend/refinement/instances": "RattleInstances",
         "//compiler/backend/refinement/function": "RattleFunction",
@@ -57,7 +55,6 @@ rattle_logic(
     name = "logic",
     tags = ["manual"],
     libraries = {
-        "//logic/linux/platform": "RattlePlatform",
         "//compiler/backend/refinement/behavior": "RattleBehavior",
         "//compiler/backend/refinement/instances": "RattleInstances",
         "//compiler/backend/refinement/function": "RattleFunction",

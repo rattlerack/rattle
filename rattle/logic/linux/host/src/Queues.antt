@@ -13,9 +13,10 @@ from RattleDenotation.Platform use Exchange, SystemCall
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from RattleLanguage.Bytes use Bytes
 from RattleLanguage.Options use bind
-from RattleLanguage.Target use is_report, x86_64
+from RattleLanguage.Target use is_report
 from RattleLinux.Proofs use call_table
 from RattleLinux.SystemCalls use by_row, command_of, may_take, meaning, with_size
+from RattlePlatform.Target use build_target
 from RattleSep.Signature use HasCall
 from RattleSpecs.SystemCalls use
     Argument, CallSignature, HasCallAs, IsAnswer, MayLend, filling_queued, fills_queued,
@@ -32,7 +33,7 @@ HasFootprint row signature arguments =
     MayLend arguments
     → is_defined signature (footprint_of arguments) ≡ true
     → (header list : Bytes)
-    → row.footprint header list (operands_of x86_64 arguments) ≡ some (footprint_of arguments)
+    → row.footprint header list (operands_of build_target arguments) ≡ some (footprint_of arguments)
 
 record IsMessage (address size : ℕ) : Type 0 where
   in_bytes : size * 1 ≡ size
@@ -115,7 +116,7 @@ mod _ (own : String) where
   mod _ (plain : command_of own ≡ []) {table : String → Option SystemCall} {name : String} where
     pub has_sender :
         table name ≡ meaning (own, Sysno.msgsnd)
-        → HasCallAs (is_report name) x86_64 table name sends_message
+        → HasCallAs (is_report name) build_target table name sends_message
     has_sender listed = record {
       row = sender;
       listed = listed ∙ ap (with_command Sysno.msgsnd) plain ∙ in_the_table.0;
@@ -129,7 +130,7 @@ mod _ (own : String) where
 
     pub has_receiver :
         table name ≡ meaning (own, Sysno.msgrcv)
-        → HasCallAs (is_report name) x86_64 table name receives_message
+        → HasCallAs (is_report name) build_target table name receives_message
     has_receiver listed = record {
       row = receiver;
       listed = listed ∙ ap (with_command Sysno.msgrcv) plain ∙ in_the_table.1;

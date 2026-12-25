@@ -79,12 +79,12 @@ declare -A folder library seen
 while read -r crate kind path; do
   [ "$kind" != folder ] || folder[$crate]=$path
 done < $here/sources
-# The backend that these prove is for Linux, whose libraries have the same names as another system's.
+# A folder named macos beside a library's src/ has the files that a build for macOS lays over it.
 while read -r file; do
   name=$(grep -om1 '"name": *"[^"]*' "$file" | sed 's/.*"//')
   [ -z "${library[$name]:-}" ] || { echo "${file%/*} and ${library[$name]} are both named $name" >&2; exit 1; }
   library[$name]=${file%/*}
-done < <(find -L logic compiler antt/lib antt/port -name antt-project.json -not -path '*/tests/*' -not -path 'logic/macos/*')
+done < <(find -L logic compiler antt/lib antt/port -name antt-project.json -not -path '*/tests/*' -not -path 'logic/*/macos/*')
 
 # locate CRATE PATH: the file of a module of specs/, if there is one.
 locate() {
