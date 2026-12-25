@@ -107,7 +107,7 @@ pub fn macos_executable(program: &Program) -> Result<Vec<u8>, Unbuilt> {
     let main = declare(Symbol::Function(Fixed::Main.id()));
     let reserve = tables::stack_reserve();
     let objects = vec![
-        runtime::macos::object(
+        arm64_runtime::object(
             main,
             &runtime::Calls::all(),
             &runtime::Fills::new(),

@@ -1,0 +1,18 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "arm64_runtime",
+    const_eval = True,
+    logic = "//compiler:front_logic",
+    proves_on_build = False,
+    deps = [
+        "//compiler/backend/object",
+        "//compiler/backend/runtime",
+        "//compiler/backend/x86/assembler",
+        "//compiler/base",
+        "//library/std",
+    ],
+)

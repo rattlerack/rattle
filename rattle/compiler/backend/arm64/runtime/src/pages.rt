@@ -3,15 +3,15 @@
 
 //! Mapping, unmapping and remapping memory. What follows from macOS's ways is as in roscopeco's port of Rattle to it.
 
-use super::host::{self, Host};
-use super::thread::make_room;
-use crate::pages::{ADDRESS_SPACE_BYTES, at_least_one_byte};
-use crate::{at, linux, thread};
+use crate::host::{self, Host};
+use crate::thread::make_room;
 use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs, Ret, Store};
 use assembler::Register::{R8, R9, R10, Rax, Rcx, Rdi, Rdx, Rsi};
 use assembler::Source::{Imm, Mem, Reg};
 use assembler::{AluOp, Assembler, Condition, RelativeOp, Width};
 use object::{Code, Processor};
+use runtime::pages::{ADDRESS_SPACE_BYTES, at_least_one_byte};
+use runtime::{at, linux, thread};
 
 const PAGE_BYTES: i32 = 0x4000;
 

@@ -5,10 +5,8 @@
 //! is a mapping of `RLIMIT_STACK` bytes, and SP stays for the calls to macOS's library. This follows roscopeco's port of
 //! Rattle to macOS.
 
-use super::host::{self, Host};
-use super::pages;
-use crate::launch::MAX_STACK_BYTES;
-use crate::{Fills, at, inputs, thread as shared};
+use crate::host::{self, Host};
+use crate::pages;
 use assembler::AluOp::{Add, Cmp};
 use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs};
 use assembler::Register::{R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rsi, Rsp};
@@ -16,6 +14,7 @@ use assembler::RelativeOp::{Call, Jump, JumpIf};
 use assembler::Source::{Imm, Mem, Reg};
 use assembler::{Assembler, Condition, Label};
 use object::{Code, Processor, Runtime, Symbol};
+use runtime::{Fills, MAX_STACK_BYTES, at, inputs, thread as shared};
 
 const RLIMIT_STACK: i32 = 3;
 
@@ -79,7 +78,7 @@ fn claim_stack(asm: &mut Assembler, default: u64, reserve: i32, failed: Label) {
 
     let again = asm.label_here();
     asm.emit(Mov(Rsi, Reg(R12)));
-    crate::pages::round_up_to_pages(asm);
+    runtime::pages::round_up_to_pages(asm);
     pages::call_mmap(asm);
     asm.emit(Alu(Cmp, Rax, Imm(0)));
     asm.jump(JumpIf(Condition::GreaterOrEqual), to_claimed);

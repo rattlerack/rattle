@@ -4,12 +4,8 @@
 //! Threads, which macOS starts as C code, each on a stack of its own at SP. A thread's region is as on Linux: the
 //! program's stack and the thread locals. This follows roscopeco's port of Rattle to macOS.
 
-use super::host::{self, Host};
-use super::pages;
-use crate::thread::{
-    enter_region, find_region_size, find_stack_end, load_locals_size, load_stack_size,
-};
-use crate::{at, linux, slots};
+use crate::host::{self, Host};
+use crate::pages;
 use assembler::AluOp::{Add, Cmp, Sub};
 use assembler::Instruction::{Alu, CallIndirect, Cmov, Lea, Mov, Ret, Store};
 use assembler::Register::{R8, R9, R10, Rax, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};
@@ -17,6 +13,10 @@ use assembler::RelativeOp::{Jump, JumpIf, LoadAddress};
 use assembler::Source::{Imm, Mem, Reg};
 use assembler::{Assembler, Condition, Register, Width};
 use object::{Code, Processor};
+use runtime::thread::{
+    enter_region, find_region_size, find_stack_end, load_locals_size, load_stack_size,
+};
+use runtime::{at, linux, slots};
 
 /// `fn(entry: fn(*mut u8), argument: *mut u8, size: u64) -> bool`, which is false if macOS refuses. `size` is the
 /// stack's, in bytes, and 0 means the default. The entry can't be a stand-in for a descriptor that isn't built yet.

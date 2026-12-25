@@ -1,6 +1,8 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
+#![targets("x86_64-linux")]
+
 //! The runtime over macOS's library, on arm64. It gives a program what Linux's gives: the same symbols, with the same
 //! meaning for the code that calls them. No theorem covers it yet.
 
@@ -11,7 +13,6 @@ mod sleep;
 mod start;
 mod thread;
 
-use crate::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_bytes};
 use assembler::Instruction::{Mov, Ret, Ud2};
 use assembler::Register::{Rdi, Rdx, Rsi};
 use assembler::Source::{Imm, Reg};
@@ -20,10 +21,11 @@ use base::{ItemId, Name};
 pub use calls::IMPORTS;
 use host::{Answer, EXIT_SLOT, Host};
 use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
+use runtime::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_bytes};
 
 const STANDARD_ERROR: i32 = 2;
 
-/// An object that calls `main` and exits with its result, as [`crate::object`] does for Linux.
+/// An object that calls `main` and exits with its result, as [`runtime::object`] does for Linux.
 pub fn object(
     main: Declaration,
     calls: &Calls,

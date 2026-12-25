@@ -50,7 +50,7 @@ pub fn link(objects: Vec<Object>, name: &str, pool: &Pool) -> Result<Vec<u8>, Er
         Ok(program) => program.to_vec(),
         Err(error) => return Err(Error::Link(error)),
     };
-    made_of(&program, name, runtime::macos::IMPORTS, None, &[]).ok_or(Error::TooLarge)
+    made_of(&program, name, arm64_runtime::IMPORTS, None, &[]).ok_or(Error::TooLarge)
 }
 
 fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {

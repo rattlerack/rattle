@@ -129,7 +129,7 @@ pub fn link_for_macos(
     let reserve = tables::stack_reserve();
     let calls = system_calls::in_objects(&objects, pool);
     let main = declare_main(main_crate);
-    objects.push(runtime::macos::object(main, &calls, &fills, config, reserve));
+    objects.push(arm64_runtime::object(main, &calls, &fills, config, reserve));
     objects.push(tables::object(Processor::Aarch64, limits));
     objects.push(byte_routines(Processor::Aarch64));
     arm64_link::link(objects, name, pool).map_err(|error| BuildError::MacosLink(error))

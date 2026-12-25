@@ -4,7 +4,7 @@
 //! Sleeping and waking, with macOS's `os_sync` functions, which wait on a word as Linux's futexes do. This follows
 //! roscopeco's port of Rattle to macOS.
 
-use super::host::{self, Host};
+use crate::host::{self, Host};
 use assembler::Instruction::{Alu, Mov, Ret, ZeroExtend};
 use assembler::Register::{R8, R9, R10, Rcx, Rdx, Rsi};
 use assembler::RelativeOp::JumpIf;

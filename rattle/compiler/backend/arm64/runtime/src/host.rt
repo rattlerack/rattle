@@ -20,7 +20,7 @@ ghost { from Rattle.assembler.specs.Assembler use Appends, MeetsOn };
 ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
 ghost { from Rattle.assembler.specs.Arm64 use code_bytes };
 ghost { from Rattle.object.types use Aarch64 };
-ghost { use Rattle.runtime.specs.Macos as spec };
+ghost { use Rattle.arm64_runtime.specs.Host as spec };
 
 use assembler::Assembler;
 use object::{Code, Field, Marker, Processor, Relocation, Symbol};

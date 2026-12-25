@@ -10,9 +10,9 @@ rattle_library(
     proves_on_build = False,
     deps = [
         "//compiler/backend/arm64/macho:arm64_macho",
+        "//compiler/backend/arm64/runtime:arm64_runtime",
         "//compiler/backend/link",
         "//compiler/backend/object",
-        "//compiler/backend/runtime",
         "//compiler/base",
         "//compiler/pool",
         "//library/std",
