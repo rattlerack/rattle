@@ -1,0 +1,17 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "arm64_sample",
+    logic = "//compiler:front_logic",
+    proved = False,
+    tags = ["manual"],
+    deps = [
+        "//compiler/backend/arm64/macho:arm64_macho",
+        "//compiler/backend/object",
+        "//compiler/backend/x86/assembler",
+        "//library/std",
+    ],
+)

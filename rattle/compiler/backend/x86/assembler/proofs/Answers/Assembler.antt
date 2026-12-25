@@ -10,7 +10,7 @@ from Rattle.assembler.specs.Assembler use label_offset, offset_or_zero, units_in
 from Rattle.assembler.specs.Labels use AreAimed
 from Rattle.assembler.specs.Lemmas.Appends use
     appends_instruction, appends_jump, appends_label, appends_label_at, appends_nearest,
-    finished_meets, valid_with_jump
+    finished_meets, valid_with_bytes, valid_with_jump, valid_with_placeholder
 from Rattle.assembler.specs.Lemmas.Joins use appends_code, valid_with_code
 from Rattle.assembler.specs.Lemmas.Labels use
     aimed_with, closes_label, complete_are_bound, empty_is_complete, open_is_unbound, opens_label,
@@ -77,6 +77,16 @@ assembler-impl-Assembler-copy_out-returns-clause-meets known =
         finished_meets fragment known.invariant_of-self.invariant.0
           (rw known.fields_of-self.is at known.requires.short) p
 
+pub assembler-impl-Assembler-emit-invariant_of-self :
+    goal.assembler-impl-Assembler-emit-invariant_of-self-goal
+assembler-impl-Assembler-emit-invariant_of-self known = record {
+  invariant =
+      rw known.encode_for.ensures.bytes
+        (valid_with_bytes _ (Units.instruction_is_whole _ known.args.instruction)
+            known.invariant_of-self.invariant.0,
+          known.invariant_of-self.invariant.1);
+}
+
 pub assembler-impl-Assembler-emit-returns-clause-appends :
     goal.assembler-impl-Assembler-emit-returns-clause-appends-goal
 assembler-impl-Assembler-emit-returns-clause-appends known = rw known.end-self (
@@ -110,7 +120,12 @@ assembler-impl-Assembler-jump-invariant_of-self known = elim known.if-is_short.b
               aimed_with (known.fields_of-self.is 1) _ known.invariant_of-self.invariant.1
                 (rw known.fields_of-self.is at known.requires)));
   }
-  | inr way ↦ grind usual
+  | inr way ↦ record {
+    invariant = rw way.self-jumps-is (
+        rw (known.four_bytes.ensures.value, known.opcode_for.ensures.value)
+          (valid_with_placeholder known.args.op known.invariant_of-self.invariant.0,
+            known.invariant_of-self.invariant.1));
+  }
 ]
 
 pub assembler-impl-Assembler-jump-returns-clause-appends :
@@ -224,7 +239,12 @@ assembler-impl-Assembler-refer-invariant_of-self known = elim known.if-is_short.
                 known.invariant_of-self.invariant.0,
               known.invariant_of-self.invariant.1));
   }
-  | inr way ↦ grind usual
+  | inr way ↦ record {
+    invariant = rw way.self-relocations-is (
+        rw (known.four_bytes.ensures.value, known.opcode_for.ensures.value)
+          (valid_with_placeholder known.args.op known.invariant_of-self.invariant.0,
+            known.invariant_of-self.invariant.1));
+  }
 ]
 
 pub assembler-impl-Assembler-refer-returns-clause-appends :

@@ -4,6 +4,7 @@
 -- Relocated instructions reach their symbols.
 
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+use Rattle.assembler.specs.Arm64
 from Rattle.assembler.specs.Assembler use
     Appends, Draft, GoesByStub, Is, IsValid, LoadsByStub, LoadsFar, Placement, RefersTo,
     RefersToAddress, RefersToSymbol, from_far, from_near
@@ -18,6 +19,7 @@ from Rattle.assembler.specs.Lemmas.Appends use
     displace-distance, encode-Relative, grows, inside_resolved, length-resolved,
     length-with_placeholder, link, resolved, resolved-append, split_text, valid_with_bytes,
     valid_with_word, with_placeholder
+use Rattle.assembler.specs.Lemmas.Arm64 as Words
 use Rattle.assembler.specs.Lemmas.Units
 from Rattle.assembler.specs.Loaded use
     Detours, HasStub, HasText, Reaches, displace, rotate_right, routed, sign_extend, through
@@ -28,7 +30,7 @@ from Rattle.object.specs.Lemmas.Relocate use
 from Rattle.object.specs.Processor use IsWhole
 from Rattle.object.specs.Stubs use far_load, suits_stub
 from Rattle.object.types use
-    Address, AddressOrStub, FarHigh, FarLow, Near, NearOrStub, X86_64,
+    Aarch64, Address, AddressOrStub, FarHigh, FarLow, Near, NearOrStub, X86_64,
     processor-Processor as Processor, relocation-Relocation as Relocation, symbol-Symbol as Symbol
 from RattleLists.Ends use map_next
 from native.List use length, length-append
@@ -131,10 +133,12 @@ pub field_is_last : (p : Processor) (op : RelativeOp)
     → lead p op + width (field_for p op) ≡ length (opcode_for p op) + 4
 field_is_last X86_64 (LoadAddress r) = omega only (address_size r)
 field_is_last X86_64 _ = refl
+field_is_last Aarch64 _ = refl
 
 field_is_near : (p : Processor) (op : RelativeOp) → is_near (field_for p op) ≡ true
 field_is_near X86_64 Jump = refl
 field_is_near X86_64 _ = refl
+field_is_near Aarch64 _ = refl
 
 ends_with : (op : RelativeOp) (n : ℕ)
     → overwrite (length (relative_opcode op)) n (relative op 0) ≡ encode (Relative op n)
@@ -314,13 +318,37 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) (target : ℕ)
 refers_for : (p : Processor) (at : Placement) (target : ℕ)
     → target < 2 ^ 47
     → at.image.processor ≡ p
-    → (op : RelativeOp) (gap : Option ℕ) (from to place : ℕ)
+    → (op : RelativeOp) (gap : Option ℕ) → ((n : ℕ) → gap ≡ some n → at.image.processor ≡ X86_64)
+    → (from to place : ℕ)
     → (to ≡ place + width (field_for p op)) × (place ≡ from + lead p op) × (to ≤ at.image.end)
+    → IsWhole at.image.processor from
     → HasText at.image.text from
         (fill (through gap (field_for p op)) (lead p op) place target (relative_for p op 0))
     → Reaches at.image gap (field_for p op) place target
     → RefersToAddress op target at from to
-refers_for X86_64 at target is_low same = refers at same target is_low
+refers_for X86_64 at target is_low same op gap _ from to place ends _ has_text reaches =
+    refers at same target is_low op gap from to place ends has_text reaches
+refers_for Aarch64 at target is_low same op none _ from to place ends is_whole has_text reaches =
+    let n = distance (place + 4) target in
+    let is_line = Words.encode-Relative op n in
+    let size : to ≡ from + length (Arm64.encode (Relative op n)) = omega only (ends,
+      ap length is_line, length-append (Arm64.relative_opcode op) (little_endian 4 n),
+      length-little_endian 4 n) in
+    let text =
+      subst (HasText at.image.text from)
+        (overwrite-last _ n (Arm64.relative_opcode op) 0 refl ∙ is_line) has_text in
+    from_near (n,
+      record {
+        has_text =
+            subst⁻¹ (λ p. HasText at.image.text from (encode_for p (Relative op n))) same text;
+        ends = subst⁻¹ (λ p. to ≡ from + length (encode_for p (Relative op n))) same size;
+        in_range = omega only;
+        is_whole = is_whole;
+      },
+      rw (← ends.0)
+        (lands to target (omega only (ends, reaches (omega only ends), at.image.in_user_space))))
+refers_for Aarch64 _ _ _ same _ (some gap) only_x86 _ _ _ _ _ _ _ =
+    absurd (cc only (same, only_x86 gap refl))
 
 -- ## Drafts
 
@@ -388,7 +416,7 @@ mod _ {draft : Draft} (op : RelativeOp) (symbol : Symbol) (valid : IsValid draft
             let place = at.base + added.offset in
             refers_for p at (at.image.address symbol)
               (omega only (at.image.has_symbol symbol, at.image.in_user_space))
-              placed.same_processor op (code.detours place) _ _ place
-              (omega only (size draft op symbol, code.is_inside)) code.has_text
+              placed.same_processor op (code.detours place) (code.stubs_are_x86 place) _ _ place
+              (omega only (size draft op symbol, code.is_inside)) code.is_whole code.has_text
               (code.reaches 0 added (omega only) (field_is_near p op));
       }

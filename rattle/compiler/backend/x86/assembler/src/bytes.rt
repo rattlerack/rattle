@@ -7,7 +7,7 @@ ghost { use Rattle.assembler.specs.Bytes as spec };
 ghost { from Rattle.assembler.specs.Encoding use InRange };
 
 use crate::instruction::{Instruction, RelativeOp};
-use crate::{encode, fields};
+use crate::{arm64, encode, fields};
 use object::{Field, Processor};
 
 #[inline(always)]
@@ -17,6 +17,7 @@ pub fn encode_for(out: &mut Vec<u8>, processor: Processor, instruction: Instruct
 {
     match processor {
         Processor::X86_64 => encode::encode(out, instruction),
+        Processor::Aarch64 => arm64::encode(out, instruction),
     }
 }
 
@@ -27,6 +28,7 @@ pub fn opcode_for(out: &mut Vec<u8>, processor: Processor, op: RelativeOp)
 {
     match processor {
         Processor::X86_64 => encode::relative_opcode(out, op),
+        Processor::Aarch64 => arm64::relative_opcode(out, op),
     }
 }
 
@@ -37,6 +39,6 @@ pub fn field_for(processor: Processor, op: RelativeOp) -> Field
 {
     match (processor, op) {
         (Processor::X86_64, RelativeOp::LoadAddress(r)) => Field::Address(fields::number(r)),
-        (Processor::X86_64, _) => Field::Near,
+        _ => Field::Near,
     }
 }

@@ -17,7 +17,7 @@ from RattleLemmas.Quantifiers use All
 from native.List use get_or, length
 from std.Bool use false, true
 from std.List use List, [], map, ◌++◌, ◌∷◌
-from std.Option use Option, none, some
+from std.Option use Option, none, none-ne-some, some
 from std.Path use ap, refl, subst, subst⁻¹, ◌≡◌
 
 pub width-through : (gap : Option ℕ) (field : Field) → width (through gap field) ≡ width field
@@ -89,6 +89,7 @@ mod _ {image : Linked} {base : ℕ} (code : Code) where
     detours = λ _. none;
     is_inside = is_inside;
     is_whole = is_whole;
+    stubs_are_x86 = λ _ _ never. absurd (none-ne-some _ never);
     has_text =
         subst⁻¹ (λ all. HasText image.text base (relocate image.address base all code.bytes))
           (all_direct base code.relocations) has_text;

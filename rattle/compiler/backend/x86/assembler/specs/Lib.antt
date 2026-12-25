@@ -6,6 +6,7 @@ pub mod Assembler
 pub mod Labels
 pub mod Loaded
 pub mod Encoding  -- for x86-64
+pub mod Arm64  -- arm64's words
 pub mod Bytes  -- for each processor
 pub mod Instructions
 -- What the instructions do.

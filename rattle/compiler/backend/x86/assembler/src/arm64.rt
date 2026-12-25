@@ -1,0 +1,9 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! arm64's words for the instructions.
+
+mod encode;
+mod fields;
+
+pub use encode::{encode, relative_opcode};
