@@ -171,12 +171,21 @@ jobs:
           kill $watch
           grep -vE '^\(|^Loading|^Analyzing' ../../tests.log | tail -n 400
           echo "most memory in use: $(sort -n ../../memory | tail -n 1) MB"
+          # The programs among them, which only a Mac can run.
+          mkdir ../../programs
+          for it in "${tests[@]}"; do
+            it=${it#//}
+            if [ -f "bazel-bin/${it/://}" ] && [[ $it != tests/for_macos* ]]; then cp "bazel-bin/${it/://}" ../../programs; fi
+          done
+          file ../../programs/* || true
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: log-mac-${{ strategy.job-index }}
-          path: tests.log
+          path: |
+            tests.log
+            programs
 
   program:
     if: ${{ inputs.program != '' }}

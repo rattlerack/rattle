@@ -6,6 +6,7 @@
 load("//bazel:limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load("//bazel:proofs.bzl", "ProofInfo")
 load("//bazel:rules.bzl", "CrateInfo", "rattle_binary", "rattle_join")
+load("//bazel:target.bzl", "HAS_OPTIMIZER")
 
 # The statuses that a shell reports for a program that dies of SIGILL and of SIGTRAP.
 PANICKED = 132
@@ -121,7 +122,8 @@ def program_test(name, status = 0, input = None, output = None, interpret = True
     NAME_interpreter_test runs the program's MIR instead, unless it has an input.
     NAME.baseline is the same program from the baseline generator, and it has a test too.
     A program with `o3` or `baseline` has no such twin.
-    With `optimize_too`, NAME.o3 and NAME.o3_crates are built at O3, as one program and crate by crate.
+    With `optimize_too`, NAME.o3 and NAME.o3_crates are built at O3, as one program and crate by crate, if the target has
+    an optimizer.
     A verdict, or a build at O3, fails if its first try does.
     With `loopback`, its tests need a network of their own, so they run only when named.
     So do those of a program that names a `processor`, which the machine may lack.
@@ -133,7 +135,7 @@ def program_test(name, status = 0, input = None, output = None, interpret = True
     if not kwargs.get("o3") and not kwargs.get("baseline"):
         rattle_binary(name = name + ".baseline", **(kwargs | {"baseline": True}))
         programs.append(name + ".baseline")
-    if optimize_too:
+    if optimize_too and HAS_OPTIMIZER:
         for suffix, is_whole in [(".o3", True), (".o3_crates", False)]:
             rattle_binary(name = name + suffix, **(kwargs | {"fallback": False, "o3": True, "whole_program": is_whole}))
             programs.append(name + suffix)
