@@ -114,8 +114,8 @@ mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (w 
     }
     allows (some (updates _)) _ never = absurd never
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner} {w : World runner} {from : ℕ}
-    {s : Core} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner}
+    {w : World runner} {from : ℕ} {s : Core} where
   pub step_any : (i : Instruction)
       → At linked.text (emit i) from
       → CanExecute i (past (emit i) from) s

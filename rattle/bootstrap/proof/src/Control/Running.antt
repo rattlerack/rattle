@@ -50,8 +50,8 @@ was_kept it =
       (record { registers = λ r is_not. it.registers r (grind_qf only is_not); bytes = it.bytes })
 
 pub jump_over_runs :
-    {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner} {w : World runner} {s : Core}
-    (distance from to : ℕ)
+    {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner}
+    {w : World runner} {s : Core} (distance from to : ℕ)
     → At linked.text (jump_over distance) from
     → to ≡ past (jump_over distance) from + distance
     → IsUserAddress to

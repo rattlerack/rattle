@@ -75,8 +75,8 @@ below_part : (n : ℕ) → negative_part (negative n) ≡ n
 below_part zero = refl
 below_part (suc _) = refl
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
-    (station : Station runner w) (bytes : ℕ → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) (bytes : ℕ → ℕ) where
   abbrev Can : Word → Type 0
   Can = CanCompute station.frame station.rights bytes
 

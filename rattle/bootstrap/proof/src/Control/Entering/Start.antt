@@ -67,7 +67,8 @@ mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (site :
     has_room = entered.has_room;
   }
 
-abbrev pub outermost : {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ → Scope this
+abbrev pub outermost :
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ → Scope this
 outermost this = record {
   top = this.plan.homes_end;
   blocks = no_slots;

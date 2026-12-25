@@ -38,7 +38,8 @@ repeats _ (suc (suc (suc (suc (suc (suc zero)))))) is_byte _ = omega only is_byt
 repeats _ (suc (suc (suc (suc (suc (suc (suc zero))))))) is_byte _ = omega only is_byte
 repeats _ (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) _ never = absurd (omega only never)
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) (w : World runner) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    (w : World runner) where
   abbrev pub Writes : (s : Core) (target size : ℕ) (wanted : ℕ → ℕ) (pc : ℕ) → Type 0
   Writes s target size wanted pc =
       (t : Core)

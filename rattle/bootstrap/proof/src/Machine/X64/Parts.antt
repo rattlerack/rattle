@@ -75,8 +75,8 @@ moves_by : (address offset : ℕ)
 unfolding sign_extend
 moves_by _ _ near is_low = grind_qf only (near, is_low)
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
-    (station : Station runner w) (bytes : ℕ → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) (bytes : ℕ → ℕ) where
   mod _ {from : ℕ} {s : Core} (at : IsAt station.frame station.stack bytes s) where
     pub loads : (r : Register) (width : Width) (address : Address) (n : ℕ)
         → effective address s ≡ n

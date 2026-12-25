@@ -258,9 +258,9 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ w
           is_own is is_read in
       rw (← same) (tt, holds, same_kind this.context.declarations value _ is_typed ∙ is)
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {scope : Scope this} {h : Heap} {from : ℕ} {s : Core} {frames : List Stack.Frame}
-    {thread : Thread} where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {scope : Scope this} {h : Heap} {from : ℕ} {s : Core}
+    {frames : List Stack.Frame} {thread : Thread} where
   pub put_runs : {bytes : ℕ → ℕ} (r : Register) (it : Passed)
       → IsAt this (put r it) from
       → s.register Rbp ≡ frame_pointer this
@@ -293,8 +293,9 @@ mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {
           grind_qf only is_hidden)
         refl (rw (is_there, has_rbp) rest)
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {scope : Scope this} {locals : Locals} {h : Heap} {from : ℕ} {s : Core} where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {scope : Scope this} {locals : Locals} {h : Heap} {from : ℕ}
+    {s : Core} where
   pub puts_word :
       {frames : List Stack.Frame} {thread : Thread} (r : Register) (a : Operand) (it : Passed)
       (value : Value)

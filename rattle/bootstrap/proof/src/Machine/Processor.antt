@@ -22,7 +22,8 @@ abbrev pub IsAside : (stack depth address : ℕ) → Type 0
 IsAside stack depth address = (address + temporary_bytes < stack) ⊎ (stack ≤ address + 8 * depth)
 
 -- What stays true while MIR stands still. `stack` is `rsp`.
-pub record Station {linked : Linked} (runner : Runner linked) ⦃is_x86 : IsX86 linked⦄ (w : World runner) : Type 0 where
+pub record Station {linked : Linked} (runner : Runner linked) ⦃is_x86 : IsX86 linked⦄
+    (w : World runner) : Type 0 where
   pub frame : Frame
   pub fits : Fits frame
   pub rights : Rights

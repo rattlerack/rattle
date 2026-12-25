@@ -119,9 +119,9 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (
   with_more [] _ (_ ∷ _) _ never _ = absurd never
   with_more (_ ∷ _) _ [] _ never _ = absurd never
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {scope : Scope this} {h : Heap} {frames : List Stack.Frame} {thread : Thread} {bytes : ℕ → ℕ}
-    (frame : IsLaidOut this scope h.memory bytes) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {scope : Scope this} {h : Heap} {frames : List Stack.Frame}
+    {thread : Thread} {bytes : ℕ → ℕ} (frame : IsLaidOut this scope h.memory bytes) where
   pub passes_all : (passed : List Passed) (values : List Value) (index from : ℕ) (s : Core)
       → index + length values ≤ 6
       → AreWords this h.memory s.bytes passed values

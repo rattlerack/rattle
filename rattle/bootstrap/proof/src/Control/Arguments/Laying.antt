@@ -73,7 +73,8 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ w
   same_word (address_at _) _ _ = refl
   same_word (a_number _) _ _ = refl
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (memory : Memory) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this)
+    (memory : Memory) where
   pub record IsBehind (bytes : ℕ → ℕ) (value : Value) (address : ℕ) : Type 0 where
     pub is_inside :
         (frame_pointer this ≤ address + this.plan.limit)
@@ -131,8 +132,9 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (
   passed_then [] _ (_ ∷ _) _ never _ = absurd never
   passed_then (_ ∷ _) _ [] _ never _ = absurd never
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this} {locals : Locals} (h : Heap)
-    {other : ℕ → ℕ} (well_formed : IsWellFormed this.host.setting h.memory other) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this}
+    {locals : Locals} (h : Heap) {other : ℕ → ℕ}
+    (well_formed : IsWellFormed this.host.setting h.memory other) where
   record IsLaid (laid : Laid) (values : List Value) (top : ℕ) (bytes : ℕ → ℕ) : Type 0 where
     can_run : CanRun (the_frame this) (rights_in this h) bytes laid.command
     keeps : (address : ℕ)
@@ -352,9 +354,9 @@ mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {
                   it.passed);
             })
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {frames : List Stack.Frame} {thread : Thread} {h : Heap} {scope : Scope this} {locals : Locals}
-    {from : ℕ} {s : Core} where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {frames : List Stack.Frame} {thread : Thread} {h : Heap}
+    {scope : Scope this} {locals : Locals} {from : ℕ} {s : Core} where
   pub lay_runs : (operands : List Operand) (top : ℕ) (laid : Laid) (values : List Value)
       → lay this.context this.plan this.host.places operands top ≡ some laid
       → scope.top ≤ top

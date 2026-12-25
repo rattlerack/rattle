@@ -48,8 +48,8 @@ only_rax _ _ same r is_kept = same r (by_test (is_register Rax r) (never r is_ke
     never Rax is_kept _ = absurd (cc only is_kept)
     never _ is_kept same = absurd (grind_qf only (is_kept, same))
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
-    (station : Station runner w) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) where
   abbrev code_of : Command → Code
   code_of = command_code station.frame.places
 

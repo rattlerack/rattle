@@ -203,8 +203,8 @@ has_no_bits true _ _ = refl
 has_no_bits false _ never = absurd (cc only never)
 
 still_ready :
-    {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this} {locals : Locals}
-    {memory : Memory} {s t : Core}
+    {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this}
+    {locals : Locals} {memory : Memory} {s t : Core}
     → Ready this scope locals memory s
     → saved t ≡ saved s
     → t.bytes ≡ s.bytes
@@ -218,9 +218,10 @@ still_ready {this} {scope} {locals} {memory} ready same bytes = record {
   frame = subst⁻¹ (IsFrame this scope locals memory) bytes ready.frame;
 }
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {scope : Scope this} {locals : Locals} {h : Heap} (target : Local) (home : Home)
-    (rest : Flow → Computation) (is_home : this.plan.home target ≡ some home) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {scope : Scope this} {locals : Locals} {h : Heap}
+    (target : Local) (home : Home) (rest : Flow → Computation)
+    (is_home : this.plan.home target ≡ some home) where
   abbrev assigning : Value → Computation
   assigning value = finish_with this.context (local_types this.f) locals target value >>= rest
 
@@ -306,8 +307,8 @@ mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {
         represents
 
 typed :
-    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (locals : Locals) (ty : Ty) (a : Operand)
-    (value : Value) (p : Precision)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (locals : Locals) (ty : Ty)
+    (a : Operand) (value : Value) (p : Precision)
     → read_as this.context locals ty a ≡ some value
     → bind (concrete this.context ty) precision_of ≡ some p
     → (read this.context locals a ≡ some value) × IsFloat p value
@@ -320,8 +321,8 @@ typed this locals ty a value p reads has_precision =
         float_by_type this.context.declarations own found p
           (is_of_type this.context found ty own is_own has) is_p))
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local)
-    (home : Home) (is_home : this.plan.home target ≡ some home) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this)
+    (target : Local) (home : Home) (is_home : this.plan.home target ≡ some home) where
   binary_runs :
       (op : BinaryOp) (ty : Ty) (a b : Operand) (p : Precision) (listed : List Instruction)
       (first second : Code)
@@ -409,8 +410,8 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (
           })
 
 pub float_runs :
-    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local) (home : Home)
-    (rvalue : Rvalue) (code : Code)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this)
+    (target : Local) (home : Home) (rvalue : Rvalue) (code : Code)
     → this.plan.home target ≡ some home
     → float_code this.context this.plan rvalue home ≡ some code
     → IsRunBy this scope (assign target rvalue) code

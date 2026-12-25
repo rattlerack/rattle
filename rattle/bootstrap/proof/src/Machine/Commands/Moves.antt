@@ -34,8 +34,8 @@ widest_fits left is_some =
         by_test (ltb left 8) (λ under_8. rw under_8 (grind_qf only from_4))
           λ from_8. rw from_8 (grind_qf only from_8))
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) (w : World runner)
-    (first : Core) (to from : Address) (target source size : ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    (w : World runner) (first : Core) (to from : Address) (target source size : ℕ) where
   abbrev pub Finds : Address → (start : ℕ) → Type 0
   Finds it start =
       (t : Core) (more : ℕ)

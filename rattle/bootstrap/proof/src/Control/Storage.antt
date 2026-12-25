@@ -194,8 +194,8 @@ are_apart a b ordered = grind_qf only ordered
 
 -- The same bytes, in another scope.
 rescoped :
-    {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {old : Scope this} {locals : Locals}
-    {memory : Memory} {bytes : ℕ → ℕ} (new : Scope this) (later : Memory)
+    {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {old : Scope this}
+    {locals : Locals} {memory : Memory} {bytes : ℕ → ℕ} (new : Scope this) (later : Memory)
     → IsFrame this old locals memory bytes
     → Grows this.host.setting memory later
     → InFrame (the_start this) (Described this) new.blocks later bytes
@@ -212,9 +212,9 @@ rescoped {this} {bytes} _ _ frame grows in_frame = record {
       still_has_value this bytes (frame.has_values local found is_set) grows λ _ _ _. refl;
 }
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
-    (scope : Scope this) (rest : Flow → Computation) (locals : Locals) (h : Heap) (pc : ℕ)
-    (s : Core) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (rest : Flow → Computation)
+    (locals : Locals) (h : Heap) (pc : ℕ) (s : Core) where
   allocates : (ty : Ty) (layout : Layout) (address depth : ℕ) (next : Pointer → Computation)
       → type_layout this.context ty ≡ some layout
       → address % layout.align ≡ 0
@@ -295,8 +295,8 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (
 
 -- The code writes the pointer to its home.
 sets_pointer :
-    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (locals : Locals)
-    (memory : Memory) (bytes new : ℕ → ℕ) (target : Local) (ty : Ty) (home : Home)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this)
+    (locals : Locals) (memory : Memory) (bytes new : ℕ → ℕ) (target : Local) (ty : Ty) (home : Home)
     (pointer : Pointer) {some_bytes : ℕ → ℕ}
     → IsWellFormed this.host.setting memory some_bytes
     → IsFrame this scope locals memory bytes
@@ -350,9 +350,9 @@ sets_pointer this scope _ memory bytes new target ty home pointer well_formed fr
               | inr inside ↦ inr (inl inside)
             ]
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
-    (scope : Scope this) (rest : Flow → Computation) (locals : Locals) (h : Heap) (pc : ℕ)
-    (s : Core) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (rest : Flow → Computation)
+    (locals : Locals) (h : Heap) (pc : ℕ) (s : Core) where
   pub storage_begins : (pointer : Local) (ty : Ty) (body : Body) (code : Code) (depth : ℕ)
       → begin_storage this.host.places this.context this.plan this.site.result_type pointer ty
           scope.top

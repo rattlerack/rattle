@@ -93,9 +93,9 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ w
         is_last = ends;
       }
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
-    (here : Position this) (position : ℕ) (rest : Flow → Computation)
-    (continues : Continues this goal here position rest) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (here : Position this) (position : ℕ)
+    (rest : Flow → Computation) (continues : Continues this goal here position rest) where
   pub leave : (flow : Flow) (h : Heap) (pc : ℕ) (s : Core)
       → Leaves this here position flow h.memory pc s
       → At this goal here.scope.frames (pure flow >>= rest) h pc s

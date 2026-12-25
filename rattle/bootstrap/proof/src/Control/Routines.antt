@@ -142,9 +142,10 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ w
     first_is_number bytes (it ∷ _) pointer _ words =
         ((words.0.0, address_is_number pointer _ (is_a_word bytes it) words.0.1, refl), words.1)
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
-    (scope : Scope this) (locals : Locals) (h : Heap) (target : Local) (home : Home)
-    (is_home : this.plan.home target ≡ some home) (rest : Flow → Computation) (from : ℕ) (s : Core)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (locals : Locals) (h : Heap)
+    (target : Local) (home : Home) (is_home : this.plan.home target ≡ some home)
+    (rest : Flow → Computation) (from : ℕ) (s : Core)
     (ready : Ready this scope locals h.memory s) where
   abbrev next : Value → Computation
   next value = finish_with this.context (local_types this.f) locals target value >>= rest
@@ -433,8 +434,8 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (
     evaluates _ _ never _ = absurd never
 
 pub routine_runs :
-    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this) (target : Local) (home : Home)
-    (name : Intrinsic) (operands : List Operand) (code : Code)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (scope : Scope this)
+    (target : Local) (home : Home) (name : Intrinsic) (operands : List Operand) (code : Code)
     → IsRoutine name
     → this.plan.home target ≡ some home
     → intrinsic_code this.host.places this.context this.plan this.site.result_type name operands

@@ -63,8 +63,8 @@ starts_empty down _ = omega only
 starts_empty fill _ = omega only
 
 -- The source is an address for a copy, and the word for a fill.
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) (w : World runner)
-    (first : Core) (target size source : ℕ) (wanted : (i : ℕ) → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    (w : World runner) (first : Core) (target size source : ℕ) (wanted : (i : ℕ) → ℕ) where
   abbrev pub WrittenBy : Way → (count : ℕ) (now : ℕ → ℕ) → Type 0
   WrittenBy way count =
       Written target (low_end way size count) (high_end way size count) wanted first.bytes

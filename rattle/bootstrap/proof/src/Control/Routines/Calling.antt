@@ -81,8 +81,8 @@ next_register index is_register =
     let has_room : ltb index 6 ≡ true = grind_qf only is_register in
     ap (λ b. cond b (word_slot index) (stack_slot 0)) has_room
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (memory : Memory) (signature : Signature)
-    (t : Core) (hidden : ℕ → std.Bool.Bool) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (memory : Memory)
+    (signature : Signature) (t : Core) (hidden : ℕ → std.Bool.Bool) where
   abbrev HoldsWord : Value → ℕ → Type 0
   HoldsWord value word =
       Holds this.host.setting.program.declarations (encoding_in this memory) value (word_bytes word)
@@ -123,8 +123,8 @@ same_after_push (suc (suc (suc (suc (suc _))))) _ _ _ = refl
 same_after_push _ _ _ _ = refl
 
 still_in_registers :
-    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (memory : Memory) (word place : ℕ) (s : Core)
-    (values : List Value) (index : ℕ)
+    {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (memory : Memory)
+    (word place : ℕ) (s : Core) (values : List Value) (index : ℕ)
     → InRegisters this memory s.register index values
     → InRegisters this memory (push word (set_register R11 place s)).register index values
 still_in_registers _ _ _ _ _ [] _ _ = tt
@@ -133,7 +133,8 @@ still_in_registers this memory word place s (value ∷ rest) index (first, other
     still_in_registers this memory word place s rest (suc index) others)
 
 -- All the routines are called alike, so `overflow` stands for any of them.
-mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (now : State (the_processor (runner_of host))) where
+mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄
+    (now : State (the_processor (runner_of host))) where
   abbrev AtAny : List Value → Type 0
   AtAny arguments =
       (runner_of host).abi.Passes host.setting now.tables (encoding _ host.setting now)
@@ -200,8 +201,8 @@ is_past : (top address : ℕ)
     → leb top address && not (in_range (range top 0) address) ≡ true
 is_past top address is_above = grind_qf only is_above
 
-mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (goal : Goal (runner_of this.host))
-    (scope : Scope this) (locals : Locals) (h : Heap) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (locals : Locals) (h : Heap) where
   limits :
       (this.host.setting.stack.start + 4112 ≤ stack_pointer this)
       × (stack_pointer this + this.plan.size ≡ frame_pointer this)

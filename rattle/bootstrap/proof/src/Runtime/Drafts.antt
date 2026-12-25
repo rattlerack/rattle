@@ -82,9 +82,8 @@ appends (RefersToLabel op label) old _ valid found =
     subst (Adds old (Spec.RefersToLabel op label)) same
       (valid_with_jump _ (opcode_is_whole old.processor op) valid label,
         appends_jump op valid label (
-          omega only
-            (is_short, opcode_is_short old.processor op,
-              length-append old.code.bytes (opcode_for old.processor op))))
+          omega only (is_short, opcode_is_short old.processor op,
+            length-append old.code.bytes (opcode_for old.processor op))))
 appends (RefersToSymbol op symbol) old new valid found =
     subst (Adds old (Spec.RefersToSymbol op symbol)) (some-injective _ new found)
       (valid_with_reference op symbol valid, appends_reference op symbol valid)

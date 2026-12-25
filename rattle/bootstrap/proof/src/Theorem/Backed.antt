@@ -364,9 +364,8 @@ mod _ (source : Source) (ids : List StaticId) (hints : Hints)
               f
       implements space region _ site start _ is_entry =
           let (offset, by_words, found) = was_entered space site _ is_entry.is_call.is_at in
-          simulates (host_in space region) ⦃is_x86 = record { same = refl }⦄ site start offset by_words
-            found
-            (rw same_program (has_function site.callee offset found)) is_entry
+          simulates (host_in space region) ⦃is_x86 = record { same = refl }⦄ site start offset
+            by_words found (rw same_program (has_function site.callee offset found)) is_entry
 
       backed : (entry : Symbol)
           → symbol_for (places hints) (function_item (main_callee source)) ≡ some entry

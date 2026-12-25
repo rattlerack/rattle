@@ -97,9 +97,9 @@ mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ w
           rw is_not (
             same_load 8 _ t.bytes s.bytes λ a _ high. it.bytes a (inl (omega only (high, is_late))))
 
-mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal (runner_of this.host)}
-    {frames : List Stack.Frame} {thread : Thread} {h : Heap} {scope : Scope this} {bytes : ℕ → ℕ}
-    (frame : IsLaidOut this scope h.memory bytes) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {frames : List Stack.Frame} {thread : Thread} {h : Heap}
+    {scope : Scope this} {bytes : ℕ → ℕ} (frame : IsLaidOut this scope h.memory bytes) where
   abbrev Reaching : (pc : ℕ) → Core → Type 0
   Reaching = From goal (world_on this frames thread h)
 

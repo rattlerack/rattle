@@ -63,7 +63,8 @@ abbrev pub Rounds : (old new : Precision) → Core → (word : ℕ) → Type 0
 Rounds old new s word =
     IsResult (format_of new) word (rounded (format_of new) (float_in old (s.xmm Xmm0)))
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner} {w : World runner} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner}
+    {w : World runner} where
   next : {from : ℕ} {s : Core} {Then : Core → Type 0} (i : Instruction) (rest : Code)
       → At linked.text (emit i ++ rest) from
       → CanExecute i (past (emit i) from) s

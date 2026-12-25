@@ -67,8 +67,8 @@ mod _ {stack depth : ℕ} {r : Register} {s t : Core} where
       → (t.register r ≡ n) × Changed stack depth (changes chain r) s t
   alone chain it = (it.has, then_sets chain unchanged it)
 
-mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner) {w : World runner}
-    (station : Station runner w) (bytes : ℕ → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) (bytes : ℕ → ℕ) where
   abbrev Can : Word → Type 0
   Can = CanCompute station.frame station.rights bytes
 
