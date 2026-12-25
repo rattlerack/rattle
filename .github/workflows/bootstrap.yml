@@ -148,7 +148,7 @@ jobs:
           path: new
 
   mac-antt:
-    if: ${{ inputs.mac_from != '' }}
+    if: ${{ inputs.mac_from != '' && inputs.mac_runner != 'cross' }}
     runs-on: ${{ inputs.mac_runner }}
     timeout-minutes: 120
     env:
@@ -169,6 +169,37 @@ jobs:
             mkdir -p out; cp "$RUNNER_TEMP/one/libantt.dylib" out; install -m 755 mac/mac/compiler-cli-rattle out/rattle
             otool -L out/libantt.dylib out/rattle; strings - out/libantt.dylib | grep -c "$HOME" || true
             out/rattle 2>&1 | head -5
+          } 2>&1 | tee tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac-antt
+          path: |
+            tests.log
+            out
+
+  # For a trial while no macOS machine is free: the same library, linked on Linux.
+  mac-antt-cross:
+    if: ${{ inputs.mac_from != '' && inputs.mac_runner == 'cross' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "${{ inputs.mac_from }}" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
+      - name: Build AnTT's library
+        run: |
+          set -o pipefail
+          {
+            python3 -m venv zig && zig/bin/pip install --quiet ziglang==0.15.2
+            printf '#!/bin/bash\nexec "%s" -m ziglang cc -target aarch64-macos.14.4 "$@"\n' "$PWD/zig/bin/python3" > cc-mac; chmod +x cc-mac
+            (cd src/antt && rustup target add aarch64-apple-darwin)
+            export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$PWD/cc-mac"
+            src/rattle/bootstrap/image/for-macos/build.sh mac/mac/antt.shims "$RUNNER_TEMP/one"
+            mkdir -p out; cp "$RUNNER_TEMP/one/libantt.dylib" out; install -m 755 mac/mac/compiler-cli-rattle out/rattle
           } 2>&1 | tee tests.log
       - uses: actions/upload-artifact@v4
         if: always()
