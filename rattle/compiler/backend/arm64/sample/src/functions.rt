@@ -134,10 +134,11 @@ pub fn compiled() -> Vec<(ItemId, Code)> {
 
     let flag = Ty::Bool;
     let main_variables = [WORD, Ty::NonNull, Ty::NonNull, Ty::Unit, WORD, flag, Ty::Int(IntTy::I8), flag];
+    let (one_word, depth_variables) = ([WORD], [flag, WORD, WORD, WORD, WORD]);
     let all = [
         (MAIN, function(&terms, &[], &main_variables, &main_body)),
-        (DEPTH, function(&plain, &[WORD], &[flag, WORD, WORD, WORD, WORD], &depth_body)),
-        (STEP, function(&plain, &[WORD], &[], &step_body)),
+        (DEPTH, function(&plain, &one_word, &depth_variables, &depth_body)),
+        (STEP, function(&plain, &one_word, &[], &step_body)),
     ];
 
     let items = ItemMap::new(CompilationConfig::default());
