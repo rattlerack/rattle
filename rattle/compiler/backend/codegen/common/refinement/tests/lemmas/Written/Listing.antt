@@ -108,7 +108,7 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) where
       → to ≡ from + length (code_for line).bytes
       → IsLoaded at.image from (code_for line)
       → Means line at from to
-  means (does _) _ _ ends loaded =
+  means (does _) from _ ends loaded =
       λ in_range. subst (Is _ at from) (sym ends) (is_at at is_x86 _ in_range loaded.has_text)
   means (names op it) from to ends loaded =
       refers at is_x86 (at.image.address it) (symbol_is_low at.image it) op
