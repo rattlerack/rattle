@@ -195,7 +195,12 @@ jobs:
           set -o pipefail
           {
             python3 -m venv zig && zig/bin/pip install --quiet ziglang==0.15.2
-            printf '#!/bin/bash\nexec "%s" -m ziglang cc -target aarch64-macos.14.4 "$@"\n' "$PWD/zig/bin/python3" > cc-mac; chmod +x cc-mac
+            {
+              echo '#!/bin/bash'
+              echo 'args=(); skip='
+              echo 'for a; do if [ "$skip" ]; then skip=; elif [ "$a" = -Wl,-exported_symbols_list ]; then skip=1; else args+=("$a"); fi; done'
+              echo "exec '$PWD/zig/bin/python3' -m ziglang cc -target aarch64-macos.14.4 \"\${args[@]}\""
+            } > cc-mac; chmod +x cc-mac; cat cc-mac
             (cd src/antt && rustup target add aarch64-apple-darwin)
             export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$PWD/cc-mac"
             src/rattle/bootstrap/image/for-macos/build.sh mac/mac/antt.shims "$RUNNER_TEMP/one"
