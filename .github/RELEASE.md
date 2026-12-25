@@ -18,7 +18,7 @@ commit's first 12 hexadecimal digits, and an asset's URL is
 | `checked-PLATFORM.tar.gz` | The recorded proof results of the logic and the library, for that compiler alone |
 | `SHA256SUMS` | The SHA-256 of every other asset, in `sha256sum` format |
 | `LICENSE`, `NOTICE` | Rattle's licence, Apache-2.0, and its notices |
-| `THIRD-PARTY-NOTICES.txt` | The licences of the Rust standard library and of the crates built into the executables |
+| `THIRD-PARTY-NOTICES.txt` | The credits and licences of the work by others in these files: what Rattle and AnTT ported, the crates that they are built with, and Rust's standard library |
 
 A release holds all of these from the moment that it is public, and is never changed after that.
 

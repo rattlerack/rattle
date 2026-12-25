@@ -37,8 +37,10 @@ jobs:
         with:
           path: src
           fetch-depth: 0
-      - name: Test the script that publishes
-        run: src/.github/release/test-publish.sh
+      - name: Test the scripts of a release
+        run: |
+          src/.github/release/test-notices.sh
+          src/.github/release/test-publish.sh
       - name: Check that the run built this commit, and passed
         run: |
           [[ $RUN =~ ^[0-9]+$ ]]
@@ -53,9 +55,6 @@ jobs:
           install -m 755 built/antt files/antt-linux-x86_64
           install -m 644 checked/checked.tar.gz files/checked-linux-x86_64.tar.gz
           install -m 644 src/LICENSE src/NOTICE files
-          # The executables hold the same crates and standard library as those that these notices were made for.
-          git -C src diff --exit-code 3237c1496bb7566637d2bacf51c67d8c984d4e56 -- antt/Cargo.lock antt/rust-toolchain.toml
-          gh release download ci-3237c14-run-50479588012 -R "$GITHUB_REPOSITORY" -D files -p THIRD-PARTY-NOTICES.txt
-          echo "a9de5c1db827502d985f5fd8c27543d7318b219af0f10d21f481bf538a03e99d  files/THIRD-PARTY-NOTICES.txt" | sha256sum --strict --check
+          src/.github/release/notices.sh "$GITHUB_SHA" files/THIRD-PARTY-NOTICES.txt
       - name: Make the draft
         run: src/.github/release/publish.sh "$GITHUB_SHA" linux-x86_64 files | tee -a "$GITHUB_STEP_SUMMARY"

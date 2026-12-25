@@ -108,7 +108,7 @@ done < "$work/SHA256SUMS"
 cat > "$work/notes" << END
 An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`) and the recorded proof results of its library (\`checked-$platform.tar.gz\`). It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
 
-Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the licences of what else is in the executables. \`SHA256SUMS\` covers every file.
+Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the credits and licences of the work by others in it. \`SHA256SUMS\` covers every file.
 
 Experimental research software, provided as is, with no warranty.
 END
