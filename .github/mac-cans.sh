@@ -3,6 +3,7 @@
 # rack and the three packages below it for macOS, and leaves the program in OUTPUT. A library with a false contract has
 # to be refused.
 set -euo pipefail
+parts=${PARTS:-liar}
 rattle=$PWD
 output=$1
 mkdir -p "$output" ../../cans
@@ -43,12 +44,15 @@ grep -vE '^(try-)?import|@rules_rust' "$rattle/.bazelrc" > .bazelrc
   echo 'build --define checked=off'
 } >> .bazelrc
 
-bazel build //:demo
-file bazel-bin/demo
-install bazel-bin/demo "$output/demo"
-echo "The demo and its three packages are proved for macOS."
+if [[ $parts == *demo* ]]; then
+  bazel build //:demo
+  file bazel-bin/demo
+  install bazel-bin/demo "$output/demo"
+  echo "The demo and its three packages are proved for macOS."
+fi
 
-mkdir -p liar/src
+mkdir -p liar/{src,proofs}
+echo 'pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic' > liar/proofs/Lib.antt
 {
   echo 'load("@rattle//bazel:rules.bzl", "rattle_library")'
   echo 'rattle_library(name = "liar")'
