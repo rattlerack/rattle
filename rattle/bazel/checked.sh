@@ -7,8 +7,9 @@
 #
 # FOLDER holds a step's outputs under a hash of the compiler, the arguments and every input. It leaves
 # out the command and the environment, which the rules fix.
+#
+# It runs on Linux and on macOS, whose bash is 3.2. There a command substitution doesn't inherit `set -e`.
 set -euo pipefail
-shopt -s inherit_errexit
 export LC_ALL=C
 
 mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 outputs=$6 command=$7 folder=$8
@@ -17,36 +18,68 @@ shift 8
 # Prints each word with its paths as they are when this workspace is the root, and with BIN for Bazel's
 # output folder, whose name depends on options that no proof reads.
 portable() {
-  set -- "${@//"external/$repository/"/}"
-  set -- "${@//"external/$repository+"/external/+}"
-  printf '%s\0' "${@//"$bin/"/BIN/}"
+  # macOS's bash would end a pattern at a slash that is written in it.
+  local word own="external/$repository/" below="external/$repository+" folder="$bin/" short=BIN/ others=external/+
+  for word; do
+    word=${word//"$own"/}
+    word=${word//"$below"/$others}
+    word=${word//"$folder"/$short}
+    printf '%s\0' "$word"
+  done
 }
 
-if sed "s|^$bin/||; s/^.//" "$inputs" | grep -F -e "external/$repository/" -e "external/$repository+" >&2; then
-  echo "error: that input's path would get another's hash" >&2
-  exit 1
-fi
+while IFS= read -r input; do
+  input=${input#"$bin/"}
+  case ${input#?} in
+    *"external/$repository/"* | *"external/$repository+"*)
+      echo "$input" >&2
+      echo "error: that input's path would get another's hash" >&2
+      exit 1 ;;
+  esac
+done < "$inputs"
 
 if printf '%s\n' "$@" | grep -F BIN/ >&2; then
   echo "error: that argument would get another's hash" >&2
   exit 1
 fi
 
-sums=$(xargs -d '\n' sha256sum -- < "$inputs")
-mapfile -t sums <<< "$sums"
-key=$({ sha256sum < "$compiler"; portable $# "$@"; portable "${sums[@]}" | sort -z; } | sha256sum)
+listed=$(set -e; tr '\n' '\0' < "$inputs" | xargs -0 sha256sum --)
+sums=()
+while IFS= read -r sum; do sums+=("$sum"); done <<< "$listed"
+key=$(set -e; { sha256sum < "$compiler"; portable $# "$@"; portable "${sums[@]}" | sort -z; } | sha256sum)
 key=${key%% *}
 entry=$folder/$key.tar
 
 bin+=${repository:+/external/$repository}
-mapfile -t results < "$outputs"
-results=("${results[@]#"$bin/"}")
+results=()
+while IFS= read -r result; do results+=("${result#"$bin/"}"); done < "$outputs"
 
 # Only files and folders, with names that stay below the folder that they are unpacked in.
 has_only_files() {
   local members names
-  members=$(tar -tvf "$entry") && names=$(tar --absolute-names -tf "$entry") &&
+  members=$(tar -tvf "$entry") && names=$(tar -Ptf "$entry") &&
     ! grep -q '^[^-d]' <<< "$members" && ! grep -qE '^/|(^|/)\.\.(/|$)' <<< "$names"
+}
+
+# pack LAST: makes the entry of the results, and of the key in the folder LAST.
+pack() {
+  local result
+  if [[ $(tar --version) == *GNU* ]]; then
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX,a-st --hard-dereference \
+      -cf "$entry" -C "$bin" "${results[@]}" -C "$1" key
+    return
+  fi
+  # macOS's tar takes a file's mode and time as they are, so it packs a copy. A link stays one, and is refused below.
+  for result in "${results[@]}"; do
+    mkdir -p "$(dirname "$1/copy/$result")"
+    cp -RP "$bin/$result" "$1/copy/$result"
+  done
+  mv "$1/key" "$1/copy"
+  chmod -R u=rwX,go=rX "$1/copy"
+  find "$1/copy" -exec env TZ=UTC0 touch -h -t 197001010000 {} +
+  (cd "$1/copy" && for result in "${results[@]}"; do find "$result" | sort; done; echo key) |
+    tar --no-mac-metadata --no-xattrs --no-acls --no-fflags --uid 0 --gid 0 --uname '' --gname '' \
+      --no-recursion -cf "$entry" -C "$1/copy" -T -
 }
 
 if [ "$mode" = record ]; then
@@ -56,10 +89,9 @@ if [ "$mode" = record ]; then
   mkdir "$folder"
   # An entry ends with its own hash, so one that is cut or renamed shows.
   last=$(mktemp -d)
-  trap 'rm -r "$last"' EXIT
+  trap 'rm -rf "$last"' EXIT
   echo "$key" > "$last/key"
-  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX,a-st --hard-dereference \
-    -cf "$entry" -C "$bin" "${results[@]}" -C "$last" key
+  pack "$last"
   has_only_files || { echo "error: ${results[0]} has a link or a special file" >&2; exit 1; }
 elif [ -f "$entry" ]; then
   has_only_files || { echo "error: $entry has a link, a special file or a name that leaves its folder" >&2; exit 1; }

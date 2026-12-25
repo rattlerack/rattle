@@ -7,7 +7,11 @@ load(":antt.bzl", "AnttLibraryInfo")
 
 # A file with each item on one line, less the lines that are just a comment. A library may declare its own Proofs/.
 _CODE = """code() {
-    sed -E -e '/-}/!s/^ *--.*//' -e '/^ *$/d' -e '/^pub mod Proofs$/d' "$1" | sed -e :a -e '$!N' -e 's/\\n[[:blank:]}]/ /' -e ta -e P -e D
+    awk '!/-}/ { sub(/^ *--.*/, "") }
+        /^ *$/ || /^pub mod Proofs$/ { next }
+        has_line && /^[[:blank:]}]/ { line = line " " substr($0, 2); next }
+        { if (has_line) print line; line = $0; has_line = 1 }
+        END { if (has_line) print line }' "$1"
 }
 name='(^|[^[:alnum:]_])Proofs'"""
 

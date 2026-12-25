@@ -3,18 +3,32 @@
 
 # The steps of ../bootstrap.sh. A crate is named by its Bazel label, without the leading slashes.
 #
+# They run on Linux and, for the compiler's own steps, on macOS, with the shell and the tools that each comes with.
+#
 # Each compiler runs under $RUN_UNDER, if that is set. That has to let it write only to its stage's folder,
 # and end all of its processes before it returns.
 
-export LC_ALL=C PATH=$PWD/build/cargo/release:$PATH CARGO_TARGET_DIR=$PWD/build/cargo
+export LC_ALL=C PATH=$PWD/build/cargo/release:$PATH
 RUSTFLAGS=$(grep -o -- '-C[^"]*' bazel/rust.bzl | xargs)
-export RUSTFLAGS RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh
+export RUSTFLAGS
 unset CARGO_ENCODED_RUSTFLAGS
+if [ "$(uname)" = Darwin ]; then
+  rust_target=aarch64-apple-darwin
+  export MACOSX_DEPLOYMENT_TARGET=14.4 ZERO_AR_DATE=1
+  unset RUSTC_WRAPPER CARGO_TARGET_DIR
+else
+  rust_target=x86_64-unknown-linux-musl
+  export RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh CARGO_TARGET_DIR=$PWD/build/cargo
+fi
 # These would choose another antt, or other limits than the compiler's.
 unset ANTT TIME MAX_TYPE_DEPTH SEARCH_DEPTH MAX_MACRO_DEPTH
-musl=x86_64-unknown-linux-musl
 workspace=build/cargo/image
-image=build/cargo/$musl/release/image
+image=build/cargo/$rust_target/release/image
+
+# How many jobs this machine can run at once.
+processors() {
+  nproc 2> /dev/null || getconf _NPROCESSORS_ONLN
+}
 
 name() {
   echo "${1##*[/:]}"
@@ -27,17 +41,41 @@ root() {
 
 dependencies() {
   [ "$1" = library/core ] || echo library/core
-  sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
+  awk 'match($0, /^ *(deps = \[)?"\/\//) { it = substr($0, RLENGTH + 1); sub(/".*/, "", it); print it }' "${1%:*}/BUILD.bazel"
+}
+
+# lay_over SYSTEM FOLDER...: below these, puts each folder's own files for that system, which it has in one of that name,
+# in the place of its usual ones. The file `absent` there names those that the system has none of. This changes the
+# sources, so it is for a copy of them.
+lay_over() {
+  local folder file
+  find "${@:2}" -type d -name "$1" | while read -r folder; do
+    [ -e "$folder/../BUILD.bazel" ] || continue
+    (cd "$folder" && find . -type f ! -name absent) | while read -r file; do
+      mkdir -p "$(dirname "$folder/../$file")"
+      rm -f "$folder/../$file"
+      cp "$folder/$file" "$folder/../$file"
+    done
+    [ ! -e "$folder/absent" ] || while read -r file; do rm "$folder/../$file"; done < "$folder/absent"
+  done
+}
+
+# name_macos FOLDER...: adds macOS to the targets of each crate below these that names Linux alone. The sources don't name
+# it, since the compiler that a bootstrap starts from may be older than that target. This too is for a copy of them.
+name_macos() {
+  # A link's file is another's too, so the link gets a file of its own, which is what Perl leaves.
+  find "$@" \( -type f -o -type l \) -name '*.rt' -print0 |
+    xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "aarch64-macos")]/'
 }
 
 # Lists a crate and all those below it, each after its dependencies.
 crates() (
-  declare -A seen
+  seen=" "
   visit() {
     local dependency
-    seen[$1]=yes
+    seen+="$1 "
     for dependency in $(dependencies "$1"); do
-      [ "${seen[$dependency]:-}" ] || visit "$dependency"
+      [[ $seen == *" $dependency "* ]] || visit "$dependency"
     done
     echo "$1"
   }
@@ -65,7 +103,7 @@ lay_out_antt() {
 
 # cargo_for_antt COMMAND OPTION... Cargo runs in that folder, whose toolchain file is antt's.
 cargo_for_antt() {
-  env -C build/cargo/antt cargo "$1" --target $musl "${@:2}" \
+  env -C build/cargo/antt cargo "$1" --target $rust_target "${@:2}" \
     --config "resolver.lockfile-path='$PWD/build/cargo/antt-lock/Cargo.lock'" \
     --config "patch.crates-io.mimalloc.path='allocator'"
 }
@@ -73,14 +111,15 @@ cargo_for_antt() {
 # build_antt OPTION... The executable names its sources by paths that don't depend on the machine.
 build_antt() {
   lay_out_antt
-  cargo_for_antt build --release --package antt -Ztrim-paths --config 'profile.release.trim-paths="all"' "$@"
+  cargo_for_antt build --release --package antt -Zunstable-options --artifact-dir "$PWD/build/cargo/release" \
+    -Ztrim-paths --config 'profile.release.trim-paths="all"' "$@"
   require_same_crates build/cargo/antt-lock/Cargo.lock
-  install -D build/cargo/$musl/release/antt build/cargo/release/antt
 }
 
 # take_antt FILE: has that antt in place of a new one, with the crates that the image needs.
 take_antt() {
-  install -D "$1" build/cargo/release/antt
+  mkdir -p build/cargo/release
+  install "$1" build/cargo/release/antt
   lay_out_antt
   cargo_for_antt fetch
   require_same_crates build/cargo/antt-lock/Cargo.lock
@@ -103,7 +142,7 @@ hash_compiler() {
   for crate in $(crates compiler/cli/rattle | grep -v cli/source-hash); do
     folders+=("$(dirname "$(root "$crate")")")
   done
-  bazel/hash_sources.sh $(find "${folders[@]}" -name '*.rt')
+  find "${folders[@]}" -name '*.rt' | bazel/hash_sources.sh
 }
 
 # The license header of a file of the model of x86, if it has one. The locks' sums leave it out, so it has only comments.
@@ -126,9 +165,9 @@ write_call_table() {
     mkdir -p "$(dirname "$1/$module")"
     { echo "$module:"; model_header "$file"; echo; } >> "$1/../HEADERS"
     model_body "$file" > "$1/$module"
-    echo "$sum  $1/$module" | sha256sum --check --status ||
+    [ "$(sha256sum < "$1/$module" | cut -d ' ' -f 1)" = "$sum" ] ||
       { echo "$file in the model of x86 differs from logic/linux/table/model.lock" >&2; exit 1; }
-    sed -Ei 's/\bX86(User)?\.([A-Z])/RattleCallTable.\2/g' "$1/$module"
+    perl -pi -e 's/\bX86(User)?\.([A-Z])/RattleCallTable.$2/g' "$1/$module"
   done < logic/linux/table/model.lock
 
   for module in $(cut -d / -f 4- logic/linux/table/model.lock); do
@@ -145,11 +184,18 @@ hash_logic() {
   rm -rf build/call-table
   write_call_table build/call-table/src
 
-  sed -En '/name = "(compiler|stated)_logic"/,/^\)/ s|.*"//(.*)": "(.*)",|\1 \2|p' bazel/BUILD.bazel | grep . |
-    sed 's|^antt:std|antt/lib|; s|^antt:native|antt/lib/native|; s|^antt:reals|antt/lib/reals|; s|^antt:|antt/port/|' |
-    sed 's|^logic/linux/table|build/call-table|' |
+  awk 'NR == FNR { if (/^TARGETS_CALLS = /) wanted = 1; if (wanted) calls = calls $0 "\n"; if (/}$/) wanted = 0; next }
+      /[|] TARGETS_CALLS [|]/ { printf "%s", calls }
+      { print }' bazel/target.bzl bazel/BUILD.bazel |
+    awk '/name = "(compiler|stated)_logic"/, /^\)/ {
+      if (split($0, words, "\"") != 5 || words[2] !~ /^\/\//) next
+      folder = substr(words[2], 3)
+      sub(/^antt:std/, "antt/lib", folder); sub(/^antt:native/, "antt/lib/native", folder)
+      sub(/^antt:reals/, "antt/lib/reals", folder); sub(/^antt:/, "antt/port/", folder)
+      sub(/^logic\/linux\/table/, "build/call-table", folder)
+      print folder, words[4] }' | grep . |
     while read -r folder library; do
-      files=$(find -L "$folder/src" -name '*.antt' -printf '%P\n' | sort)
+      files=$(cd "$folder/src" && find -L . -name '*.antt' | cut -c 3- | sort)
       bash bazel/hash_library.sh "$library" "$folder/src" $files
     done
 }
@@ -162,7 +208,7 @@ compile_with_antt() {
   done > "$1.crates"
 
   fit=$(awk '/^MemAvailable/ { print ($2 < 4.3e6 ? 1 : int($2 / 4.3e6)) }' /proc/meminfo)
-  JOBS=${JOBS:-$((fit < $(nproc) ? fit : $(nproc)))} WORK=$PWD/$1.work SKIPPED=$PWD/bootstrap/skipped UNCOMPILED=$PWD/bootstrap/uncompiled \
+  JOBS=${JOBS:-$((fit < $(processors) ? fit : $(processors)))} WORK=$PWD/$1.work SKIPPED=$PWD/bootstrap/skipped UNCOMPILED=$PWD/bootstrap/uncompiled \
     reference/stage0/stage0.sh --unproved "$1.crates" "$1"
 }
 
@@ -174,9 +220,12 @@ require_plain_files() {
   done
 }
 
-# step COMPILER FOLDER CRATE STEP ARGUMENT..
+# step COMPILER FOLDER CRATE STEP ARGUMENT.. It is for this machine, unless $TARGET names another target. With JOBS=1
+# it has one thread.
 step() {
-  ${RUN_UNDER:-} "$1" "$4" --library-crates core,os,access,heap,global,alloc,std \
+  local alone=
+  [ "${JOBS:-}" != 1 ] || alone="--threads 1"
+  ${RUN_UNDER:-} "$1" "$4" $alone ${TARGET:+--target "$TARGET"} --library-crates core,os,access,heap,global,alloc,std \
     --crate-name "$(name "$3")" --output "$2/$(name "$3").$4" "${@:5}"
 }
 
@@ -188,21 +237,29 @@ source_step() {
     options+=(--interface "$dependency.interface" --codegen-interface "$dependency.codegen-interface")
   done
   [ "$4" != object ] || options+=(--baseline)
-  step "$@" "${options[@]}" "$(root "$3")"
+  step "$@" ${options[@]+"${options[@]}"} "$(root "$3")"
 }
 
-# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it.
+# compile COMPILER FOLDER CRATE [STEP]. Each crate waits only for the interfaces of those before it. With JOBS=1 no two
+# steps run at once.
 compile() {
   local crate job jobs=()
   for crate in $(crates "$3"); do
     echo "  $(name "$crate")"
+    if [ "${JOBS:-}" = 1 ]; then
+      source_step "$1" "$2" "$crate" interface
+      source_step "$1" "$2" "$crate" codegen-interface
+      source_step "$1" "$2" "$crate" "${4:-object}"
+      continue
+    fi
+    [ ${#jobs[@]} -lt "${JOBS:-$(processors)}" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
     source_step "$1" "$2" "$crate" "${4:-object}" &
     jobs+=($!)
     source_step "$1" "$2" "$crate" interface &
     source_step "$1" "$2" "$crate" codegen-interface
     wait $!
   done
-  for job in "${jobs[@]}"; do wait "$job"; done
+  for job in ${jobs[@]+"${jobs[@]}"}; do wait "$job"; done
 }
 
 # compile_with_prover COMPILER FOLDER. It also writes the two files that the image needs.
@@ -218,7 +275,7 @@ optimize() {
   compile "$1" "$2" compiler/cli/rattle bodies
 
   for crate in $(crates compiler/cli/rattle); do
-    [ ${#jobs[@]} -lt "$(nproc)" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
+    [ ${#jobs[@]} -lt "${JOBS:-$(processors)}" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
     optimize_crate "$1" "$2" "$crate" "${@:3}" &
     jobs+=($!)
   done
@@ -228,10 +285,10 @@ optimize() {
 # optimize_crate COMPILER FOLDER CRATE [-O3]. A crate may inline any function below it.
 optimize_crate() {
   local below inputs=() own=$2/$(name "$3")
-  for below in $(crates "$3" | sed '$d'); do
+  for below in $(crates "$3" | grep -vx -- "$3"); do
     inputs+=("$2/$(name "$below").bodies")
   done
-  step "$1" "$2" "$3" object "${@:4}" "$own.bodies" "${inputs[@]}" 2>&1 | sed '/no theorem covers it/d' >&2
+  step "$1" "$2" "$3" object "${@:4}" "$own.bodies" "${inputs[@]}" 2>&1 | awk '!/no theorem covers it/' >&2
 }
 
 # Cargo hashes a crate's path into its symbols, and that path is relative only inside the workspace.
@@ -252,8 +309,26 @@ build_image() {
   cp build/stage2/{antt.shims,rattle.imports} $workspace
   env -i -C ../antt PATH="$PATH" HOME="$HOME" ${CARGO_HOME:+"CARGO_HOME=$CARGO_HOME"} ${RUSTUP_HOME:+"RUSTUP_HOME=$RUSTUP_HOME"} \
     RUSTFLAGS="$RUSTFLAGS" RUSTC_WRAPPER="$RUSTC_WRAPPER" \
-    cargo rustc --release --offline --target $musl --target-dir "$CARGO_TARGET_DIR" \
+    cargo rustc --release --offline --target $rust_target --target-dir "$CARGO_TARGET_DIR" \
     --manifest-path "$PWD/$workspace/Cargo.toml" --bin image -- -Lnative=. -Clink-arg=--build-id=sha1
+  require_same_crates $workspace/Cargo.lock
+}
+
+# build_library SHIMS: on macOS, builds antt and the facade over it as build/cargo/release/libantt.dylib, which the compiler
+# loads from its own folder. SHIMS is what the step `shims` wrote.
+build_library() {
+  rm -rf $workspace
+  mkdir -p $workspace/{allocator,facade}
+  install -m 644 bootstrap/image/{for-macos/Cargo.toml,for-macos/lib.rs,allocator.rs} $workspace
+  install -m 644 ../antt/{Cargo.lock,rust-toolchain.toml} $workspace
+  install -m 644 bootstrap/image/allocator/locks.rs $workspace/allocator
+  install -m 644 bootstrap/image/for-macos/facade.toml $workspace/facade/Cargo.toml
+  install -m 644 "$1" $workspace/antt.shims
+  ln -s ../../../../antt $workspace/antt
+  ln -s ../../../../compiler/antt-facade/src $workspace/facade/src
+  RUSTFLAGS="$RUSTFLAGS -Clink-arg=-Wl,-install_name,@executable_path/libantt.dylib" \
+    env -C $workspace cargo build --release --target $rust_target \
+    -Zunstable-options --artifact-dir "$PWD/build/cargo/release"
   require_same_crates $workspace/Cargo.lock
 }
 
@@ -261,6 +336,8 @@ build_image() {
 link() {
   step "$1" "$2" "$3" link --unproved "${@:4}" "$2"/*.object
   require_plain_files "$2/$3.link"
-  mv --no-target-directory "$2/$3.link" "$2/$3"
+  # Into a folder of that name, or one that a link of that name leads to, it would leave the stage's.
+  [ ! -d "$2/$3" ] || { echo "error: $2/$3 is a folder" >&2; exit 1; }
+  mv -f "$2/$3.link" "$2/$3"
   chmod +x "$2/$3"
 }

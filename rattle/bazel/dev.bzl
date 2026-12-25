@@ -17,12 +17,13 @@ set -eu
 state=${{RATTLE_DEV_STATE:-$0.state}}
 mkdir -p "$state"
 exec 9> "$state/lock"
-flock 9
+# macOS has no such command. Perl's lock is on the file that this shell keeps open.
+if command -v flock > /dev/null; then flock 9; else perl -e 'flock(STDIN, 2) or die "$!\\n"' <&9; fi
 
 # A step with an axiom refuses its own file of a module that the logic has now.
 cmp -s {hashes} "$state/logic" || {{ rm -rf "$state/theorem.cache"; cat {hashes} > "$state/logic"; }}
 
-./{rattle} theorem --threads "$(nproc)" "$@" --untracked --output "$state/theorem" {common} {specs} {proofs} {root}
+./{rattle} theorem --threads "$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN)" "$@" --untracked --output "$state/theorem" {common} {specs} {proofs} {root}
 
 # A trial writes nothing, unless it ends before it begins.
 [ ! -e "$state/theorem" ] || exec echo "{name} has no tests to prove."
