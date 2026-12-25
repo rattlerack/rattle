@@ -4,8 +4,8 @@
 
 from Arm64.Execute use reversed, zeros_above
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
-from RattleLemmas.Bits use count_leading_zeros, count_trailing_zeros
 use RattleIeee.Round
+from RattleLemmas.Bits use count_leading_zeros, count_trailing_zeros
 from native.Bool use eqb, leb
 from native.Nat use add-mul-div_right, pow-suc
 from std.Bool use Bool, cond, false, true
@@ -17,15 +17,16 @@ unfolding count_leading_zeros
 none_leads zero = refl
 none_leads (suc count) = refl
 
-one_more : (count n : ℕ) → n < 2 ^ count → count_leading_zeros (suc count) n ≡ suc (count_leading_zeros count n)
+one_more : (count n : ℕ)
+    → n < 2 ^ count
+    → count_leading_zeros (suc count) n ≡ suc (count_leading_zeros count n)
 unfolding count_leading_zeros
 one_more count zero _ = ap suc (sym (none_leads count))
 one_more zero (suc n) fits = absurd (omega only fits)
 one_more (suc count) (suc n) fits = one_more count (suc n / 2) (omega only (fits, pow-suc 2 count))
 
-top_is_set : (count n : ℕ)
-    → (2 ^ count ≤ n) × (n < 2 ^ suc count)
-    → count_leading_zeros (suc count) n ≡ 0
+top_is_set :
+    (count n : ℕ) → (2 ^ count ≤ n) × (n < 2 ^ suc count) → count_leading_zeros (suc count) n ≡ 0
 unfolding count_leading_zeros
 top_is_set count zero fits = absurd (omega only (fits, two_powers count))
   where
@@ -75,13 +76,10 @@ reversed-lt (suc count) n = grind (reversed-lt count (n / 2), pow-suc 2 count)
 odd_top : (count n rest : ℕ) → rest < 2 ^ count → (n % 2 * 2 ^ count + rest) / 2 ^ count % 2 ≡ n % 2
 odd_top count n rest fits = grind
 
-shifted_top : (power rest more : ℕ)
-    → 0 < power
-    → (rest + more * (2 * power)) / power % 2 ≡ rest / power % 2
+shifted_top :
+    (power rest more : ℕ) → 0 < power → (rest + more * (2 * power)) / power % 2 ≡ rest / power % 2
 shifted_top power rest more positive =
-    ap (◌% 2) (
-      ap (◌/ power) same ∙ add-mul-div_right rest (2 * more) positive)
-    ∙ omega only
+    ap (◌% 2) (ap (◌/ power) same ∙ add-mul-div_right rest (2 * more) positive) ∙ omega only
   where
     same : rest + more * (2 * power) ≡ rest + 2 * more * power
     same = omega
@@ -91,15 +89,16 @@ positive_power zero = omega only
 positive_power (suc count) = omega only (positive_power count, pow-suc 2 count)
 
 -- Bits above those that are counted don't matter.
-zeros_skip : (count rest more : ℕ)
-    → zeros_above count (rest + more * 2 ^ count) ≡ zeros_above count rest
+zeros_skip :
+    (count rest more : ℕ) → zeros_above count (rest + more * 2 ^ count) ≡ zeros_above count rest
 unfolding zeros_above
 zeros_skip zero _ _ = refl
 zeros_skip (suc count) rest more =
     let same : more * 2 ^ suc count ≡ more * (2 * 2 ^ count) = ap (more *◌) (two_times count) in
     let again : more * (2 * 2 ^ count) ≡ 2 * more * 2 ^ count = omega only in
     rw (same, shifted_top (2 ^ count) rest more (positive_power count), again,
-        zeros_skip count rest (2 * more)) refl
+        zeros_skip count rest (2 * more))
+      refl
   where
     two_times : (count : ℕ) → 2 ^ suc count ≡ 2 * 2 ^ count
     two_times count = omega only (pow-suc 2 count)
@@ -110,8 +109,10 @@ trailing zero n = refl
 trailing (suc count) n =
     let rest = reversed count (n / 2) in
     rw (odd_top count n rest (reversed-lt count (n / 2))) (
-      by_low (n % 2) (omega only)
-        (ap (zeros_above count) (omega only) ∙ zeros_skip count rest (n % 2) ∙ trailing count (n / 2)))
+      by_low (n % 2) (omega only) (
+        ap (zeros_above count) (omega only)
+        ∙ zeros_skip count rest (n % 2)
+        ∙ trailing count (n / 2)))
   where
     by_low : (bit : ℕ) {above below : ℕ}
         → bit < 2

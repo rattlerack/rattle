@@ -5,14 +5,14 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
-    Appends, Binds, Draft, ForEach, Fragment, Given, HasLabels, Is, IsPlaced, IsValid, Label, MeetsOn,
-    Nothing, Placement, RefersToLabel, RefersToSymbol, WithLabel, empty_for, from_far,
+    Appends, Binds, Draft, ForEach, Fragment, Given, HasLabels, Is, IsPlaced, IsValid, Label,
+    MeetsOn, Nothing, Placement, RefersToLabel, RefersToSymbol, WithLabel, empty_for, from_far,
     from_near, label_offset, offset_or_zero, ◌▹◌
 from Rattle.assembler.specs.Bytes use encode_for, opcode_for
 from Rattle.assembler.specs.Encoding use InRange, encode, relative_opcode
 from Rattle.assembler.specs.Instructions use Instruction, Jump, Relative, RelativeOp
-from Rattle.assembler.specs.Lemmas.Detours use arrive_apart, inside_routed
 use Rattle.assembler.specs.Lemmas.Arm64
+from Rattle.assembler.specs.Lemmas.Detours use arrive_apart, inside_routed
 use Rattle.assembler.specs.Lemmas.Units
 from Rattle.assembler.specs.Loaded use
     Arrives, Detours, HasText, HasX86Stubs, Text, displace, routed, sign_extend
@@ -51,7 +51,11 @@ first ▸ rest = record {
 }
 
 pub appends_nothing : {draft : Draft} → Appends draft draft Nothing
-appends_nothing = record { same_processor = refl; keeps = λ at placed. placed; adds = λ at placed. refl }
+appends_nothing = record {
+  same_processor = refl;
+  keeps = λ at placed. placed;
+  adds = λ at placed. refl;
+}
 
 pub weaken : {old new : Draft} {Strong Weak : Fragment}
     → Appends old new Strong
@@ -82,14 +86,13 @@ with_label fragment label made appends = weaken (made ▸ appends) λ at from to
 -- Code that depends on the processor suits the image that it is placed in.
 pub for_image : {old new : Draft} (fragment : Processor → Fragment)
     → Appends old new (fragment new.processor)
-    → Appends old new (λ at. fragment at.image.processor at)
+    → Appends old new λ at. fragment at.image.processor at
 for_image {old} {new} fragment appends = record {
   same_processor = appends.same_processor;
   keeps = appends.keeps;
   adds = λ at placed.
       subst⁻¹
-        (λ p.
-          fragment p at (at.base + length old.code.bytes) (at.base + length new.code.bytes))
+        (λ p. fragment p at (at.base + length old.code.bytes) (at.base + length new.code.bytes))
         placed.same_processor (appends.adds at placed);
 }
 
@@ -225,18 +228,16 @@ grows {old} {new} added more old_valid new_valid same same_labels adds has_grown
         has_text = rw (length-text at old_valid loaded.detours) at (parts at placed).1;
         ends = omega only (size at loaded.detours);
         is_inside = omega only (loaded.is_inside, length-resolved at new_valid);
-        is_whole =
-            Units.both_whole at.image.processor at.base _ loaded.is_whole.0
-              (subst (IsWhole at.image.processor) (length-resolved at old_valid)
-                (is_whole_before at placed));
+        is_whole = Units.both_whole at.image.processor at.base _ loaded.is_whole.0 (
+            subst (IsWhole at.image.processor) (length-resolved at old_valid)
+              (is_whole_before at placed));
         stubs_are_x86 = loaded.stubs_are_x86;
         reaches = (arrivals at placed).1;
       };
 }
   where
-    is_whole_before : (at : Placement)
-        → IsPlaced at new
-        → IsWhole at.image.processor (length (resolved at old))
+    is_whole_before :
+        (at : Placement) → IsPlaced at new → IsWhole at.image.processor (length (resolved at old))
     is_whole_before at placed =
         subst⁻¹ (λ p. IsWhole p (length (resolved at old))) (placed.same_processor ∙ same)
           (subst⁻¹ (IsWhole old.processor) (length-resolved at old_valid) old_valid.is_whole)
@@ -268,8 +269,7 @@ grows {old} {new} added more old_valid new_valid same same_labels adds has_grown
 abbrev pub with_bytes : Draft → List ℕ → Draft
 with_bytes draft more = record draft { code.bytes = draft.code.bytes ++ more }
 
-pub valid_with_bytes :
-    {draft : Draft} (more : List ℕ)
+pub valid_with_bytes : {draft : Draft} (more : List ℕ)
     → IsWhole draft.processor (length more)
     → IsValid draft
     → IsValid (with_bytes draft more)
@@ -404,11 +404,10 @@ pub has_jump : {old new : Draft} {symbol : Symbol}
     → Appends old new (RefersToSymbol Jump symbol)
     → IsValid new
     → 0 < length new.code.bytes
-has_jump appends valid =
-    has_some_bytes appends valid λ _ _ _ _. elim [
-      | from_near (_, line, _) ↦ Units.takes_room line
-      | from_far far ↦ Units.takes_room far.leaves.1
-    ]
+has_jump appends valid = has_some_bytes appends valid λ _ _ _ _. elim [
+  | from_near (_, line, _) ↦ Units.takes_room line
+  | from_far far ↦ Units.takes_room far.leaves.1
+]
 
 pub valid_with_word :
     {draft : Draft} (n : ℕ) → IsValid draft → IsValid (with_bytes draft (little_endian 4 n))
@@ -440,8 +439,7 @@ pub valid_with_placeholder : {draft : Draft} (op : RelativeOp)
     → IsValid draft
     → IsValid (with_placeholder draft (opcode_for draft.processor op))
 valid_with_placeholder {draft} op valid =
-    valid_with_word 0 (
-      valid_with_bytes _ (Units.opcode_is_whole draft.processor op) valid)
+    valid_with_word 0 (valid_with_bytes _ (Units.opcode_is_whole draft.processor op) valid)
 
 mod _ {draft : Draft} (opcode : List ℕ) (is_whole : IsWhole draft.processor (length opcode))
     (valid : IsValid draft) where
@@ -493,24 +491,25 @@ appends_jump {draft} op valid label is_near =
           let ends : at.base + length (with_placeholder draft opcode).code.bytes
               ≡ at.base + (0 + offset + 4) =
             omega only size in
-          (gap at, record {
-            has_text =
-                subst⁻¹
-                  (λ p.
-                    HasText at.image.text (at.base + length draft.code.bytes)
-                      (encode_for p (Relative op (gap at))))
-                  same
-                  code.has_text;
-            ends =
-                subst⁻¹
-                  (λ p.
-                    at.base + length (with_jump draft opcode label).code.bytes
-                    ≡ at.base + length draft.code.bytes
-                      + length (encode_for p (Relative op (gap at))))
-                  same code.ends;
-            in_range = omega only;
-            is_whole = code.is_whole;
-          },
+          (gap at,
+            record {
+              has_text =
+                  subst⁻¹
+                    (λ p.
+                      HasText at.image.text (at.base + length draft.code.bytes)
+                        (encode_for p (Relative op (gap at))))
+                    same code.has_text;
+              ends =
+                  subst⁻¹
+                    (λ p.
+                      at.base + length (with_jump draft opcode label).code.bytes
+                      ≡ at.base
+                        + length draft.code.bytes
+                        + length (encode_for p (Relative op (gap at))))
+                    same code.ends;
+              in_range = omega only;
+              is_whole = code.is_whole;
+            },
             ap (λ a. displace a (gap at)) ends
               ∙ displace-distance at.base (0 + offset + 4) (at.offset label) (
                   omega only
@@ -617,7 +616,10 @@ mod _ {draft : Draft} (valid : IsValid draft) (label : Label)
       → Appends draft (bound_at draft label here) (Binds label)
   appends_nearest here is_exact =
       let size : (length draft.code.bytes < 2 ^ 31) ⊎ (2 ^ 31 ≤ length draft.code.bytes) = omega in
-      elim size [ inl fits ↦ rw (is_exact fits) appends_binding | inr is_long ↦ too_long refl is_long ]
+      elim size [
+        | inl fits ↦ rw (is_exact fits) appends_binding
+        | inr is_long ↦ too_long refl is_long
+      ]
 
 abbrev pub with_label_at : Draft → (offset : ℕ) → Draft
 with_label_at draft offset = record draft { labels = draft.labels ++ [ Some offset ] }

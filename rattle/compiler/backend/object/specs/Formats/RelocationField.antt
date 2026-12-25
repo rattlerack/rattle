@@ -7,8 +7,7 @@ from Rattle.encoding.specs.Formats.U8 use format as format_of_u8
 from Rattle.encoding.specs.Primitives use one_of
 from Rattle.object.types use
     Address, AddressOrStub, Call, CallOrStub, FarHigh, FarLow, Jump, JumpOrStub, Near, NearOrStub,
-    PageHigh, PageLow, WordHigh, WordLow,
-    relocation-Field as Of-Field
+    PageHigh, PageLow, WordHigh, WordLow, relocation-Field as Of-Field
 from std.List use [], ◌∷◌
 
 abbrev pub format : Format Of-Field

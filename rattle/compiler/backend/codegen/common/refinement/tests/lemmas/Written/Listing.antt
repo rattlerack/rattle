@@ -83,8 +83,8 @@ abbrev Means : Line → Fragment
 Means (does i) at from to = InRange i → Is i at from to
 Means (names op it) at from to = RefersToSymbol op it at from to
 
-ends_with_field : (op : RelativeOp)
-    → length (relative op 0) ≡ lead X86_64 op + width (field_for X86_64 op)
+ends_with_field :
+    (op : RelativeOp) → length (relative op 0) ≡ lead X86_64 op + width (field_for X86_64 op)
 ends_with_field op = omega only (field_is_last X86_64 op,
     length-append (relative_opcode op) (little_endian 4 0), length-little_endian 4 0)
 

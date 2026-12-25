@@ -8,6 +8,7 @@ use mir::{
     ArmBuf, BodyBuf, Declaration, Entry, Function, Generics, IntTy, List, Operand, Repr, Rvalue,
     Statement, Term, TermBuf, Ty, TypeDefinition, VariantBuf,
 };
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 fn no_generics<'a>() -> Generics<'a> {
@@ -67,6 +68,7 @@ fn size_of_code<'a>(
         layouts,
         signatures,
         true,
+        Processor::X86_64,
         &mut scratch,
     ).ok()?;
     Some(compiled.code.bytes().len())

@@ -13,8 +13,7 @@ from Rattle.assembler.specs.Running use processor_of
 from Rattle.assembler.types use Ud2
 from Rattle.linux.specs.Lemmas.Clock use Clock
 from Rattle.object.types use
-    X86_64,
-    FirstLocal, LoadAddress, LocalsAlign, LocalsEnd, LocalsStart, symbol-Runtime as Runtime,
+    FirstLocal, LoadAddress, LocalsAlign, LocalsEnd, LocalsStart, X86_64, symbol-Runtime as Runtime,
     symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Object use breakpoint
 from Rattle.runtime.specs.Routines use

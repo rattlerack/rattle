@@ -19,8 +19,8 @@ from Rattle.object.specs.Stubs use
     extended, far_load, in_stub, in_stubs, jump_end, or_stub, stub, stub_size, stubs, suit_stubs,
     takes_stubs, to_stubs, way_back, with_stubs
 from Rattle.object.types use
-    Address, FarHigh, FarLow, Near, X86_64, relocation-Field as Field, relocation-Relocation as Relocation,
-    symbol-Symbol as Symbol
+    Address, FarHigh, FarLow, Near, X86_64, relocation-Field as Field,
+    relocation-Relocation as Relocation, symbol-Symbol as Symbol
 from RattleLemmas.Proofs.Quantifiers use All-cons, All-nil
 from RattleLemmas.Quantifiers use All
 from native.Bool use eqb

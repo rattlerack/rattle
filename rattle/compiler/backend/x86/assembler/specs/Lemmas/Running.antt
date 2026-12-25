@@ -213,7 +213,8 @@ mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) (w : World
       take_step _ (chooses ω next callers 0) (forget_step (pass_reserves later))
 
 -- Steps that leave memory alone.
-pub run_quietly : {linked : Linked} {runner : Runner linked} {Goal : State (the_processor runner) → Type 0}
+pub run_quietly :
+    {linked : Linked} {runner : Runner linked} {Goal : State (the_processor runner) → Type 0}
     (w : World runner) (bytes : ℕ → ℕ) (steps : ℕ) {Then : runner.chip.Registers → Type 0}
     (now : runner.chip.Registers) (count : ℕ)
     → Quietly runner.chip runner.setting.image Then now
@@ -226,11 +227,12 @@ run_quietly w bytes steps now count (settles there) rest = rest now count there 
 run_quietly {runner = runner} {Goal} w bytes steps now count (waits may_run keeps goes) rest =
     by_instruction (may_run _ _ bytes) λ after went.
       subst⁻¹
-        (λ bytes. Reaches (the_processor runner) runner.setting Goal (
-          state_of w after.registers bytes steps (suc count)))
+        (λ bytes.
+          Reaches (the_processor runner) runner.setting Goal
+            (state_of w after.registers bytes steps (suc count)))
         (keeps _ _ bytes after went)
-        (run_quietly w bytes steps after.registers (suc count) (goes _ _ bytes after went) λ last count there fewer.
-          rest last count there (omega only fewer))
+        (run_quietly w bytes steps after.registers (suc count) (goes _ _ bytes after went)
+          λ last count there fewer. rest last count there (omega only fewer))
 
 -- ## Instructions
 
@@ -244,7 +246,9 @@ mod _ {at : Placement} {runner : Runner at.image} {goal : Goal runner} {w : Worl
       → (now : Cpu runner.chip.Registers) (steps count : ℕ)
       → (goal.steps ≤ steps) × (goal.instructions ≤ count)
       → Runs runner.chip runner.setting.image (rights_of w) (HasExecuted runner.chip i to s) now
-      → Reaches (the_processor runner) runner.setting goal.Holds
+      → Reaches
+          (the_processor runner)
+          runner.setting goal.Holds
           (state_of w now.registers now.bytes steps (suc count))
   finish_steps rest now steps count counts (Runs.arrives (result, may_give, shows, has_bytes)) =
       subst⁻¹
@@ -269,13 +273,10 @@ mod _ {at : Placement} {runner : Runner at.image} {goal : Goal runner} {w : Worl
     reaches = λ registers steps count shows counts. assumes λ valid.
         let (may_run, goes) =
           runner.follows.executes runner.setting.image at (may_read w)
-            (is_writable runner.setting w.memory w.touched) i from to registers s
-            runner.has_code code shows valid.0.has_bytes
-            valid.0.has_image
-            (λ address n found. grind_qf only found)
+            (is_writable runner.setting w.memory w.touched) i from to registers s runner.has_code
+            code shows valid.0.has_bytes valid.0.has_image (λ address n found. grind_qf only found)
             can_execute is_allowed in
-        by_instruction may_run λ cpu went.
-          finish_steps rest cpu steps count counts (goes cpu went);
+        by_instruction may_run λ cpu went. finish_steps rest cpu steps count counts (goes cpu went);
   }
 
   pub run_any : {i : Instruction}

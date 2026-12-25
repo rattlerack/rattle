@@ -8,6 +8,7 @@ use mir::{
     BinaryOp, BodyBuf, Entry, Function, Generics, IntTy, List, Operand, Rvalue, Statement, Term,
     TermBuf, Ty, VectorOp,
 };
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 /// A loop over lanes ends with it.
@@ -33,7 +34,7 @@ fn jumps_with<'a>(
     signatures: &'a Signatures<'a>,
 ) -> Option<usize> {
     let (id, mut scratch) = (ItemId::root("f"), Scratch::new());
-    match x64_backend::compile(id, function, layouts, signatures, true, &mut scratch) {
+    match x64_backend::compile(id, function, layouts, signatures, true, Processor::X86_64, &mut scratch) {
         Ok(compiled) => Some(count_jumps(compiled.code.bytes())),
         Err(_) => None,
     }

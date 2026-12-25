@@ -215,12 +215,12 @@ runs_ret chip image readable writable cpu follows has_ret are_bytes has_bytes ca
     } in
     let (may_run, goes) =
       follows.executes image at (plain readable writable) Ret pc (pc + 1) cpu.registers
-        (core_of chip cpu)
-        (refl, λ address n found.
-          let it = when_some (eqb address pc) (some 0xc3) found in
-          let is_pc : pc ≡ address = grind_qf only it.0 in
-          subst (λ a. (image.bytes a ≡ some n) × (in_range image.code a ≡ true)) is_pc
-            (has_ret.0 ∙ it.1, has_ret.1))
+        (core_of chip cpu) (refl,
+          λ address n found.
+            let it = when_some (eqb address pc) (some 0xc3) found in
+            let is_pc : pc ≡ address = grind_qf only it.0 in
+            subst (λ a. (image.bytes a ≡ some n) × (in_range image.code a ≡ true)) is_pc
+              (has_ret.0 ∙ it.1, has_ret.1))
         (record {
           has_text = record {
             in_user_space = has_ret.2;

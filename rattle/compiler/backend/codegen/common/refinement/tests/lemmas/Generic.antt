@@ -418,8 +418,8 @@ pub measure_is_lowered : (floats : Floats) (input : Input)
     → function_of input.function ≡ measure
     → (shapes_of input.layouts).shape (generic 0) ≡ none
     → IsLowered names floats input needs (wrapper input.id) measuring
-measure_is_lowered floats input is_measure is_open linked host constants is_x86 is_linked loaded site start
-      is_callee is_direct starts =
+measure_is_lowered floats input is_measure is_open linked host constants is_x86 is_linked loaded
+      site start is_callee is_direct starts =
     let address = linked.address (Symbol.Function input.id) in
     let at = placement linked is_x86 address input.id loaded in
     let shapes = shapes_of input.layouts in
@@ -434,7 +434,8 @@ measure_is_lowered floats input is_measure is_open linked host constants is_x86 
           (ap host.setting.program.functions is_callee
             ∙ is_linked.has_function
             ∙ ap some is_measure)
-          (subst⁻¹ (HasWrapper at) is_callee (has_wrapper linked is_x86 address input.id loaded)) is_direct
+          (subst⁻¹ (HasWrapper at) is_callee (has_wrapper linked is_x86 address input.id loaded))
+          is_direct
           (rw (is_direct, ← is_callee)
             (host.is_linked.entry (routine_of (record site { way = 0 }))))
           (ap host.linking.declared is_callee

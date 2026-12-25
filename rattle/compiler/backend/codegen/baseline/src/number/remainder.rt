@@ -3,7 +3,7 @@
 
 //! The two float operators that aren't one SSE instruction.
 
-ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends, Is, Meets, ◌▹◌ };
+ghost { from Rattle.assembler.specs.Assembler use AddsAtMost, Appends, Is, MeetsOn, ◌▹◌ };
 ghost { from Rattle.assembler.specs.Labels use IsMade, IsOpen, SettlesWithin, open_labels };
 ghost {
   from Rattle.assembler.types use
@@ -32,7 +32,7 @@ use assembler::{
     Unbound, Xmm,
 };
 use mir::{Format, Operand};
-use object::Code;
+use object::{Code, Processor};
 
 impl<'a> Codegen<'a> {
     /// Leaves `a * b + c` in `rax`, rounded once.
@@ -89,10 +89,10 @@ pub fn float_remainder(pass: &mut Codegen<'_>, format: Format)
 
 /// The code of `Runtime::Remainder`, which divides the bits in `rdi` by those in `rsi`. They are
 /// a narrow float's if `rdx` is zero. It changes `r8`, `xmm0` and `xmm1` too.
-pub fn remainder_routine() -> Code
-    ensures { Meets result RemainderRoutine }
+pub fn remainder_routine(processor: Processor) -> Code
+    ensures { MeetsOn processor result RemainderRoutine }
 {
-    let mut asm = Assembler::new();
+    let mut asm = Assembler::for_processor(processor);
     let narrow = asm.new_label();
     let to_narrow = narrow.label();
 

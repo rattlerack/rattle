@@ -197,13 +197,13 @@ shared-wrapper-restore_all-loop-place-preserved known =
       (λ last rest. goes_on last (
           subst⁻¹
             (λ left.
-              Appends known.loop-place.asm last (
-                EachWord Restore known.loop-place.next (map place_from left)))
+              Appends known.loop-place.asm last
+                (EachWord Restore known.loop-place.next (map place_from left)))
             (drop_next places place-loop.index known.in-Some.field-0.now place-test)
             (subst
                 (λ it.
-                  Appends known.loop-place.asm known.borrow-restore.new (
-                    Restore known.loop-place.next (place_from it)))
+                  Appends known.loop-place.asm known.borrow-restore.new
+                    (Restore known.loop-place.next (place_from it)))
                 place-item known.restore.ensures.appends
               ▸ subst
                   (λ depth.
@@ -224,8 +224,8 @@ shared-wrapper-restore_all-returns-clause-appends known =
       place-loop.holds.0 known.loop-place.asm (
         subst⁻¹
           (λ left.
-            Appends known.loop-place.asm known.loop-place.asm (
-              EachWord Restore known.loop-place.next (map place_from left)))
+            Appends known.loop-place.asm known.loop-place.asm
+              (EachWord Restore known.loop-place.next (map place_from left)))
           (drop_of_length-le known.args.places.now
             (loops.counted_ended place-loop place-same place-ended))
           appends_nothing))
@@ -253,18 +253,18 @@ shared-wrapper-save_all-loop-place-preserved known =
       (λ last rest. goes_on last (
           subst⁻¹
             (λ left.
-              Appends known.loop-place.asm last (
-                EachWord Save known.loop-place.next (map place_from left)))
+              Appends known.loop-place.asm last
+                (EachWord Save known.loop-place.next (map place_from left)))
             (drop_next places place-loop.index known.in-Some.field-0.now place-test)
             (subst
                 (λ it.
-                  Appends known.loop-place.asm known.borrow-save.new (
-                    Save known.loop-place.next (place_from it)))
+                  Appends known.loop-place.asm known.borrow-save.new
+                    (Save known.loop-place.next (place_from it)))
                 place-item known.save.ensures.appends
               ▸ subst
                   (λ depth.
-                    Appends known.borrow-save.new last (
-                      EachWord Save depth (map place_from (drop (place-loop.index + 1) places))))
+                    Appends known.borrow-save.new last
+                      (EachWord Save depth (map place_from (drop (place-loop.index + 1) places))))
                   next rest)),
         ((settles.0.0 ∙ so_far.0.0, omega only (so_far.0.1, settles.0.1)),
           (settles.1.0 ∙ so_far.1.0, omega only (so_far.1.1, settles.1.1))),
@@ -280,8 +280,8 @@ shared-wrapper-save_all-returns-clause-appends known =
       place-loop.holds.0 known.loop-place.asm (
         subst⁻¹
           (λ left.
-            Appends known.loop-place.asm known.loop-place.asm (
-              EachWord Save known.loop-place.next (map place_from left)))
+            Appends known.loop-place.asm known.loop-place.asm
+              (EachWord Save known.loop-place.next (map place_from left)))
           (drop_of_length-le known.args.places.now
             (loops.counted_ended place-loop place-same place-ended))
           appends_nothing))
@@ -517,7 +517,7 @@ shared-wrapper-take_chains-returns-clause-appends known =
       chain-loop.holds.appends known.loop-chain.asm (
         subst⁻¹
           (λ left.
-            Appends known.loop-chain.asm known.loop-chain.asm (
-              TakeChains (wrapper_of known.args.it.now) (homes_of left)))
+            Appends known.loop-chain.asm known.loop-chain.asm
+              (TakeChains (wrapper_of known.args.it.now) (homes_of left)))
           (drop_of_length-le chains (loops.counted_ended chain-loop chain-same chain-ended))
           appends_nothing))

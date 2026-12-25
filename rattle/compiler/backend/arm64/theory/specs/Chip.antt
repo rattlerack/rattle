@@ -5,7 +5,8 @@
 -- X0 to X15 are `rax` to `r15`, and V0 to V7 have `xmm0` to `xmm7`. V16 and V17 stand for `ymm15`.
 
 from Arm64.Decode use Instr, decode
-from Arm64.Execute use Access, Machine, access_of, execute, holds, is_predictable, reads, updates, writes
+from Arm64.Execute use
+    Access, Machine, access_of, execute, holds, is_predictable, reads, updates, writes
 from Arm64.State use Registers
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌
 from Rattle.assembler.specs.Arm64 use condition_code
@@ -53,9 +54,11 @@ arm64_chip = record {
   Registers = Registers;
   program_counter = λ registers. registers.pc;
   MayRun = λ image rights cpu.
-      (i : Instr) × IsNext image cpu.registers i × Allows rights (wanted (access_of i cpu.registers));
+      (i : Instr) × IsNext image cpu.registers i
+      × Allows rights (wanted (access_of i cpu.registers));
   Step = λ image _ before after.
-      (i : Instr) × IsNext image before.registers i × (after ≡ cpu_of (execute i (machine_of before)));
+      (i : Instr) × IsNext image before.registers i
+      × (after ≡ cpu_of (execute i (machine_of before)));
   register = λ registers r. registers.x (number r) % 2 ^ 64;
   xmm = λ registers x. registers.q (xmm_number x) % 2 ^ 64;
   wide = λ registers. registers.q 16 % 2 ^ 128 + 2 ^ 128 * (registers.q 17 % 2 ^ 128);

@@ -71,7 +71,8 @@ nowhere processor = record {
 
 from_empty : {new : Draft} {p : Processor}
     → new.processor ≡ p
-    → (at : Placement) → IsPlaced at new → IsPlaced at (empty_for p)
+    → (at : Placement) → IsPlaced at new
+    → IsPlaced at (empty_for p)
 from_empty same at placed =
     let inside = placed.is_loaded.is_inside in
     record {
@@ -363,8 +364,8 @@ mod _ (plan : Plan) where
         spares_are_closed = spares_are_closed homes;
       }
 
-mod _ {id : ℕ} {function : Function} {layouts code slots known scopes : _}
-    (compiled : IsCompiledWith id function layouts code slots known scopes) where
+mod _ {processor : Processor} {id : ℕ} {function : Function} {layouts code slots known scopes : _}
+    (compiled : IsCompiledWith processor id function layouts code slots known scopes) where
   -- With `compiled.meets`, this is what `refinement` asks of a function's code.
   pub is_plan_for : (program : Program) (declared : ℕ → Signature)
       → program.declarations.target ≡ build_target

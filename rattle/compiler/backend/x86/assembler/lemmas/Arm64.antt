@@ -10,7 +10,9 @@ from Rattle.assembler.specs.Arm64 use
     source_words, three_registers, wide_access, wide_place, wide_word, words_of
 from Rattle.assembler.specs.Encoding use number, xmm_number
 from Rattle.assembler.specs.Instructions use
-    Address, Alu, AluOp, Bits, Bits64, EqualWide, Load, LoadWide, Mem, Store, StoreWide, Width, Float, FloatOp, FloatToFloat, FromXmm, Imul, Instruction, Jump, Locked, LockedOp, Mov, Or, Popcnt, Reg, Relative, RelativeOp, Single, Source, TiesEven
+    Address, Alu, AluOp, Bits, Bits64, EqualWide, Float, FloatOp, FloatToFloat, FromXmm, Imul,
+    Instruction, Jump, Load, LoadWide, Locked, LockedOp, Mem, Mov, Or, Popcnt, Reg, Relative,
+    RelativeOp, Single, Source, Store, StoreWide, TiesEven, Width
 from Rattle.object.specs.Code use little_endian
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
 from native.List use length, length-append
@@ -21,27 +23,29 @@ from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 pub length-words : (words : List ℕ) → length (code_bytes words) ≡ 4 * length words
 unfolding code_bytes
 length-words [] = refl
-length-words (word ∷ rest) =
-    omega only (length-words rest, length-append (little_endian 4 word) (code_bytes rest),
-      length-little_endian 4 word)
+length-words (word ∷ rest) = omega only (length-words rest,
+    length-append (little_endian 4 word) (code_bytes rest), length-little_endian 4 word)
 
 pub few_access : (opcode : ℕ) (w : Width) (t : ℕ) (a : Address)
     → (0 < length (access_words opcode w t a)) × (length (access_words opcode w t a) ≤ 6)
 few_access opcode w t a = by_near (is_near_base a)
   where
     by_near : (b : Bool)
-        → let words = cond b [ memory_word opcode w t a ] (address_words a ++ [ place_word opcode w t ]) in
+        → let words =
+            cond b [ memory_word opcode w t a ] (address_words a ++ [ place_word opcode w t ]) in
           (0 < length words) × (length words ≤ 6)
     by_near true = (omega, omega)
     by_near false = (omega, omega)
 
 few_wide : (opcode first second : ℕ) (a : Address)
-    → (0 < length (wide_access opcode first second a)) × (length (wide_access opcode first second a) ≤ 7)
+    → (0 < length (wide_access opcode first second a))
+      × (length (wide_access opcode first second a) ≤ 7)
 few_wide opcode first second a = by_near (is_near_wide a)
   where
     by_near : (b : Bool)
         → let words =
-            cond b [ wide_word opcode first 0 a, wide_word opcode second 16 a ]
+            cond b
+              [ wide_word opcode first 0 a, wide_word opcode second 16 a ]
               (address_words a ++ [ wide_place opcode first 0, wide_place opcode second 16 ]) in
           (0 < length words) × (length words ≤ 7)
     by_near true = (omega, omega)
@@ -112,9 +116,8 @@ opcode_is_brief op = omega only (length-words (relative_words op), few_relative 
 pub length-code_bytes : (words : List ℕ) → length (code_bytes words) % 4 ≡ 0
 unfolding code_bytes
 length-code_bytes [] = refl
-length-code_bytes (word ∷ rest) =
-    omega only (length-code_bytes rest, length-append (little_endian 4 word) (code_bytes rest),
-      length-little_endian 4 word)
+length-code_bytes (word ∷ rest) = omega only (length-code_bytes rest,
+    length-append (little_endian 4 word) (code_bytes rest), length-little_endian 4 word)
 
 pub code_bytes-append :
     (first rest : List ℕ) → code_bytes (first ++ rest) ≡ code_bytes first ++ code_bytes rest

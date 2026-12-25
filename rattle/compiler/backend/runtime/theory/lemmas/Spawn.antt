@@ -13,7 +13,7 @@ from Rattle.assembler.specs.Machine use Core, exchanged, load, set_register
 from Rattle.assembler.types use
     Alu, Cmp, Equal, Imm, Jump, JumpIf, Mem, Mov, NotEqual, R10, R8, R9, Rax, Rbx, Rdi, Rdx, Reg,
     Ret, Rsi, Rsp, instruction-Register as Register
-from Rattle.object.types use X86_64, LocalsEnd, Settings, symbol-Symbol as Symbols
+from Rattle.object.types use LocalsEnd, Settings, X86_64, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Routines use
     Calls, ClearsLocals, Clones, EndsChild, FindsRegion, FindsStackEnd, MakesRoom, MapsStack,
     OffersTo, RunsChild, SpawnCode, SplitsThreads, UnmapsRegion, offset_from

@@ -13,8 +13,7 @@ from Rattle.assembler.specs.Loaded use HasText, IsUserAddress, Linked
 from Rattle.assembler.specs.Machine use Core, load
 from Rattle.assembler.types use R14, R15, Rax, Rbx, Rsp
 from Rattle.object.types use
-    X86_64,
-    symbol-Runtime as Runtime, symbol-Symbol as Symbol, symbol-Symbol as Symbols
+    X86_64, symbol-Runtime as Runtime, symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Inputs use bounds_symbol
 from Rattle.runtime.specs.Launch use StartCode, UsesMemory, max_stack
 from Rattle.runtime.specs.Object use breakpoint, ignore_action

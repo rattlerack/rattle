@@ -26,7 +26,7 @@ use crate::scopes;
 use base::ItemId;
 use layout::Layouts;
 use mir::{Function, PackedFunction};
-use object::{Code, Contents, Declaration, Definition, Symbol};
+use object::{Code, Contents, Declaration, Definition, Processor, Symbol};
 use recipes::{Slots, Use};
 use x64_backend::{Compiled, Refusal};
 
@@ -97,7 +97,7 @@ pub(crate) fn put_function(
         return Ok(());
     }
 
-    let thunk = x64_backend::thunk(id, function, layouts, &compiled.slots, &mut scratch.x64)?;
+    let thunk = x64_backend::thunk(id, function, layouts, &compiled.slots, Processor::X86_64, &mut scratch.x64)?;
     let uses = scratch.copies.uses(function, &compiled.slots);
     put_entries(declared, id, function, compiled, thunk, true, uses, out)?;
     Ok(())

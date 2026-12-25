@@ -5,7 +5,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Thunk {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim use rw
 from Prim.Native.Nat use ◌-◌
-from Rattle.assembler.specs.Assembler use Meets
+from Rattle.assembler.specs.Assembler use MeetsOn
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Frames.Tables use StartsAs
 from Rattle.x64_backend.specs.Lemmas.Inner use starts
@@ -30,7 +30,7 @@ thunks-thunk-returns-then-ways_agree-clause-fits known = record {
 pub thunks-thunk-returns-in-Some-clause-fits : goal.thunks-thunk-returns-in-Some-clause-fits-goal
 thunks-thunk-returns-in-Some-clause-fits known = record {
   fits = λ plan is_function is_shaped _ _ _.
-      subst (λ it. Meets known.in-Some.field-0 (WrittenThunk it known.args.id false))
+      subst (λ it. MeetsOn known.args.processor known.in-Some.field-0 (WrittenThunk it known.args.id false))
         (same_plan plan known.args.function.now known.args.layouts.now is_function is_shaped)
         (meets_less ((rw known.in-Some.is at known.thunk.ensures).meets plan)
           λ _ _ _ short. inr short);
@@ -46,7 +46,7 @@ thunks-thunk-returns-clause-fits known = record {
         (λ it.
           (instantiates ≡ true → SuitsNeeds it)
           → AreCovered it
-          → Meets known.in_ok-code.field-0 (WrittenThunk it known.args.id instantiates))
+          → MeetsOn known.args.processor known.in_ok-code.field-0 (WrittenThunk it known.args.id instantiates))
         (same_plan plan known.args.function.now known.args.layouts.now is_function is_shaped)
         (λ suits covered.
           meets_less

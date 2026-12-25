@@ -165,8 +165,8 @@ mod _ {program : Program} {id : FunctionId} {loaded : Code}
         load_cong 8 rsp rsp (λ _. 0) other.bytes (λ i inside. grind_qf only inside) ∙ no_word rsp in
       let (may_run, _) =
         it.x86.follows.executes it.x86.setting.image (placed it.linked) (plain readable λ _. false)
-          Ret pc _ now.cpu.registers (core_of chip other)
-          (it.x86.is_x86, it.x86.is_linked.has_code) is_there
+          Ret pc _ now.cpu.registers (core_of chip other) (it.x86.is_x86, it.x86.is_linked.has_code)
+          is_there
           (record {
             is_at = refl;
             register = refl;

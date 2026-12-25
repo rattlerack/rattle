@@ -8,7 +8,7 @@ use codegen::define::{Scratch, define_declaration, define_function, laid_out_ter
 use layout::{ItemMap, Layouts};
 use limits::CompilationConfig;
 use mir::{Generics, List, Term};
-use object::{Code, Contents, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use pool::Pool;
 use runtime::RuntimeConfig;
 use test_programs::{Fixed, Program};
@@ -43,19 +43,19 @@ fn compile(program: &Program, zeros: u64, gap: usize) -> Object {
 
     let mut definitions = vec![define_code(
         Symbol::Runtime(Runtime::Copy),
-        x64_backend::copy_routine()
+        x64_backend::copy_routine(Processor::X86_64)
     )];
     definitions.push(define_code(
         Symbol::Runtime(Runtime::Fill),
-        x64_backend::fill_routine(),
+        x64_backend::fill_routine(Processor::X86_64),
     ));
     definitions.push(define_code(
         Symbol::Runtime(Runtime::Compare),
-        x64_backend::compare_routine(),
+        x64_backend::compare_routine(Processor::X86_64),
     ));
     definitions.push(define_code(
         Symbol::Runtime(Runtime::Remainder),
-        x64_backend::remainder_routine(),
+        x64_backend::remainder_routine(Processor::X86_64),
     ));
     for (id, declaration) in &program.declarations {
         add_declaration(&mut definitions, *id, declaration.get(), &items);

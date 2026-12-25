@@ -5,6 +5,7 @@ use base::ItemId;
 use layout::{ItemMap, Layouts};
 use limits::CompilationConfig;
 use mir::{BodyBuf, Entry, Function, Generics, List, Ty};
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 fn lay_out<'a>(generics: &Generics<'_>, mut items: &'a ItemMap) -> Option<Layouts<'a>> {
@@ -17,7 +18,7 @@ fn compiled_size<'a>(
     signatures: &'a Signatures<'a>,
 ) -> Option<usize> {
     let (id, mut scratch) = (ItemId::root("f"), Scratch::new());
-    match x64_backend::compile(id, function, layouts, signatures, true, &mut scratch) {
+    match x64_backend::compile(id, function, layouts, signatures, true, Processor::X86_64, &mut scratch) {
         Ok(compiled) => Some(compiled.code.bytes().len()),
         Err(_) => None,
     }

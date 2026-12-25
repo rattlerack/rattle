@@ -9,7 +9,7 @@ use codegen::define::{Scratch, define_compiled, define_declaration, laid_out_ter
 use layout::{Item, Items, Layouts, Missing};
 use limits::CompilationConfig;
 use mir::{Function, Generics, List, Term};
-use object::{Code, Contents, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use pool::Pool;
 use runtime::RuntimeConfig;
 use x64_backend::{Compiled, Refusal, Signature, Signatures};
@@ -87,15 +87,15 @@ pub fn executable<B: Backend>(
 
 /// Adds the runtime to the program's own code.
 fn link(code: Object) -> Result<Vec<u8>, Unbuilt> {
-    let copy = define_code(Symbol::Runtime(Runtime::Copy), x64_backend::copy_routine());
-    let fill = define_code(Symbol::Runtime(Runtime::Fill), x64_backend::fill_routine());
+    let copy = define_code(Symbol::Runtime(Runtime::Copy), x64_backend::copy_routine(Processor::X86_64));
+    let fill = define_code(Symbol::Runtime(Runtime::Fill), x64_backend::fill_routine(Processor::X86_64));
     let compare = define_code(
         Symbol::Runtime(Runtime::Compare),
-        x64_backend::compare_routine(),
+        x64_backend::compare_routine(Processor::X86_64),
     );
     let remainder = define_code(
         Symbol::Runtime(Runtime::Remainder),
-        x64_backend::remainder_routine(),
+        x64_backend::remainder_routine(Processor::X86_64),
     );
     let main = declare(Symbol::Function(Fixed::Main.id()));
     let limits = CompilationConfig::default();
@@ -181,7 +181,7 @@ fn add_functions<B: Backend>(
         let compiled = match compiled {
             Some(compiled) => compiled,
             None =>
-                x64_backend::compile(id, &function, &layouts, &signatures, false, &mut scratch)?,
+                x64_backend::compile(id, &function, &layouts, &signatures, false, Processor::X86_64, &mut scratch)?,
         };
 
         let declared = declare(Symbol::Function(id));

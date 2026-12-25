@@ -68,7 +68,8 @@ mod _ {linked : Linked} (runner : Runner linked) where
       (abi : Abi runner.chip) (host : Host (processor_of runner.chip abi))
       → CanRunTables host runner.setting.stack runner.setting
       → (Then : Range → Cpu runner.chip.Registers → Type 0)
-      → HasCode X86_64 host.image linked × ((address n : ℕ) → host.image.bytes address ≡ some n → n < 256)
+      → HasCode X86_64 host.image linked
+        × ((address n : ℕ) → host.image.bytes address ≡ some n → n < 256)
       → (stack : Stack)
       → (stack.base ≡ runner.setting.stack.start)
         × (stack.top ≡ end_of runner.setting.stack)

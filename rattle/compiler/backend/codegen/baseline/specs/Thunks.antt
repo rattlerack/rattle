@@ -4,7 +4,7 @@
 -- What `src/thunks.rt` gives.
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.assembler.specs.Assembler use Fragment, Given, Is, Meets, Placement, ◌▹◌
+from Rattle.assembler.specs.Assembler use Fragment, Given, Is, MeetsOn, Placement, ◌▹◌
 from Rattle.assembler.types use
     instruction-Instruction as Instruction, instruction-Register as Register
 from Rattle.layout.specs.Types.Layouts use Layouts
@@ -14,6 +14,7 @@ from Rattle.mir.specs.Types.Items.ItemFunction use Function
 from Rattle.mir.specs.Types.Items.ItemGenerics use Generics
 from Rattle.mir.specs.Types.TyTerm use Term
 from Rattle.object.specs.Code use Code
+from Rattle.object.types use processor-Processor as Processor
 from Rattle.recipes.specs.Slots use is_plain, needs_for
 from Rattle.recipes.specs.Types.Slots use Slots
 from Rattle.x64_backend.specs.Frames.Slots use slot_from
@@ -56,19 +57,20 @@ plan_of plan function layouts = typed (shaped plan layouts) function
 abbrev pub AreCovered : Plan → Type 0
 AreCovered plan = HaveReprs plan (plan.f.result ∷ plan.f.parameters)
 
-abbrev pub IsThunkFor : Maybe (Code × Bool) → (id : ℕ) → Plan → Type 0
-IsThunkFor None _ plan = WaysAgree plan
-IsThunkFor (Some (code, instantiates)) id plan = Meets code (WrittenThunk plan id instantiates)
+abbrev pub IsThunkFor : Processor → Maybe (Code × Bool) → (id : ℕ) → Plan → Type 0
+IsThunkFor _ None _ plan = WaysAgree plan
+IsThunkFor processor (Some (code, instantiates)) id plan =
+    MeetsOn processor code (WrittenThunk plan id instantiates)
 
-pub record IsThunk (code : Maybe (Code × Bool)) (id : ℕ) (function : Function) (layouts : Layouts)
-    (slots : Slots) : Type 0 where
+pub record IsThunk (processor : Processor) (code : Maybe (Code × Bool)) (id : ℕ)
+    (function : Function) (layouts : Layouts) (slots : Slots) : Type 0 where
   pub fits : (plan : Plan)
       → plan.f ≡ function_of function
       → plan.shapes ≡ shapes_of layouts
       → plan.needs ≡ needs_for (generics_of function.generics) slots
       → plan.is_plain ≡ is_plain slots
       → AreCovered plan
-      → IsThunkFor code id plan
+      → IsThunkFor processor code id plan
 
 -- ## For its own functions
 

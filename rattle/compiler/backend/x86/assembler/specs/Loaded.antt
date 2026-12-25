@@ -88,8 +88,7 @@ Arrives image detours base r =
 
 -- Only x86-64's code goes by stubs.
 abbrev pub HasX86Stubs : Linked → Detours → Type 0
-HasX86Stubs image detours =
-    (place gap : ℕ) → detours place ≡ some gap → image.processor ≡ X86_64
+HasX86Stubs image detours = (place gap : ℕ) → detours place ≡ some gap → image.processor ≡ X86_64
 
 pub record IsLoaded (image : Linked) (base : ℕ) (code : Code) : Type 0 where
   pub detours : Detours

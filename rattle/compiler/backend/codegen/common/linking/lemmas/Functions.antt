@@ -209,8 +209,9 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
       has_table_runtime = (host_at (in_steps follows) region).has_table_runtime;
     }
 
-    mod _ (is_version_3 : IsVersion3 host) (follows : FollowsAtOnce (x86_chip host)) (region : Region)
-        (id : FunctionId) (it : HoldsFunction source.program choices (items mapped) id) where
+    mod _ (is_version_3 : IsVersion3 host) (follows : FollowsAtOnce (x86_chip host))
+        (region : Region) (id : FunctionId)
+        (it : HoldsFunction source.program choices (items mapped) id) where
       abbrev x86 : X86 (linked_of mapped)
       x86 = x86_at is_version_3 follows region
 
@@ -249,7 +250,8 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
             has_signatures = planned.has_signatures;
           }
 
-      has_thunk : choices.tables.has_thunk id ≡ true
+      has_thunk :
+          choices.tables.has_thunk id ≡ true
           → HasThunk (host_at (in_steps follows) region) id it.plan
       has_thunk exists =
           let thunk = it.thunk exists in
@@ -258,7 +260,8 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
             has_code = elim thunk.code [
               | inr startup ↦
                   let loaded =
-                    startup.meets (linked_of mapped) _ refl (is_loaded mapped startup.it.is_defined) in
+                    startup.meets (linked_of mapped) _ refl
+                      (is_loaded mapped startup.it.is_defined) in
                   record {
                     offset = loaded.offset;
                     has_label = loaded.has_label;
@@ -284,7 +287,8 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
                         loaded.meets);
                   }
               | inl (inl own) ↦
-                  let loaded = own.1 (linked_of mapped) _ refl (is_loaded mapped own.0.is_defined) in
+                  let loaded =
+                    own.1 (linked_of mapped) _ refl (is_loaded mapped own.0.is_defined) in
                   record {
                     offset = loaded.offset;
                     has_label = loaded.has_label;
@@ -314,8 +318,8 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
           thunk = has_thunk;
         })
         | inr (has_shapes, when_linked) ↦
-            direct_code_implements (host_at (in_steps follows) region) id it.plan is_planned has_shapes
-              has_thunk
+            direct_code_implements (host_at (in_steps follows) region) id it.plan is_planned
+              has_shapes has_thunk
               (when_linked.runs (linked_of mapped) x86 refl refl refl it.has_needs
                 (λ _. has_symbols) (is_loaded mapped it.body.is_defined))
       ]
@@ -330,7 +334,8 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
             (setting_at source choices mapped space region)
             id
     all_implement foreign is_version_3 follows region =
-        with_instances (host_at (in_steps follows) region) λ id. by_cases id (source.program.functions id) refl
+        with_instances (host_at (in_steps follows) region)
+          λ id. by_cases id (source.program.functions id) refl
       where
         by_cases : (id : FunctionId) (found : Option Function)
             → source.program.functions id ≡ found

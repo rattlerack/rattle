@@ -7,8 +7,8 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 from Rattle.base.specs.Text use Bytes
 from Rattle.object.types use
     Address, AddressOrStub, Call, CallOrStub, FarHigh, FarLow, Jump, JumpOrStub, Near, NearOrStub,
-    PageHigh, PageLow, WordHigh, WordLow,
-    relocation-Field as Field, relocation-Relocation as Relocation, symbol-Symbol as Symbol
+    PageHigh, PageLow, WordHigh, WordLow, relocation-Field as Field,
+    relocation-Relocation as Relocation, symbol-Symbol as Symbol
 from RattleLemmas.Quantifiers use All
 from native.Bool use leb, ltb
 from native.List use drop, take
@@ -86,11 +86,13 @@ fill (AddressOrStub gap) offset place target bytes =
       (overwrite (offset + 1) gap (overwrite offset 0xE9 bytes))
 fill (CallOrStub gap) offset place target bytes =
     overwrite offset
-      (cond (branches_to place target) (field_value (CallOrStub gap) place target) (to_stub 0x94000000 gap))
+      (cond (branches_to place target) (field_value (CallOrStub gap) place target)
+        (to_stub 0x94000000 gap))
       bytes
 fill (JumpOrStub gap) offset place target bytes =
     overwrite offset
-      (cond (branches_to place target) (field_value (JumpOrStub gap) place target) (to_stub 0x14000000 gap))
+      (cond (branches_to place target) (field_value (JumpOrStub gap) place target)
+        (to_stub 0x14000000 gap))
       bytes
 fill field offset place target bytes = overwrite offset (field_value field place target) bytes
 

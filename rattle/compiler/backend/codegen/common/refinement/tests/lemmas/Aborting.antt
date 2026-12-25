@@ -45,18 +45,16 @@ jumping_code target = record {
 
 pub jumps_to : (linked : Linked)
     → linked.processor ≡ X86_64
-    → (entry : ℕ) (target : Symbol)
-    → IsLoaded linked entry (jumping_code target)
+    → (entry : ℕ) (target : Symbol) → IsLoaded linked entry (jumping_code target)
     → RefersToSymbol Jump target (placed linked) entry (entry + 5)
 unfolding head rex_prefix opcode_bytes relative_opcode little_endian
 jumps_to linked is_x86 entry target loaded =
-    rw add-zero at (
-      are_listed (placed linked) is_x86 entry [ names Jump target ] (omega only) loaded).0
+    rw add-zero at
+      (are_listed (placed linked) is_x86 entry [ names Jump target ] (omega only) loaded).0
 
 pub jumps_directly : (linked : Linked)
     → linked.processor ≡ X86_64
-    → (entry : ℕ) (target : Symbol)
-    → IsLoaded linked entry (jumping_code target)
+    → (entry : ℕ) (target : Symbol) → IsLoaded linked entry (jumping_code target)
     → HasNoStubs linked entry (jumping_code target)
     → RefersTo Jump (linked.address target) (placed linked) entry (entry + 5)
 unfolding encode head rex_prefix opcode_bytes relative_opcode overwrite little_endian
@@ -66,7 +64,8 @@ jumps_directly linked is_x86 entry target loaded (has_text, is_small) =
     (gap, (first_instruction linked is_x86 entry (Relative Jump gap) [] omega has_text).0,
       ap (λ it. displace it gap) next ∙ lands_at linked _ _ is_small (omega only loaded.is_inside))
 
-mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (callee : Symbol) (parameters : List Place) (end : ℕ) where
+mod _ (own : Scene) (once : FollowsAtOnce own.host.chip) (callee : Symbol) (parameters : List Place)
+    (end : ℕ) where
   abbrev scene : Scene
   scene = record own { names = names_calling callee parameters; area = 0 }
 

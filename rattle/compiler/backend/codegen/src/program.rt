@@ -19,7 +19,7 @@ use holders::Holders;
 use limits::CompilationConfig;
 use link::{Relinker, Rope, Update};
 use mir::{BodyBuf, Entry, Function, Generics, IntTy, List, PackedFunction, Ty};
-use object::{Contents, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use pool::Pool;
 use runtime::{Calls, Fills, RuntimeConfig, Starter};
 pub use seen::Seen;
@@ -356,22 +356,22 @@ pub(crate) fn byte_routines() -> Object
     definitions.push(definition(
         &declare_routine(Runtime::Copy, "rattle_copy"),
         Symbol::Runtime(Runtime::Copy),
-        Contents::Code(x64_backend::copy_routine()),
+        Contents::Code(x64_backend::copy_routine(Processor::X86_64)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Fill, "rattle_fill"),
         Symbol::Runtime(Runtime::Fill),
-        Contents::Code(x64_backend::fill_routine()),
+        Contents::Code(x64_backend::fill_routine(Processor::X86_64)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Compare, "rattle_compare"),
         Symbol::Runtime(Runtime::Compare),
-        Contents::Code(x64_backend::compare_routine()),
+        Contents::Code(x64_backend::compare_routine(Processor::X86_64)),
     ));
     definitions.push(definition(
         &declare_routine(Runtime::Remainder, "rattle_remainder"),
         Symbol::Runtime(Runtime::Remainder),
-        Contents::Code(x64_backend::remainder_routine()),
+        Contents::Code(x64_backend::remainder_routine(Processor::X86_64)),
     ));
     Object::new(definitions, Vec::new())
 }

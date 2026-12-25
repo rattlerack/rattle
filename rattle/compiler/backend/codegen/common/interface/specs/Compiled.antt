@@ -82,7 +82,10 @@ pub record X86 (linked : Linked) : Type 1 where
   pub has_remainder_routine :
       HasFragment linked (linked.address (Symbol.Runtime Runtime.Remainder)) RemainderRoutine
   pub has_table_runtime :
-      HasTableRuntime linked (x86_chip machine) (in_steps follows) linking setting
+      HasTableRuntime linked
+        (x86_chip machine)
+        (in_steps follows)
+        linking setting
         (is_x86, is_linked.has_code)
 
 abbrev pub host_of : {linked : Linked} → X86 linked → Host linked

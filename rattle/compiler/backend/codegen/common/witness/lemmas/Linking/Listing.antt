@@ -237,8 +237,7 @@ assembled_bytes symbol_at lines base = spelled_bytes symbol_at _ lines base
 
 -- ## They are the listing
 
-mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64)
-    (is_inside : at.image.start ≤ at.base)
+mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64) (is_inside : at.image.start ≤ at.base)
     (is_small : at.image.end < at.image.start + 2 ^ 31) where
   abbrev label_at : ℕ → ℕ
   label_at name = at.base + at.offset name
@@ -308,8 +307,7 @@ mod _ (at : Placement) (is_x86 : at.image.processor ≡ X86_64)
 
 pub has_listing : (linked : Linked)
     → linked.processor ≡ X86_64
-    → (lines : List Line) (base : ℕ)
-    → are_fine lines ≡ true
+    → (lines : List Line) (base : ℕ) → are_fine lines ≡ true
     → linked.end < linked.start + 2 ^ 31
     → (linked.start ≤ base) × (base + total_size lines ≤ linked.end)
     → HasText linked.text base (assembled linked.address lines base)
@@ -325,7 +323,7 @@ has_listing linked is_x86 lines base fine is_small inside text =
       to = base + total_size lines;
       meets =
           are_listed
-            (record { image = linked; base = base; offset = offset; has_label = has_label })
-            is_x86 inside.0 is_small lines base fine text inside
+            (record { image = linked; base = base; offset = offset; has_label = has_label }) is_x86
+            inside.0 is_small lines base fine text inside
             λ name _. omega only (place_is_inside name lines base);
     }

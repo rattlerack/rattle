@@ -11,11 +11,11 @@ from Rattle.arm64_theory.specs.Lemmas.Decoding use number-lt
 from Rattle.assembler.specs.Arm64 use code_bytes, condition_code
 from Rattle.assembler.specs.Encoding use number, xmm_number
 from Rattle.assembler.specs.Follows use Allows, HoldsText, Runs, Shows, advances
+from Rattle.assembler.specs.Instructions use Register, Xmm
 from Rattle.assembler.specs.Lemmas.Appends use split_text
 from Rattle.assembler.specs.Lemmas.Running use register_number-injective
 from Rattle.assembler.specs.Loaded use HasText, Linked
 from Rattle.assembler.specs.Machine use Core, Flags, is_known, register_number, set_register, test
-from Rattle.assembler.specs.Instructions use Register, Xmm
 from Rattle.assembler.types use instruction-Condition as Condition
 from Rattle.object.specs.Code use little_endian
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
@@ -73,13 +73,11 @@ has_words image linked (word ∷ rest) address code text (and_word is_word are_w
 some_same : {a b : ℕ} → some a ≡ some b → a ≡ b
 some_same same = cc only same
 
-same_word : {image : Image} {address a b : ℕ}
-    → HasWord image address a
-    → HasWord image address b
-    → a ≡ b
+same_word :
+    {image : Image} {address a b : ℕ} → HasWord image address a → HasWord image address b → a ≡ b
 same_word {image} {address} {a} {b} one other =
-    let each = λ (i : ℕ) (is_index : i < 4).
-      some_same (sym (one.byte i is_index) ∙ other.byte i is_index) in
+    let each =
+      λ (i : ℕ) (is_index : i < 4). some_same (sym (one.byte i is_index) ∙ other.byte i is_index) in
     omega only (each 0 omega, each 1 omega, each 2 omega, each 3 omega, one.is_word, other.is_word)
 
 pub word_at : {image : Image} {a b word : ℕ} → a ≡ b → HasWord image b word → HasWord image a word
@@ -130,8 +128,8 @@ mod _ {image : Image} {rights : Rights} {now : Cpu Registers} {i : Instr} {word 
       → Allows rights (wanted (access_of i now.registers))
       → Runs arm64_chip image rights Then (cpu_of (execute i (machine_of now)))
       → Goes image rights Then now
-  first_step {Then} allowed rest = (may_run allowed, λ after went.
-      subst⁻¹ (Runs arm64_chip image rights Then) (goes_one_way after went) rest)
+  first_step {Then} allowed rest = (may_run allowed,
+      λ after went. subst⁻¹ (Runs arm64_chip image rights Then) (goes_one_way after went) rest)
 
 -- ## Between steps
 
@@ -142,8 +140,7 @@ pub record Stands (hole : ℕ) (s : Core) (pc : ℕ) (now : Cpu Registers) : Typ
       → eqb (number r) hole ≡ false
       → now.registers.x (number r) % 2 ^ 64 ≡ s.register r
   pub xmm : (x : Xmm) → now.registers.q (xmm_number x) % 2 ^ 64 ≡ s.xmm x
-  pub wide :
-      now.registers.q 16 % 2 ^ 128 + 2 ^ 128 * (now.registers.q 17 % 2 ^ 128) ≡ s.wide
+  pub wide : now.registers.q 16 % 2 ^ 128 + 2 ^ 128 * (now.registers.q 17 % 2 ^ 128) ≡ s.wide
   pub flags : (c : Condition)
       → is_known c s.flags ≡ true
       → holds (condition_code c) now.registers ≡ test c s.flags

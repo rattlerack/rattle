@@ -26,7 +26,7 @@ from Rattle.object.specs.Contents use pointers_of
 from Rattle.object.specs.Object use Definition, Object
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    contents-Contents as Forms, contents-Pointer as Pointer, symbol-Runtime as Runtimes,
+    X86_64, contents-Contents as Forms, contents-Pointer as Pointer, symbol-Runtime as Runtimes,
     symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.recipes.specs.Recipes use
     IsFunctionRecipe, IsRecipeOfType, IsScopeRecipe, IsStartupRecipe, targets_of
@@ -188,7 +188,7 @@ pub record DefinesFunction (id : ℕ) (function : Function) (layouts : Layouts) 
   pub entries : PutsEntries id function compiled thunk has_thunk built
   pub if_any :
       has_thunk ≡ true
-      → IsThunk thunk id function layouts compiled.slots × CoversSignature function layouts
+      → IsThunk X86_64 thunk id function layouts compiled.slots × CoversSignature function layouts
   pub if_none : has_thunk ≡ false → IsIn id built.omitted
 
 -- ## Declarations

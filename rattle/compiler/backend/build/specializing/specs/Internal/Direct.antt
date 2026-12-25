@@ -14,7 +14,7 @@ from Rattle.mir.specs.Types.Items.ItemFunction use Function as Written-Function
 from Rattle.mir.types use ty-Ty as Ty
 from Rattle.object.specs.Code use Code
 from Rattle.object.specs.Object use Definition
-from Rattle.object.types use contents-Contents as Forms, symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, contents-Contents as Forms, symbol-Symbol as Symbols
 from Rattle.recipes.specs.Slots use IsFresh
 from Rattle.recipes.specs.Types.Slots use Slots
 from Rattle.x64_backend.specs.Compiled use HaveShapes
@@ -35,7 +35,7 @@ AreLaidOut layouts types = HaveShapes (shapes_of layouts) (map ty_of types)
 
 pub record FitsHeader (id : ℕ) (header : Written-Function) (layouts : Layouts) (slots : Slots)
     (thunk : Thunk) : Type 0 where
-  pub is_thunk : IsThunk thunk id header layouts slots
+  pub is_thunk : IsThunk X86_64 thunk id header layouts slots
   pub is_covered : CoversSignature header layouts
   pub has_shapes : AreLaidOut layouts (header.result ∷ header.parameters)
   pub needs_no_tables : thunk_instantiates thunk ≡ false

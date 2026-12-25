@@ -15,6 +15,7 @@ printing_test(
         "//compiler/backend/codegen/optimizing/worker:o3_worker",
         "//compiler/backend/codegen/optimizing:o3",
         "//compiler/backend/codegen/quick:flat",
+        "//compiler/backend/object",
         "//compiler/base",
         "//compiler/limits",
         "//compiler/mir",

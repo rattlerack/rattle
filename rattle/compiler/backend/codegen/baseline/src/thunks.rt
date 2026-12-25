@@ -8,7 +8,7 @@
 //! function's table and six more words. A small result of an open type goes in those last seven. The
 //! direct call's arguments are at the bottom. Most thunks need less, and are `short`.
 
-ghost { from Rattle.assembler.specs.Assembler use Appends, Draft, ForEach, Is, Meets };
+ghost { from Rattle.assembler.specs.Assembler use Appends, Draft, ForEach, Is, MeetsOn };
 ghost { from Rattle.assembler.specs.Labels use Settles };
 ghost {
   from Rattle.assembler.types use
@@ -54,7 +54,7 @@ use base::ItemId;
 use layout::Layouts;
 use limits::{MAX_OFFSET, MAX_TERMS};
 use mir::{Function, TermIndex};
-use object::{Code, Runtime, Symbol};
+use object::{Code, Processor, Runtime, Symbol};
 use recipes::format::{ARGUMENTS, HEAD, SIZE};
 
 const DESCRIPTOR: Address = Address {
@@ -92,9 +92,10 @@ pub fn thunk(
     function: &Function<'_>,
     layouts: &Layouts<'_>,
     table: &recipes::Slots,
+    processor: Processor,
     scratch: &mut Scratch,
 ) -> Result<Option<(Code, bool)>, Refusal>
-    ensures fits { IfOk result λ it. IsThunk it id function.now layouts.now table.now }
+    ensures fits { IfOk result λ it. IsThunk processor it id function.now layouts.now table.now }
     ensures has_bytes { IfOk result λ thunk. IfSome thunk λ it. 0 < length it.0.bytes }
 {
     if ways_agree(function, layouts) {
@@ -103,7 +104,7 @@ pub fn thunk(
     if !has_few_parameters(function) {
         return Err(Refusal::LargeFrame);
     }
-    if let Some(code) = short::thunk(id, function, layouts, scratch) {
+    if let Some(code) = short::thunk(id, function, layouts, processor, scratch) {
         return Ok(Some((code, false)));
     }
 
@@ -111,7 +112,7 @@ pub fn thunk(
     let instantiates = must_instantiate(function, layouts);
     check_slots(function, layouts, table, instantiates)?;
 
-    let code = assemble(id, function, layouts, table, scratch, instantiates)?;
+    let code = assemble(id, function, layouts, table, processor, scratch, instantiates)?;
     Ok(Some((code, instantiates)))
 }
 
@@ -148,6 +149,7 @@ fn assemble(
     function: &Function<'_>,
     layouts: &Layouts<'_>,
     table: &recipes::Slots,
+    processor: Processor,
     scratch: &mut Scratch,
     instantiates: bool,
 ) -> Result<Code, Refusal>
@@ -159,7 +161,7 @@ fn assemble(
           → MayBuild (plan_of plan function.now layouts.now) instantiates
           → (instantiates ≡ true → SuitsNeeds (plan_of plan function.now layouts.now))
           → AreCovered (plan_of plan function.now layouts.now)
-          → Meets it (spec.FullThunk (plan_of plan function.now layouts.now) id instantiates)
+          → MeetsOn processor it (spec.FullThunk (plan_of plan function.now layouts.now) id instantiates)
     }
 {
     let Buffers {
@@ -167,7 +169,7 @@ fn assemble(
         prologue,
         homes,
         scopes,
-    } = scratch.take();
+    } = scratch.take(processor);
 
     open_frame(&mut body, function);
     save_words(&mut body, function);

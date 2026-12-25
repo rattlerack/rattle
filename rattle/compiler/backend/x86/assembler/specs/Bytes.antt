@@ -11,7 +11,7 @@ from Rattle.base.specs.Text use Bytes
 from Rattle.object.specs.Code use little_endian
 from Rattle.object.specs.Processor use unit
 from Rattle.object.types use
-    Address, Aarch64, Near, X86_64, processor-Processor as Processor, relocation-Field as Field
+    Aarch64, Address, Near, X86_64, processor-Processor as Processor, relocation-Field as Field
 from std.List use ◌++◌
 
 abbrev pub encode_for : Processor → Instruction → Bytes

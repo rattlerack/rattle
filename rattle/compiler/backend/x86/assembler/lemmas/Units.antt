@@ -24,8 +24,7 @@ pub opcode_is_short : (p : Processor) (op : RelativeOp) → length (opcode_for p
 opcode_is_short X86_64 op = omega only (Lengths.opcode_is_brief op)
 opcode_is_short Aarch64 op = Arm64.opcode_is_brief op
 
-pub both_whole :
-    (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
+pub both_whole : (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
 both_whole X86_64 _ _ _ _ = omega
 both_whole Aarch64 _ _ first second = omega only (first, second)
 
@@ -41,8 +40,7 @@ pub word_is_whole : (p : Processor) → IsWhole p 4
 word_is_whole X86_64 = omega
 word_is_whole Aarch64 = refl
 
-pub instruction_is_whole :
-    (p : Processor) (i : Instruction) → IsWhole p (length (encode_for p i))
+pub instruction_is_whole : (p : Processor) (i : Instruction) → IsWhole p (length (encode_for p i))
 instruction_is_whole X86_64 _ = omega
 instruction_is_whole Aarch64 i = Arm64.is_in_words i
 
@@ -90,8 +88,8 @@ adds_reference p bytes op n =
         ≡ length bytes + (length (opcode_for p op) + 4) =
       omega only (length-append (bytes ++ opcode_for p op) (little_endian 4 n),
         length-append bytes (opcode_for p op), length-little_endian 4 n) in
-    rw size
-      (adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
+    rw size (
+      adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
         (reference_is_brief p op))
 
 pub few_units : (p : Processor) (bytes : List ℕ) (units : ℕ)

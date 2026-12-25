@@ -89,22 +89,19 @@ words_from [] _ _ _ = ends
 words_from (word ∷ rest) k fits same =
     then
       (subst⁻¹ (HasWord an_image (65536 + 4 * k))
-        (same 0 (omega only) ∙ moved (k + 0) k (omega only))
-        (word_of k (omega only fits)))
+        (same 0 (omega only) ∙ moved (k + 0) k (omega only)) (word_of k (omega only fits)))
       (subst (λ at. HasWords an_image at rest) {x = 65536 + 4 * (k + 1)} (omega only)
         (words_from rest (k + 1) (omega only fits) λ j is_index.
           same (suc j) (omega only is_index) ∙ moved (k + suc j) (k + 1 + j) (omega only)))
 
 -- The address to return to, 131072, is on the stack.
 abbrev some_bytes : (address : ℕ) → ℕ
-some_bytes address =
-    cond (is_in_code address) (byte_in address) (cond (eqb address 1048578) 2 0)
+some_bytes address = cond (is_in_code address) (byte_in address) (cond (eqb address 1048578) 2 0)
 
 abbrev a_processor : Cpu Registers
 a_processor = record {
   registers = record {
-    x = λ number.
-        cond (eqb number 7) 19 (cond (eqb number 6) 23 (cond (eqb number 4) 1048576 0));
+    x = λ number. cond (eqb number 7) 19 (cond (eqb number 6) 23 (cond (eqb number 4) 1048576 0));
     sp = 0;
     pc = 65536;
     n = false;
@@ -126,7 +123,10 @@ is_low = omega
 in_code : (address n : ℕ) → an_image.bytes address ≡ some n → address + 104 < 1048576
 in_code address n found = by_test (is_in_code address) refl found
   where
-    by_test : (b : Bool) → is_in_code address ≡ b → an_image.bytes address ≡ some n → address + 104 < 1048576
+    by_test : (b : Bool)
+        → is_in_code address ≡ b
+        → an_image.bytes address ≡ some n
+        → address + 104 < 1048576
     by_test true inside _ = grind_qf only inside
     by_test false outside found = absurd (cc only (rw outside at found))
 
@@ -167,5 +167,9 @@ is_called = record {
 
 -- So the code runs, and leaves 42.
 pub forty_two :
-    Runs arm64_chip an_image (plain allowed allowed) (HasReturned 42 1048576 131072 a_processor) a_processor
-forty_two = add_checked_returns an_image allowed allowed 19 23 1048576 131072 a_processor omega is_called
+    Runs arm64_chip an_image
+      (plain allowed allowed)
+      (HasReturned 42 1048576 131072 a_processor)
+      a_processor
+forty_two =
+    add_checked_returns an_image allowed allowed 19 23 1048576 131072 a_processor omega is_called

@@ -8,6 +8,7 @@ use mir::{
     BodyBuf, Entry, Function, FunctionRef, Generics, IntTy, Intrinsic, List, Local, Operand, Place,
     Rvalue, Statement, Term, TermBuf, Ty,
 };
+use object::Processor;
 use x64_backend::{Scratch, Signatures};
 
 const SIZE: u32 = 1 << 16;
@@ -35,7 +36,7 @@ fn arrays_with<'a>(
     signatures: &'a Signatures<'a>,
 ) -> Option<u32> {
     let (id, mut scratch) = (ItemId::root("f"), Scratch::new());
-    match x64_backend::compile(id, function, layouts, signatures, true, &mut scratch) {
+    match x64_backend::compile(id, function, layouts, signatures, true, Processor::X86_64, &mut scratch) {
         Ok(compiled) => arrays_in_frame(compiled.code.bytes()),
         Err(_) => None,
     }

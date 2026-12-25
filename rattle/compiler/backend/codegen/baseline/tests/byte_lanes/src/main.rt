@@ -13,6 +13,7 @@ use mir::{
     AbortKind, BinaryOp, BodyBuf, Entry, Function, Generics, IntTy, List, Local, Mask,
     PackedFunction, Rvalue, Statement, Term, TermBuf, Ty, VectorOp,
 };
+use object::Processor;
 use test_programs::{Backend, Fixed, Program, executable, save};
 use x64_backend::{Compiled, Scratch, Signatures, compile};
 
@@ -59,7 +60,7 @@ impl Backend for Proved {
         layouts: &'a Layouts<'a>,
         signatures: &'a Signatures<'a>,
     ) -> Option<Compiled> {
-        compile(id, function, layouts, signatures, true, &mut self.scratch).ok()
+        compile(id, function, layouts, signatures, true, Processor::X86_64, &mut self.scratch).ok()
     }
 }
 

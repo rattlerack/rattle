@@ -18,7 +18,8 @@ from Rattle.arm64_theory.specs.Lemmas.Decoding use
     is_sdiv, is_shift, is_umulh, number-lt
 from Rattle.arm64_theory.specs.Lemmas.Memory use finished
 from Rattle.arm64_theory.specs.Lemmas.Operands use moves_on, run_constant, scratch_isn't_ours
-from Rattle.arm64_theory.specs.Lemmas.Registers use DoesIn, Site, after_write, is_done, is_fitting, sets, shifts_sign
+from Rattle.arm64_theory.specs.Lemmas.Registers use
+    DoesIn, Site, after_write, is_done, is_fitting, sets, shifts_sign
 use Rattle.arm64_theory.specs.Lemmas.Steps
 from Rattle.arm64_theory.specs.Lemmas.Steps use
     Goes, HasWords, Stands, ends, fills, first_step, forgets_flags, is_no_hole, no_hole, on, opens,
@@ -29,8 +30,8 @@ from Rattle.assembler.specs.Encoding use number
 use Rattle.assembler.specs.Follows
 from Rattle.assembler.specs.Follows use Allows, HasExecuted, Runs
 from Rattle.assembler.specs.Instructions use
-    Bits, ClearHighHalves, Condition, Cqo, Equal, Idiv, Instruction, LeaWide, Lzcnt, Mul, Pause, Rax, Rcx, Rdx,
-    Register, Rorx, Sar, Set, ShiftImm, ShiftOp, Shl, Shr, Tzcnt
+    Bits, ClearHighHalves, Condition, Cqo, Equal, Idiv, Instruction, LeaWide, Lzcnt, Mul, Pause,
+    Rax, Rcx, Rdx, Register, Rorx, Sar, Set, ShiftImm, ShiftOp, Shl, Shr, Tzcnt
 from Rattle.assembler.specs.Loaded use displace, rotate_right, sign_extend
 use Rattle.assembler.specs.Machine as Small
 from Rattle.assembler.specs.Machine use Core, set_register, test
@@ -63,8 +64,7 @@ turns a power other high low parts whole =
     omega only product
 
 whole : (amount : ℕ) → amount < 64 → 2 ^ (amount + (64 - amount)) ≡ 2 ^ 64
-whole amount fits =
-    let same : amount + (64 - amount) ≡ 64 = omega only fits in ap (2 ^◌) same
+whole amount fits = let same : amount + (64 - amount) ≡ 64 = omega only fits in ap (2 ^◌) same
 
 rotates_by : (a amount : ℕ)
     → (a < 2 ^ 64) × (amount < 64)
@@ -74,14 +74,13 @@ rotates_by a zero fits = omega only fits
 rotates_by a (suc less) fits =
     let left : (64 - suc less) % 64 ≡ 64 - suc less = omega only fits in
     let back : 64 - (64 - suc less) ≡ suc less = omega only fits in
-    rw (left, back) (
-      turns a (2 ^ suc less) (2 ^ (64 - suc less)) (a / 2 ^ suc less) (a % 2 ^ suc less)
+    rw (left, back)
+      (turns a (2 ^ suc less) (2 ^ (64 - suc less)) (a / 2 ^ suc less) (a % 2 ^ suc less)
         (sym (div-add-mod a (2 ^ suc less)))
         (sym (pow-add 2 (suc less) (64 - suc less)) ∙ whole (suc less) fits.1))
 
-rotates : (a count : ℕ)
-    → a < 2 ^ 64
-    → Execute.shifted rorv a (count % 64) % 2 ^ 64 ≡ rotate_right a count
+rotates :
+    (a count : ℕ) → a < 2 ^ 64 → Execute.shifted rorv a (count % 64) % 2 ^ 64 ≡ rotate_right a count
 rotates a count fits = rotates_by a (count % 64) (fits, omega only)
 
 displaces : (a n : ℕ)
@@ -114,7 +113,8 @@ small_again : {a b : ℕ} → a % 2 ^ 64 ≡ b → b % 2 ^ 64 ≡ b
 small_again same = omega only same
 
 swaps : (low high : ℕ) (s : Core)
-    → set_register Rdx high (set_register Rax low s) ≡ set_register Rax low (set_register Rdx high s)
+    → set_register Rdx high (set_register Rax low s)
+      ≡ set_register Rax low (set_register Rdx high s)
 swaps low high s = ap (λ all. record s { register = all }) (fun_ext λ other. grind_qf only)
 
 -- A word's sign and size.
@@ -136,26 +136,27 @@ signs_agree : (a b m n : ℕ) (x y : Bool)
     → (a < 2 ^ 64) × (b < 2 ^ 64) × ¬ (b ≡ 0)
     → HasSign a m x
     → HasSign b n y
-    → (signed_quotient a b ≡ Small.signed_div a b) × (Small.signed_div a b < 2 ^ 64)
+    → (signed_quotient a b ≡ Small.signed_div a b)
+      × (Small.signed_div a b < 2 ^ 64)
       × (Small.signed_div a b ≡ cond (Execute.differ x y) ((2 ^ 64 - m / n) % 2 ^ 64) (m / n))
       × (Small.signed_rem a b ≡ cond x ((2 ^ 64 - m % n) % 2 ^ 64) (m % n))
 unfolding Small.signed_div Small.signed_rem
 signs_agree a b m n true true fits first second =
     let quotient = div-le_self m n in
-    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if, second.size_is,
-      second.is_small, quotient, mod-lt m {m = n})
+    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if,
+      second.size_is, second.is_small, quotient, mod-lt m {m = n})
 signs_agree a b m n true false fits first second =
     let quotient = div-le_self m n in
-    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if, second.size_is,
-      second.is_small, quotient, mod-lt m {m = n})
+    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if,
+      second.size_is, second.is_small, quotient, mod-lt m {m = n})
 signs_agree a b m n false true fits first second =
     let quotient = div-le_self m n in
-    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if, second.size_is,
-      second.is_small, quotient, mod-lt m {m = n})
+    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if,
+      second.size_is, second.is_small, quotient, mod-lt m {m = n})
 signs_agree a b m n false false fits first second =
     let quotient = div-le_self m n in
-    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if, second.size_is,
-      second.is_small, quotient, mod-lt m {m = n})
+    grind_qf only (fits, first.is_negative_if, first.size_is, first.is_small, second.is_negative_if,
+      second.size_is, second.is_small, quotient, mod-lt m {m = n})
 
 -- The product of words that may be negative, in two's complement.
 left_negative : (q n : ℕ) → q ≤ 2 ^ 64 → (2 ^ 64 - q) * n + q * n ≡ 2 ^ 64 * n
@@ -179,8 +180,7 @@ remainder_parts : (q r n a b : ℕ) (x y : Bool)
     → cond y (2 ^ 64 - b) b ≡ n
     → wrap (a + (2 ^ 64 - wrap (cond (Execute.differ x y) ((2 ^ 64 - q) % 2 ^ 64) q * b)))
       ≡ cond x ((2 ^ 64 - r) % 2 ^ 64) r
-remainder_parts q r n a b false false sizes fits a_is b_is =
-    rw b_is (omega only (sizes, a_is))
+remainder_parts q r n a b false false sizes fits a_is b_is = rw b_is (omega only (sizes, a_is))
 remainder_parts q r n a b true true sizes fits a_is b_is =
     let b_is : b ≡ 2 ^ 64 - n = omega only (b_is, fits, sizes) in
     rw b_is (omega only (sizes, fits, a_is, right_negative q n (omega only sizes)))
@@ -201,11 +201,10 @@ remainder_is : (a b m n : ℕ) (x y : Bool)
     → wrap (a + (2 ^ 64 - wrap (cond (Execute.differ x y) ((2 ^ 64 - m / n) % 2 ^ 64) (m / n) * b)))
       ≡ cond x ((2 ^ 64 - m % n) % 2 ^ 64) (m % n)
 remainder_is a b m n x y fits first second =
-    let positive : 0 < n = has_size y (b) n fits second.size_is in
+    let positive : 0 < n = has_size y b n fits second.size_is in
     let parts = div-add-mod m n in
-    remainder_parts (m / n) (m % n) n a b x y
-      (mod-lt m positive, second.is_small, omega only (parts, first.is_small),
-        omega only (div-le_self m n, first.is_small))
+    remainder_parts (m / n) (m % n) n a b x y (mod-lt m positive, second.is_small,
+        omega only (parts, first.is_small), omega only (div-le_self m n, first.is_small))
       (fits.0, fits.1) (first.size_is ∙ sym parts) second.size_is
   where
     has_size : (y : Bool) (b n : ℕ)
@@ -218,16 +217,18 @@ remainder_is a b m n x y fits first second =
 divides : (a b : ℕ)
     → (a < 2 ^ 64) × (b < 2 ^ 64)
     → ¬ (b ≡ 0)
-    → (signed_quotient a b ≡ Small.signed_div a b) × (Small.signed_div a b < 2 ^ 64)
-      × (wrap (a + (2 ^ 64 - wrap (Small.signed_div a b % 2 ^ 64 * b))) % 2 ^ 64 ≡ Small.signed_rem a b)
+    → (signed_quotient a b ≡ Small.signed_div a b)
+      × (Small.signed_div a b < 2 ^ 64)
+      × (wrap (a + (2 ^ 64 - wrap (Small.signed_div a b % 2 ^ 64 * b))) % 2 ^ 64
+          ≡ Small.signed_rem a b)
 divides a b fits isn't_zero =
     let (m, x, first) = sign_of a fits.0 in
     let (n, y, second) = sign_of b fits.1 in
     let all : (a < 2 ^ 64) × (b < 2 ^ 64) × ¬ (b ≡ 0) = (fits.0, fits.1, isn't_zero) in
     let (same, is_small, quotient, remainder) = signs_agree a b m n x y all first second in
     (same, is_small,
-      rw (small_word_again is_small, quotient, remainder) (
-        wrapped (remainder_is a b m n x y all first second)))
+      rw (small_word_again is_small, quotient, remainder)
+        (wrapped (remainder_is a b m n x y all first second)))
   where
     small_word_again : {q : ℕ} → q < 2 ^ 64 → q % 2 ^ 64 ≡ q
     small_word_again is_small = omega only is_small
@@ -263,7 +264,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
   Does = DoesIn image readable writable
 
   -- A last word, which sets a register of ours.
-  pub last_sets : (i : Instruction) (result : ℕ) (s core final : Core) {now : Cpu Registers} {pc to code : ℕ}
+  pub last_sets :
+      (i : Instruction) (result : ℕ) (s core final : Core) {now : Cpu Registers} {pc to code : ℕ}
       {j : Instr} {rest : List ℕ} (r : Register) (word value : ℕ)
       → Small.MayGive i s result
       → (Small.destination i to s ≡ to) × (Small.execute i to result s ≡ final)
@@ -278,21 +280,27 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → HasWords image pc (code ∷ rest)
       → Stands no_hole core pc now
       → Does i to s now
-  last_sets i result s core final {now} {pc} {to} r word value gives goes becomes means plainly does same
-        sizes (Steps.then first _) stands =
+  last_sets i result s core final {now} {pc} {to} r word value gives goes becomes means plainly does
+        same sizes (Steps.then first _) stands =
       let there = becomes _ (sets r word value sizes.1 sizes.2 same stands) in
       first_step (word_at stands.is_at first) (omega only (stands.is_at, sizes)) means plainly.0
         (subst⁻¹ (λ it. Allows (plain readable writable) (wanted it)) plainly.1 tt)
-        (subst⁻¹ (Runs arm64_chip image (plain readable writable) (HasExecuted arm64_chip i to s)) does
+        (subst⁻¹ (Runs arm64_chip image (plain readable writable) (HasExecuted arm64_chip i to s))
+          does
           (Runs.arrives (result, gives,
-            subst⁻¹ (λ at. Follows.Shows arm64_chip (after_write r value now).registers at
-              (Small.execute i to result s)) goes.0
-              (subst⁻¹ (λ core. Follows.Shows arm64_chip (after_write r value now).registers to core)
+            subst⁻¹
+              (λ at.
+                Follows.Shows arm64_chip (after_write r value now).registers at
+                  (Small.execute i to result s))
+              goes.0
+              (subst⁻¹
+                (λ core. Follows.Shows arm64_chip (after_write r value now).registers to core)
                 goes.1 (shows there)),
             there.bytes ∙ sym (ap (λ (core : Core). core.bytes) goes.1))))
 
   -- A word that changes one register that isn't ours.
-  pub goes_aside : {Then : Cpu Registers → Type 0} {core : Core} {now : Cpu Registers} {pc code : ℕ} {j : Instr}
+  pub goes_aside :
+      {Then : Cpu Registers → Type 0} {core : Core} {now : Cpu Registers} {pc code : ℕ} {j : Instr}
       {rest : List ℕ} (d value : ℕ)
       → 16 ≤ d
       → decode code ≡ some j
@@ -305,7 +313,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
           → Stands no_hole core (pc + 4) (aside d value now)
           → Runs arm64_chip image (plain readable writable) Then (aside d value now))
       → Goes image (plain readable writable) Then now
-  goes_aside {Then} {pc = pc} d value is_high means plainly does sizes (Steps.then first more) stands goes =
+  goes_aside {Then} {pc = pc} d value is_high means plainly does sizes (Steps.then first more)
+        stands goes =
       first_step (word_at stands.is_at first) (omega only (stands.is_at, sizes)) means plainly.0
         (subst⁻¹ (λ it. Allows (plain readable writable) (wanted it)) plainly.1 tt)
         (subst⁻¹ (Runs arm64_chip image (plain readable writable) Then) does
@@ -313,14 +322,15 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
 
   -- ## Shifts and rotation
 
-  pub does_shift_by : (op : ShiftOp) (r : Register) (count pc to : ℕ) (s : Core) (now : Cpu Registers)
+  pub does_shift_by :
+      (op : ShiftOp) (r : Register) (count pc to : ℕ) (s : Core) (now : Cpu Registers)
       → count < 256
       → Site image readable writable (ShiftImm op r count) pc to s now
       → Does (ShiftImm op r count) to s now
   does_shift_by op r count pc to s now is_small site =
-      goes_aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) (omega only) (is_movz 17 count (omega only)) (refl, refl)
-        refl (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        on (by_op op words (reads_register r (is_no_hole r) stands) stands)
+      goes_aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) (omega only) (is_movz 17 count (omega only))
+        (refl, refl) refl (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands. on (by_op op words (reads_register r (is_no_hole r) stands) stands)
     where
       sizes : ((pc + 4) % 4 ≡ 0) × (to ≡ pc + 4 + 4) × (to < 2 ^ 47)
       sizes = omega only (site.ends, site.sizes)
@@ -335,28 +345,30 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       next = aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) now
 
       by_op : (op : ShiftOp)
-          → HasWords image (pc + 4)
-              [ three_registers (shift_opcode op) (number r) (number r) 17 ]
+          → HasWords image (pc + 4) [ three_registers (shift_opcode op) (number r) (number r) 17 ]
           → reg next.registers (number r) ≡ s.register r
           → Stands no_hole s (pc + 4) next
           → Does (ShiftImm op r count) to s next
       by_op Shl words left stands =
           last_sets (ShiftImm Shl r count) 0 s s _ r _
-            (Execute.shifted lslv (reg next.registers (number r)) amount) tt (refl, refl) (λ _. forgets_flags)
-            (is_shift (number r) (number r) 17 (omega only (number-lt r))).0 (refl, refl) refl
-            (rw (left, same_amount) (omega only)) sizes words stands
+            (Execute.shifted lslv (reg next.registers (number r)) amount) tt (refl, refl)
+            (λ _. forgets_flags) (is_shift (number r) (number r) 17 (omega only (number-lt r))).0
+            (refl, refl) refl (rw (left, same_amount) (omega only)) sizes words stands
       by_op Shr words left stands =
           last_sets (ShiftImm Shr r count) 0 s s _ r _
-            (Execute.shifted lsrv (reg next.registers (number r)) amount) tt (refl, refl) (λ _. forgets_flags)
-            (is_shift (number r) (number r) 17 (omega only (number-lt r))).1 (refl, refl) refl
+            (Execute.shifted lsrv (reg next.registers (number r)) amount) tt (refl, refl)
+            (λ _. forgets_flags) (is_shift (number r) (number r) 17 (omega only (number-lt r))).1
+            (refl, refl) refl
             (rw (left, same_amount)
               (is_fitting (div-le_self (s.register r) (2 ^ (count % 64))) (register-lt r stands)))
             sizes words stands
       by_op Sar words left stands =
           last_sets (ShiftImm Sar r count) 0 s s _ r _
-            (Execute.shifted asrv (reg next.registers (number r)) amount) tt (refl, refl) (λ _. forgets_flags)
-            (is_shift (number r) (number r) 17 (omega only (number-lt r))).2 (refl, refl) refl
-            (rw (left, same_amount) (shifts_sign (s.register r) (count % 64) (register-lt r stands)))
+            (Execute.shifted asrv (reg next.registers (number r)) amount) tt (refl, refl)
+            (λ _. forgets_flags) (is_shift (number r) (number r) 17 (omega only (number-lt r))).2
+            (refl, refl) refl
+            (rw (left, same_amount)
+              (shifts_sign (s.register r) (count % 64) (register-lt r stands)))
             sizes words stands
 
   pub does_rotate : (r : Register) (count pc to : ℕ) (s : Core) (now : Cpu Registers)
@@ -364,16 +376,21 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → Site image readable writable (Rorx r count) pc to s now
       → Does (Rorx r count) to s now
   does_rotate r count pc to s now is_small site =
-      goes_aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) (omega only) (is_movz 17 count (omega only)) (refl, refl)
-        refl (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        let same_amount : count % 2 ^ 16 * 2 ^ (16 * 0) % 2 ^ 64 % 64 ≡ count % 64 = omega only is_small in
-        on (last_sets (Rorx r count) 0 s s _ r (rotate_right (s.register r) count)
-          (Execute.shifted rorv (reg (aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) now).registers (number r))
-            (count % 2 ^ 16 * 2 ^ (16 * 0) % 2 ^ 64 % 64)) tt (refl, refl) (λ _ it. it)
-          (is_rorv (number r) (number r) 17 (omega only (number-lt r))) (refl, refl) refl
-          (rw (reads_register r (is_no_hole r) stands, same_amount)
-            (rotates (s.register r) count (register-lt r stands)))
-          (omega only (site.ends, site.sizes)) words stands)
+      goes_aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) (omega only) (is_movz 17 count (omega only))
+        (refl, refl) refl (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands.
+          let same_amount : count % 2 ^ 16 * 2 ^ (16 * 0) % 2 ^ 64 % 64 ≡ count % 64 =
+            omega only is_small in
+          on (
+            last_sets (Rorx r count) 0 s s _ r (rotate_right (s.register r) count)
+              (Execute.shifted rorv
+                (reg (aside 17 (count % 2 ^ 16 * 2 ^ (16 * 0)) now).registers (number r))
+                (count % 2 ^ 16 * 2 ^ (16 * 0) % 2 ^ 64 % 64))
+              tt (refl, refl) (λ _ it. it)
+              (is_rorv (number r) (number r) 17 (omega only (number-lt r))) (refl, refl) refl
+              (rw (reads_register r (is_no_hole r) stands, same_amount)
+                (rotates (s.register r) count (register-lt r stands)))
+              (omega only (site.ends, site.sizes)) words stands)
 
   pub does_lea_wide : (r : Register) (n pc to : ℕ) (s : Core) (now : Cpu Registers)
       → n < 2 ^ 32
@@ -382,11 +399,13 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
   does_lea_wide r n pc to s now fits site =
       let wide = if ltb n (2 ^ 31) then n else n + (2 ^ 64 - 2 ^ 32) in
       run_constant 16 wide pc (omega only) (scratch_isn't_ours (omega only))
-        (grind_qf only fits, site.sizes.0, omega only (site.ends, site.sizes)) site.words site.stands
-        λ after last is_last stands has words.
-          on (last_sets (LeaWide r n) 0 s s _ r (displace (s.register r) n)
-            (wrap (total (reg after.registers (number r)) (after.registers.x 16 % 2 ^ 64) 0)) tt (refl, refl)
-            (λ _ it. it) (is_add (number r) (number r) 16 (omega only (number-lt r))) (refl, refl) refl
+        (grind_qf only fits, site.sizes.0, omega only (site.ends, site.sizes)) site.words
+        site.stands
+        λ after last is_last stands has words. on (
+          last_sets (LeaWide r n) 0 s s _ r (displace (s.register r) n)
+            (wrap (total (reg after.registers (number r)) (after.registers.x 16 % 2 ^ 64) 0)) tt
+            (refl, refl) (λ _ it. it) (is_add (number r) (number r) 16 (omega only (number-lt r)))
+            (refl, refl) refl
             (rw (reads_register r (is_no_hole r) stands, has) (displaces (s.register r) n fits))
             (omega only (is_last, site.ends, site.sizes)) words stands)
 
@@ -397,30 +416,35 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       let value = cond (holds (inverted_code c) now.registers) 0 (wrap (0 + 1)) in
       goes_aside 17 value (omega only)
         (is_csinc 17 31 31 (omega only) (inverted_code c) (inverted-small c)) (refl, refl) refl
-        (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        on (last_sets (Set c r) 0 s s _ r (s.register r / 256 * 256 + Small.bit (test c s.flags))
-          (reg (aside 17 value now).registers (number r) / 2 ^ (7 + 1) * 2 ^ (7 + 1)
-            + value % 2 ^ 64 % 2 ^ (7 + 1)) tt (refl, refl) (λ _ it. it)
-          (is_bfm (number r) 17 (omega only (number-lt r))) (refl, refl) refl
-          (rw (reads_register r (is_no_hole r) stands, inverts c now.registers,
-              site.stands.flags c site.can_execute)
-            (sets_low (s.register r) (test c s.flags) (register-lt r stands)))
-          (omega only (site.ends, site.sizes)) words stands)
+        (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands. on (
+          last_sets (Set c r) 0 s s _ r (s.register r / 256 * 256 + Small.bit (test c s.flags))
+            (reg (aside 17 value now).registers (number r) / 2 ^ (7 + 1) * 2 ^ (7 + 1)
+              + value % 2 ^ 64 % 2 ^ (7 + 1))
+            tt (refl, refl) (λ _ it. it) (is_bfm (number r) 17 (omega only (number-lt r)))
+            (refl, refl) refl
+            (rw (reads_register r (is_no_hole r) stands, inverts c now.registers,
+                site.stands.flags c site.can_execute)
+              (sets_low (s.register r) (test c s.flags) (register-lt r stands)))
+            (omega only (site.ends, site.sizes)) words stands)
 
   pub does_spread_sign : (pc to : ℕ) (s : Core) (now : Cpu Registers)
       → Site image readable writable Cqo pc to s now
       → Does Cqo to s now
   does_spread_sign pc to s now site =
       goes_aside 17 (63 * 2 ^ (16 * 0)) (omega only) (is_movz 17 63 (omega only)) (refl, refl) refl
-        (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        on (last_sets Cqo 0 s s _ Rdx (Small.signed_shr (s.register Rax) 63)
-          (Execute.shifted asrv (reg (aside 17 (63 * 2 ^ (16 * 0)) now).registers 0) 63) tt (refl, refl)
-          (λ _ it. it) (is_shift 2 0 17 (omega only)).2 (refl, refl) refl
-          (rw (reads_register Rax refl stands) (shifts_sign (s.register Rax) 63 (register-lt Rax stands)))
-          (omega only (site.ends, site.sizes)) words stands)
+        (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands. on (
+          last_sets Cqo 0 s s _ Rdx (Small.signed_shr (s.register Rax) 63)
+            (Execute.shifted asrv (reg (aside 17 (63 * 2 ^ (16 * 0)) now).registers 0) 63) tt
+            (refl, refl) (λ _ it. it) (is_shift 2 0 17 (omega only)).2 (refl, refl) refl
+            (rw (reads_register Rax refl stands)
+              (shifts_sign (s.register Rax) 63 (register-lt Rax stands)))
+            (omega only (site.ends, site.sizes)) words stands)
 
   -- A word that sets a register of ours, with more to come.
-  pub goes_setting : {Then : Cpu Registers → Type 0} {core : Core} {now : Cpu Registers} {pc code : ℕ} {j : Instr}
+  pub goes_setting :
+      {Then : Cpu Registers → Type 0} {core : Core} {now : Cpu Registers} {pc code : ℕ} {j : Instr}
       {rest : List ℕ} (r : Register) (word value : ℕ)
       → decode code ≡ some j
       → (is_predictable j ≡ true) × (access_of j now.registers ≡ none)
@@ -433,7 +457,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
           → Stands no_hole (set_register r word core) (pc + 4) (after_write r value now)
           → Runs arm64_chip image (plain readable writable) Then (after_write r value now))
       → Goes image (plain readable writable) Then now
-  goes_setting {Then} {pc = pc} r word value means plainly does same sizes (Steps.then first more) stands goes =
+  goes_setting {Then} {pc = pc} r word value means plainly does same sizes (Steps.then first more)
+        stands goes =
       first_step (word_at stands.is_at first) (omega only (stands.is_at, sizes)) means plainly.0
         (subst⁻¹ (λ it. Allows (plain readable writable) (wanted it)) plainly.1 tt)
         (subst⁻¹ (Runs arm64_chip image (plain readable writable) Then) does
@@ -449,20 +474,24 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       let high_is : high % 2 ^ 64 ≡ a * b / 2 ^ 64 =
         rw (reads_register Rax refl site.stands, reads_register r (is_no_hole r) site.stands)
           (high_fits a b (register-lt Rax site.stands) (register-lt r site.stands)) in
-      goes_aside 17 high (omega only) (is_umulh 17 0 (number r) (omega only (number-lt r))) (refl, refl) refl
-        (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        let next = aside 17 high now in
-        on (goes_setting Rax (wrap (a * b))
-          (wrap (0 + reg next.registers 0 * reg next.registers (number r)))
-          (is_mul 0 0 (number r) (omega only (number-lt r))) (refl, refl) refl
-          (multiplied (reads_register Rax refl stands) (reads_register r (is_no_hole r) stands))
-          (omega only (site.ends, site.sizes)) words stands λ words stands.
-          on (last_sets (Mul r) 0 s (set_register Rax (wrap (a * b)) s) _ Rdx (a * b / 2 ^ 64)
-            (bit_or 0 (high % 2 ^ 64)) tt (refl, refl)
-            (λ after it. forgets_flags (subst (λ core. Stands no_hole core to after) (swaps _ _ s) it))
-            (is_orr 2 31 17 (omega only)) (refl, refl) refl
-            (rw (zero-bit_or (high % 2 ^ 64), high_is) (small_again high_is))
-            (omega only (site.ends, site.sizes)) words stands))
+      goes_aside 17 high (omega only) (is_umulh 17 0 (number r) (omega only (number-lt r)))
+        (refl, refl) refl (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands.
+          let next = aside 17 high now in
+          on (
+            goes_setting Rax (wrap (a * b))
+              (wrap (0 + reg next.registers 0 * reg next.registers (number r)))
+              (is_mul 0 0 (number r) (omega only (number-lt r))) (refl, refl) refl
+              (multiplied (reads_register Rax refl stands) (reads_register r (is_no_hole r) stands))
+              (omega only (site.ends, site.sizes)) words stands
+              λ words stands. on (
+                last_sets (Mul r) 0 s (set_register Rax (wrap (a * b)) s) _ Rdx (a * b / 2 ^ 64)
+                  (bit_or 0 (high % 2 ^ 64)) tt (refl, refl)
+                  (λ after it.
+                    forgets_flags (subst (λ core. Stands no_hole core to after) (swaps _ _ s) it))
+                  (is_orr 2 31 17 (omega only)) (refl, refl) refl
+                  (rw (zero-bit_or (high % 2 ^ 64), high_is) (small_again high_is))
+                  (omega only (site.ends, site.sizes)) words stands))
 
   pub does_divide : (r : Register) (pc to : ℕ) (s : Core) (now : Cpu Registers)
       → Site image readable writable (Idiv r) pc to s now
@@ -470,36 +499,44 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
   does_divide r pc to s now site =
       let a = s.register Rax in
       let b = s.register r in
-      let fits : (a < 2 ^ 64) × (b < 2 ^ 64) = (register-lt Rax site.stands, register-lt r site.stands) in
+      let fits : (a < 2 ^ 64) × (b < 2 ^ 64) =
+        (register-lt Rax site.stands, register-lt r site.stands) in
       let all = divides a b fits site.can_execute.1 in
       let quotient = signed_quotient (reg now.registers 0) (reg now.registers (number r)) in
       let quotient_is : quotient ≡ Small.signed_div a b =
         rw (reads_register Rax refl site.stands, reads_register r (is_no_hole r) site.stands)
           all.0 in
       let small : Small.signed_div a b < 2 ^ 64 = all.1 in
-      goes_aside 17 quotient (omega only) (is_sdiv 17 0 (number r) (omega only (number-lt r))) (refl, refl) refl
-        (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        let next = aside 17 quotient now in
-        on (goes_setting Rdx (Small.signed_rem a b)
-          (wrap (reg next.registers 0 + (2 ^ 64 - wrap (quotient % 2 ^ 64 * reg next.registers (number r)))))
-          (is_msub 2 17 (number r) (omega only (number-lt r))) (refl, refl) refl
-          (subtracted (reads_register Rax refl stands) quotient_is (reads_register r (is_no_hole r) stands)
-            ∙ all.2)
-          (omega only (site.ends, site.sizes)) words stands λ words stands.
-          on (last_sets (Idiv r) 0 s (set_register Rdx (Small.signed_rem a b) s) _ Rax (Small.signed_div a b)
-            (bit_or 0 (quotient % 2 ^ 64)) tt (refl, refl) (λ _. forgets_flags)
-            (is_orr 0 31 17 (omega only)) (refl, refl) refl
-            (rw (zero-bit_or (quotient % 2 ^ 64), quotient_is) (omega only small))
-            (omega only (site.ends, site.sizes)) words stands))
+      goes_aside 17 quotient (omega only) (is_sdiv 17 0 (number r) (omega only (number-lt r)))
+        (refl, refl) refl (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands.
+          let next = aside 17 quotient now in
+          on (
+            goes_setting Rdx (Small.signed_rem a b)
+              (wrap (
+                reg next.registers 0
+                + (2 ^ 64 - wrap (quotient % 2 ^ 64 * reg next.registers (number r)))))
+              (is_msub 2 17 (number r) (omega only (number-lt r))) (refl, refl) refl
+              (subtracted (reads_register Rax refl stands) quotient_is
+                  (reads_register r (is_no_hole r) stands)
+                ∙ all.2)
+              (omega only (site.ends, site.sizes)) words stands
+              λ words stands. on (
+                last_sets (Idiv r) 0 s (set_register Rdx (Small.signed_rem a b) s) _ Rax
+                  (Small.signed_div a b) (bit_or 0 (quotient % 2 ^ 64)) tt (refl, refl)
+                  (λ _. forgets_flags) (is_orr 0 31 17 (omega only)) (refl, refl) refl
+                  (rw (zero-bit_or (quotient % 2 ^ 64), quotient_is) (omega only small))
+                  (omega only (site.ends, site.sizes)) words stands))
 
   pub does_count_leading : (r from : Register) (pc to : ℕ) (s : Core) (now : Cpu Registers)
       → Site image readable writable (Bits Lzcnt r from) pc to s now
       → Does (Bits Lzcnt r from) to s now
   does_count_leading r from pc to s now site =
       let count = count_leading_zeros 64 (s.register from) in
-      last_sets (Bits Lzcnt r from) count s s _ r count (zeros_above 64 (reg now.registers (number from)))
-        refl (refl, refl) (λ _. forgets_flags) (is_clz (number r) (number from) (omega only (number-lt r, number-lt from)))
-        (refl, refl) refl
+      last_sets (Bits Lzcnt r from) count s s _ r count
+        (zeros_above 64 (reg now.registers (number from))) refl (refl, refl) (λ _. forgets_flags)
+        (is_clz (number r) (number from) (omega only (number-lt r, number-lt from))) (refl, refl)
+        refl
         (rw (reads_register from (is_no_hole from) site.stands)
           (counted (s.register from) (register-lt from site.stands)))
         (omega only (site.ends, site.sizes)) site.words site.stands
@@ -512,12 +549,15 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       let turned = reversed 64 (reg now.registers (number from)) in
       let turned_is : turned % 2 ^ 64 ≡ reversed 64 word =
         rw (reads_register from (is_no_hole from) site.stands) (omega only (reversed-lt 64 word)) in
-      goes_aside 17 turned (omega only) (is_rbit 17 (number from) (omega only (number-lt from))) (refl, refl) refl
-        (omega only (site.ends, site.sizes)) site.words site.stands λ words stands.
-        on (last_sets (Bits Tzcnt r from) (count_trailing_zeros 64 word) s s _ r (count_trailing_zeros 64 word)
-          (zeros_above 64 (turned % 2 ^ 64)) refl (refl, refl) (λ _. forgets_flags)
-          (is_clz (number r) 17 (omega only (number-lt r))) (refl, refl) refl
-          (rw turned_is (
-            ap (◌% 2 ^ 64) (leading 64 (reversed 64 word) (reversed-lt 64 word)) ∙ counted_small (reversed 64 word)
-            ∙ sym (leading 64 (reversed 64 word) (reversed-lt 64 word)) ∙ trailing 64 word))
-          (omega only (site.ends, site.sizes)) words stands)
+      goes_aside 17 turned (omega only) (is_rbit 17 (number from) (omega only (number-lt from)))
+        (refl, refl) refl (omega only (site.ends, site.sizes)) site.words site.stands
+        λ words stands. on (
+          last_sets (Bits Tzcnt r from) (count_trailing_zeros 64 word) s s _ r
+            (count_trailing_zeros 64 word) (zeros_above 64 (turned % 2 ^ 64)) refl (refl, refl)
+            (λ _. forgets_flags) (is_clz (number r) 17 (omega only (number-lt r))) (refl, refl) refl
+            (rw turned_is (
+              ap (◌% 2 ^ 64) (leading 64 (reversed 64 word) (reversed-lt 64 word))
+              ∙ counted_small (reversed 64 word)
+              ∙ sym (leading 64 (reversed 64 word) (reversed-lt 64 word))
+              ∙ trailing 64 word))
+            (omega only (site.ends, site.sizes)) words stands)

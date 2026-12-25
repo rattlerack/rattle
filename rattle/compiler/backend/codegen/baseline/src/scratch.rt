@@ -3,7 +3,7 @@
 
 //! Buffers that are reused from one function to the next.
 
-ghost { from Rattle.assembler.specs.Assembler use empty };
+ghost { from Rattle.assembler.specs.Assembler use empty_for };
 
 use crate::frame::Home;
 use crate::scopes::Scopes;
@@ -45,21 +45,25 @@ impl Scratch {
         }
     }
 
-    /// Empty buffers, which `put_back` keeps for next time.
-    pub(crate) fn take(&mut self) -> Buffers
-        ensures { (result.body ≡ empty) × (result.prologue ≡ empty) × (result.scopes ≡ ([], [])) }
+    /// Empty buffers for this processor's code, which `put_back` keeps for next time.
+    pub(crate) fn take(&mut self, processor: Processor) -> Buffers
+        ensures {
+          (result.body ≡ empty_for processor)
+          × (result.prologue ≡ empty_for processor)
+          × (result.scopes ≡ ([], []))
+        }
     {
         let Some(mut buffers) = self.buffers.take() else {
             return Buffers {
-                body: Assembler::new(),
-                prologue: Assembler::new(),
+                body: Assembler::for_processor(processor),
+                prologue: Assembler::for_processor(processor),
                 homes: Vec::new(),
                 scopes: Scopes::new(),
             };
         };
 
-        buffers.body.clear(Processor::X86_64);
-        buffers.prologue.clear(Processor::X86_64);
+        buffers.body.clear(processor);
+        buffers.prologue.clear(processor);
         buffers.homes.clear();
         buffers.scopes.clear();
         buffers

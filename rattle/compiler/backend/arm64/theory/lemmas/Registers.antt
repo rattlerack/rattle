@@ -15,17 +15,17 @@ from Rattle.arm64_theory.specs.Lemmas.Decoding use
 from Rattle.arm64_theory.specs.Lemmas.Operands use
     immediate_is, moves_on, run_constant, run_source, scratch_isn't_ours
 from Rattle.arm64_theory.specs.Lemmas.Steps use
-    Goes, HasWords, Stands, ends, fills, first_step, forgets_flags, is_no_hole, no_hole, on, opens, reads_register,
-    register-lt, shows, then, word_at, writes_aside
+    Goes, HasWords, Stands, ends, fills, first_step, forgets_flags, is_no_hole, no_hole, on, opens,
+    reads_register, register-lt, shows, then, word_at, writes_aside
 from Rattle.assembler.specs.Arm64 use
     condition_code, constant_words, last_bit, source_words, words_of
 from Rattle.assembler.specs.Encoding use InRange, IsI32, SourceInRange, number, sign_extended
 use Rattle.assembler.specs.Follows
 from Rattle.assembler.specs.Follows use Allows, HasExecuted, Runs
 from Rattle.assembler.specs.Instructions use
-    Add, Address, Alu, AluOp, And, Bits16, Bits32, Bits64, Bits8, Cmov, Cmp, Condition, Equal, Imm, Imul,
-    Instruction, Lea, Mem, Mov, MovAbs, Or, Rcx, Reg, Register, Sar, Shift, ShiftOp, Shl, Shr, SignExtend,
-    Source, Sub, Width, Xor, ZeroExtend
+    Add, Address, Alu, AluOp, And, Bits16, Bits32, Bits64, Bits8, Cmov, Cmp, Condition, Equal, Imm,
+    Imul, Instruction, Lea, Mem, Mov, MovAbs, Or, Rcx, Reg, Register, Sar, Shift, ShiftOp, Shl, Shr,
+    SignExtend, Source, Sub, Width, Xor, ZeroExtend
 from Rattle.assembler.specs.Loaded use sign_extend
 use Rattle.assembler.specs.Machine as Small
 from Rattle.assembler.specs.Machine use
@@ -61,9 +61,8 @@ signs Bits64 n = grind_qf only
 pub is_fitting : {m n : ℕ} → m ≤ n → n < 2 ^ 64 → m % 2 ^ 64 ≡ m
 is_fitting is_less fits = omega only (is_less, fits)
 
-pub shifts_sign : (a amount : ℕ)
-    → a < 2 ^ 64
-    → Execute.shifted asrv a amount % 2 ^ 64 ≡ Small.signed_shr a amount
+pub shifts_sign :
+    (a amount : ℕ) → a < 2 ^ 64 → Execute.shifted asrv a amount % 2 ^ 64 ≡ Small.signed_shr a amount
 unfolding Small.signed_shr
 shifts_sign a amount fits =
     grind_qf only (fits, div-le_self a (2 ^ amount), div-le_self (2 ^ 64 - 1 - a) (2 ^ amount))
@@ -73,8 +72,7 @@ code-lt Equal = omega
 code-lt _ = omega
 
 -- An operation on registers, in one word, that gives a register of ours a new value.
-pub sets : {pc to : ℕ} {s : Core} {now : Cpu Registers}
-    (r : Register) (word value : ℕ)
+pub sets : {pc to : ℕ} {s : Core} {now : Cpu Registers} (r : Register) (word value : ℕ)
     → to ≡ pc + 4
     → to < 2 ^ 47
     → value % 2 ^ 64 ≡ word
@@ -84,11 +82,11 @@ pub sets : {pc to : ℕ} {s : Core} {now : Cpu Registers}
       bytes = now.bytes;
     })
 sets {pc} {s} {now} r word value is_end is_low same old =
-    let moved = moves_on (number r) value (λ _ is_other. is_other) (omega only (is_end, is_low))
-      (opens (number r) old) in
-    subst⁻¹
-      (λ at. Stands no_hole (set_register r word s) at _)
-      is_end (fills r word (written ∙ same) moved)
+    let moved =
+      moves_on (number r) value (λ _ is_other. is_other) (omega only (is_end, is_low))
+        (opens (number r) old) in
+    subst⁻¹ (λ at. Stands no_hole (set_register r word s) at _) is_end
+      (fills r word (written ∙ same) moved)
   where
     written : (with_reg (number r) value now.registers).x (number r) % 2 ^ 64 ≡ value % 2 ^ 64
     written = grind_qf only
@@ -103,8 +101,11 @@ abbrev pub written_core : (keeps : Bool) → Register → (word : ℕ) → Core 
 written_core true r word s = set_register r word s
 written_core false r word s = Small.compute r word s
 
-abbrev pub DoesIn : Image → (readable writable : (address : ℕ) → Bool)
-    → (i : Instruction) (to : ℕ) (s : Core) → Cpu Registers → Type 0
+abbrev pub DoesIn :
+    Image
+    → (readable writable : (address : ℕ) → Bool) (i : Instruction) (to : ℕ) (s : Core)
+    → Cpu Registers
+    → Type 0
 DoesIn image readable writable i to s =
     Goes image (plain readable writable) (HasExecuted arm64_chip i to s)
 
@@ -117,16 +118,15 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → Small.destination i to s ≡ to
       → Stands no_hole (Small.execute i to 0 s) to after
       → Runs arm64_chip image (plain readable writable) (HasExecuted arm64_chip i to s) after
-  is_done i to s {after} gives goes_on stands =
-      Runs.arrives (0, gives,
-        subst⁻¹
-          (λ pc. Follows.Shows arm64_chip after.registers pc (Small.execute i to 0 s))
-          goes_on (shows stands),
-        stands.bytes)
+  is_done i to s {after} gives goes_on stands = Runs.arrives (0, gives,
+      subst⁻¹ (λ pc. Follows.Shows arm64_chip after.registers pc (Small.execute i to 0 s)) goes_on
+        (shows stands),
+      stands.bytes)
 
   -- One word that sets a register of ours, and perhaps our flags.
-  pub does_one : {i : Instruction} {pc to : ℕ} {s : Core} {now : Cpu Registers} {j : Instr}
-      (keeps : Bool) (r : Register) (word value code : ℕ)
+  pub does_one :
+      {i : Instruction} {pc to : ℕ} {s : Core} {now : Cpu Registers} {j : Instr} (keeps : Bool)
+      (r : Register) (word value code : ℕ)
       → words_of i ≡ [ code ]
       → decode code ≡ some j
       → (is_predictable j ≡ true) × (access_of j now.registers ≡ none)
@@ -136,7 +136,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → (Small.destination i to s ≡ to) × (Small.execute i to 0 s ≡ written_core keeps r word s)
       → Site image readable writable i pc to s now
       → Does i to s now
-  does_one {i} {pc} {to} {s} {now} keeps r word value code is_word means plainly does same gives goes site =
+  does_one {i} {pc} {to} {s} {now} keeps r word value code is_word means plainly does same gives
+        goes site =
       by_words (subst (HasWords image pc) is_word site.words)
     where
       is_end : to ≡ pc + 4
@@ -151,10 +152,12 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       by_words : HasWords image pc [ code ] → Does i to s now
       by_words (then first _) =
           first_step (word_at site.stands.is_at first) (omega only (site.stands.is_at, site.sizes))
-            means plainly.0 (subst⁻¹ (λ it. Allows (plain readable writable) (wanted it)) plainly.1 tt)
-            (subst⁻¹ (Runs arm64_chip image (plain readable writable) (HasExecuted arm64_chip i to s)) does
-              (is_done i to s gives goes.0
-                (subst⁻¹ (λ core. Stands no_hole core to (after_write r value now)) goes.1
+            means plainly.0
+            (subst⁻¹ (λ it. Allows (plain readable writable) (wanted it)) plainly.1 tt)
+            (subst⁻¹
+              (Runs arm64_chip image (plain readable writable) (HasExecuted arm64_chip i to s)) does
+              (is_done i to s gives goes.0 (
+                subst⁻¹ (λ core. Stands no_hole core to (after_write r value now)) goes.1
                   (keeping keeps (sets r word value is_end site.sizes.1 same site.stands)))))
 
   pub does_move : (r from : Register) (pc to : ℕ) (s : Core) (now : Cpu Registers)
@@ -162,7 +165,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → Does (Mov r (Reg from)) to s now
   does_move r from pc to s now site =
       does_one true r (s.register from) (bit_or 0 (reg now.registers (number from))) _ refl
-        (is_orr (number r) 31 (number from) (omega only (number-lt r, number-lt from))) (refl, refl) refl
+        (is_orr (number r) 31 (number from) (omega only (number-lt r, number-lt from))) (refl, refl)
+        refl
         (rw (zero-bit_or (reg now.registers (number from)),
             reads_register from (is_no_hole from) site.stands)
           (omega only (register-lt from site.stands)))
@@ -172,12 +176,14 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       → Site image readable writable (ZeroExtend r w) pc to s now
       → Does (ZeroExtend r w) to s now
   does_zero_extend r w pc to s now site =
-      does_one true r (s.register r % 2 ^ bit_count w) (reg now.registers (number r) % 2 ^ (last_bit w + 1)) _
-        refl (is_ubfm w (number r) (omega only (number-lt r))) (refl, refl) refl (value w) tt (refl, refl)
-        site
+      does_one true r (s.register r % 2 ^ bit_count w)
+        (reg now.registers (number r) % 2 ^ (last_bit w + 1)) _ refl
+        (is_ubfm w (number r) (omega only (number-lt r))) (refl, refl) refl (value w) tt
+        (refl, refl) site
     where
       value : (w : Width)
-          → reg now.registers (number r) % 2 ^ (last_bit w + 1) % 2 ^ 64 ≡ s.register r % 2 ^ bit_count w
+          → reg now.registers (number r) % 2 ^ (last_bit w + 1) % 2 ^ 64
+            ≡ s.register r % 2 ^ bit_count w
       value Bits8 = rw (reads_register r (is_no_hole r) site.stands) (omega only)
       value Bits16 = rw (reads_register r (is_no_hole r) site.stands) (omega only)
       value Bits32 = rw (reads_register r (is_no_hole r) site.stands) (omega only)
@@ -190,7 +196,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
       does_one true r (sign_extend (bit_count w) (s.register r))
         (signed (last_bit w + 1) (reg now.registers (number r))) _ refl
         (is_sbfm w (number r) (omega only (number-lt r))) (refl, refl) refl
-        (rw (reads_register r (is_no_hole r) site.stands) (signs w (s.register r))) tt (refl, refl) site
+        (rw (reads_register r (is_no_hole r) site.stands) (signs w (s.register r))) tt (refl, refl)
+        site
 
   pub does_shift : (op : ShiftOp) (r : Register) (pc to : ℕ) (s : Core) (now : Cpu Registers)
       → Site image readable writable (Shift op r) pc to s now
@@ -200,13 +207,16 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
         (Execute.shifted lslv (reg now.registers (number r)) (reg now.registers 1 % 64)) _ refl
         (is_shift (number r) (number r) 1 (omega only (number-lt r))).0 (refl, refl) refl
         (rw (reads_register r (is_no_hole r) site.stands, reads_register Rcx refl site.stands)
-          (omega only)) tt (refl, refl) site
+          (omega only))
+        tt (refl, refl) site
   does_shift Shr r pc to s now site =
       does_one false r (s.register r / 2 ^ (s.register Rcx % 64))
         (Execute.shifted lsrv (reg now.registers (number r)) (reg now.registers 1 % 64)) _ refl
         (is_shift (number r) (number r) 1 (omega only (number-lt r))).1 (refl, refl) refl
         (rw (reads_register r (is_no_hole r) site.stands, reads_register Rcx refl site.stands)
-          (is_fitting (div-le_self (s.register r) (2 ^ (s.register Rcx % 64))) (register-lt r site.stands))) tt (refl, refl) site
+          (is_fitting (div-le_self (s.register r) (2 ^ (s.register Rcx % 64)))
+            (register-lt r site.stands)))
+        tt (refl, refl) site
   does_shift Sar r pc to s now site =
       does_one false r (Small.signed_shr (s.register r) (s.register Rcx % 64))
         (Execute.shifted asrv (reg now.registers (number r)) (reg now.registers 1 % 64)) _ refl
@@ -221,7 +231,8 @@ mod _ {image : Image} {readable writable : (address : ℕ) → Bool} where
   does_choose c r from pc to s now site =
       does_one true r (cond (test c s.flags) (s.register from) (s.register r)) _ _ refl
         (is_csel (number r) (number from) (number r) (omega only (number-lt r, number-lt from))
-          (condition_code c) (code-lt c)) (refl, refl) refl
+          (condition_code c) (code-lt c))
+        (refl, refl) refl
         (rw (site.stands.flags c site.can_execute, reads_register r (is_no_hole r) site.stands,
             reads_register from (is_no_hole from) site.stands)
           (chosen (test c s.flags) (register-lt from site.stands) (register-lt r site.stands)))

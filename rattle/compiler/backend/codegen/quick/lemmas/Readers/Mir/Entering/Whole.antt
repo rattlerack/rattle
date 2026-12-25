@@ -572,8 +572,8 @@ mod _ {declared entered tabled last : Reader} {id : Mir.FunctionId}
       record {
         suits = suits;
         is_lowered =
-            λ placement placed linked host constants is_linked _ site start is_callee is_first_way
-                starts.
+            λ placement placed linked host constants _ is_linked _ site start is_callee
+                is_first_way starts.
               let own : IsLinked host declared _ _ f = record {
                 is_linked = is_linked;
                 inputs = (refl, refl);

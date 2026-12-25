@@ -36,7 +36,8 @@ joined first second = (with_code (draft X86_64 first.bytes first.relocations [] 
 
 mod _ (first second : Code) (first_whole : IsWhole first) (second_whole : IsWhole second) where
   pub joined_is_whole : IsWhole (joined first second)
-  joined_is_whole = (valid_with_code second (is_valid first first_whole) second_whole (omega only)).relocations
+  joined_is_whole =
+      (valid_with_code second (is_valid first first_whole) second_whole (omega only)).relocations
 
   pub joined_is_join :
       length (joined first second).bytes < 2 ^ 31 → IsJoinOf first second (joined first second)

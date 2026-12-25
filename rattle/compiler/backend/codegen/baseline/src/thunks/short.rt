@@ -4,7 +4,7 @@
 //! A thunk that moves the words from register to register. It jumps to its function, or calls it if
 //! the result has to be converted.
 
-ghost { from Rattle.assembler.specs.Assembler use Appends, IsValid, Meets };
+ghost { from Rattle.assembler.specs.Assembler use Appends, IsValid, MeetsOn };
 ghost { from Rattle.assembler.specs.Labels use Settles };
 ghost { from Rattle.mir.specs.Meaning use ty_of };
 ghost { from Rattle.x64_backend.specs.Meaning use passing_from };
@@ -34,7 +34,7 @@ use assembler::Source::{Mem, Reg};
 use base::ItemId;
 use layout::Layouts;
 use mir::Function;
-use object::{Code, Symbol};
+use object::{Code, Processor, Symbol};
 
 const WORD_REGISTERS: u32 = 6;
 
@@ -53,13 +53,14 @@ pub fn thunk(
     id: ItemId,
     function: &Function<'_>,
     layouts: &Layouts<'_>,
+    processor: Processor,
     scratch: &mut Scratch,
 ) -> Option<Code>
     requires { HasFewParameters function.now }
     ensures has_bytes { IfSome result λ it. 0 < length it.bytes }
     ensures meets {
         IfSome result λ it.
-          (plan : Plan) → Meets it (spec.ShortThunk (plan_of plan function.now layouts.now) id)
+          (plan : Plan) → MeetsOn processor it (spec.ShortThunk (plan_of plan function.now layouts.now) id)
     }
 {
     if !layouts.terms_have_values() || !needs_no_table(returning(function, layouts)) {
@@ -75,7 +76,7 @@ pub fn thunk(
         prologue,
         homes,
         scopes,
-    } = scratch.take();
+    } = scratch.take(processor);
     write(&mut body, id, function, layouts, &moves);
     let Ok(code) = body.finish() else {
         return None;

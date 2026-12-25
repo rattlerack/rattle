@@ -4,7 +4,7 @@
 //! The routines that copy, fill and compare `rdx` bytes at `rdi`. They change only `rax`, `rcx`,
 //! `rdx`, `rsi`, `rdi` and vector registers.
 
-ghost { from Rattle.assembler.specs.Assembler use Appends, Meets };
+ghost { from Rattle.assembler.specs.Assembler use Appends, MeetsOn };
 ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
 ghost { from Rattle.assembler.specs.Machine use byte_count };
 ghost { from Rattle.x64_backend.specs.Routines use piece_of, way_of };
@@ -18,7 +18,7 @@ use assembler::{
     Address, AluOp, Assembler, BitsOp, Condition, Instruction, Label, RelativeOp, ShiftOp, Width,
     Xmm,
 };
-use object::Code;
+use object::{Code, Processor};
 
 #[derive(Clone, Copy)]
 pub enum Way {
@@ -36,10 +36,10 @@ pub enum Piece {
 
 /// The code of `Runtime::Copy`, which copies from `rsi`. It goes downward if the destination starts
 /// inside the source.
-pub fn copy_routine() -> Code
-    ensures { Meets result spec.CopyRoutine }
+pub fn copy_routine(processor: Processor) -> Code
+    ensures { MeetsOn processor result spec.CopyRoutine }
 {
-    let mut asm = Assembler::new();
+    let mut asm = Assembler::for_processor(processor);
     let down = asm.new_label();
     let to_down = down.label();
 
@@ -59,10 +59,10 @@ pub fn copy_routine() -> Code
 }
 
 /// The code of `Runtime::Fill`. The byte is in `rsi`.
-pub fn fill_routine() -> Code
-    ensures { Meets result spec.FillRoutine }
+pub fn fill_routine(processor: Processor) -> Code
+    ensures { MeetsOn processor result spec.FillRoutine }
 {
-    let mut asm = Assembler::new();
+    let mut asm = Assembler::for_processor(processor);
 
     asm.emit(MovAbs(Rax, 0x0101_0101_0101_0101));
     asm.emit(Imul(Rax, Reg(Rsi)));
@@ -73,10 +73,10 @@ pub fn fill_routine() -> Code
 
 /// The code of `Runtime::Compare`, which compares with the bytes at `rsi`. What differs is compared
 /// again in smaller parts.
-pub fn compare_routine() -> Code
-    ensures { Meets result spec.CompareRoutine }
+pub fn compare_routine(processor: Processor) -> Code
+    ensures { MeetsOn processor result spec.CompareRoutine }
 {
-    let mut asm = Assembler::new();
+    let mut asm = Assembler::for_processor(processor);
     let blocks = asm.new_label();
     let to_blocks = blocks.label();
     let words = asm.new_label();
