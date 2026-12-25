@@ -24,7 +24,7 @@ const SIGPIPE: i32 = 13;
 const IGNORE: i32 = 1;
 
 /// It ends the process as an overflow if there is no room for a stack.
-pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) -> Code {
+pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) -> Option<Code> {
     let mut asm = Assembler::for_processor(Processor::Aarch64);
 
     // `main` has the number of arguments, their list and the environment's in X0, X1 and X2. Then `rbx` points a word
@@ -35,7 +35,7 @@ pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills)
     inputs::copy_measured_strings(&mut asm);
     inputs::record_bounds(&mut asm);
     run_program(&mut asm, main, stack, tables, reserve, fills);
-    asm.finish().unwrap()
+    asm.finish().ok()
 }
 
 fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) {

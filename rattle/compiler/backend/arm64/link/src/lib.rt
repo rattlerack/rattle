@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![targets("x86_64-linux")]
+#![never_panics]
 
 //! Links a program for macOS on arm64.
 //!
@@ -53,14 +54,14 @@ pub fn link(
         objects.push(stubs(&foreign.names)?);
     }
     let [text, variables, _] = bounds(&objects, pool)?;
-    if variables - text >= FARTHEST_CALL {
+    if variables.saturating_sub(text) >= FARTHEST_CALL {
         objects = objects.into_iter().map(|it| with_stubs(it)).collect();
     }
 
     let [text, variables, end] = bounds(&objects, pool)?;
     let before_text = missing(text);
-    let before_variables = missing(variables + before_text);
-    let before_end = missing(end + before_text + before_variables);
+    let before_variables = missing(variables.wrapping_add(before_text));
+    let before_end = missing(end.wrapping_add(before_text).wrapping_add(before_variables));
     objects.push(filler(before_text, before_variables, before_end));
 
     let program = match link::link(&objects, pool) {
@@ -114,7 +115,7 @@ fn unused(symbol: Symbol, contents: Contents) -> Definition {
 fn stubs(names: &[&str]) -> Result<Object, Error> {
     let mut stubs = Vec::new();
     for (index, name) in names.iter().enumerate() {
-        let slot = arm64_runtime::IMPORTS.len() + index;
+        let slot = arm64_runtime::IMPORTS.len().saturating_add(index);
         if slot >= 4096 {
             return Err(Error::TooLarge);
         }

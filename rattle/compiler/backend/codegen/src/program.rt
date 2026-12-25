@@ -118,6 +118,7 @@ pub(crate) fn link_calling(
 
 /// Like [`link_program`], for macOS on arm64, which may call these foreign functions. `name` is the
 /// program's, for its signature.
+#[never_panics]
 pub fn link_for_macos(
     mut objects: Vec<Object>,
     main_crate: &str,
@@ -131,7 +132,10 @@ pub fn link_for_macos(
     let reserve = tables::stack_reserve();
     let calls = system_calls::in_objects(&objects, pool);
     let main = declare_main(main_crate);
-    objects.push(arm64_runtime::object(main, &calls, &fills, config, reserve));
+    let Some(runtime) = arm64_runtime::object(main, &calls, &fills, config, reserve) else {
+        return Err(BuildError::MacosLink(arm64_link::Error::TooLarge));
+    };
+    objects.push(runtime);
     objects.push(tables::object(Processor::Aarch64, limits));
     objects.push(byte_routines(Processor::Aarch64));
     arm64_link::link(objects, name, foreign, pool).map_err(|error| BuildError::MacosLink(error))

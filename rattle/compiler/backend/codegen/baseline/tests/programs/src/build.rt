@@ -113,7 +113,8 @@ pub fn macos_executable(program: &Program) -> Result<Vec<u8>, Unbuilt> {
             &runtime::Fills::new(),
             RuntimeConfig::new(reserve as u64),
             reserve
-        ),
+        )
+        .expect("the start is short"),
         tables::object(Processor::Aarch64, CompilationConfig::default()),
         byte_routines(Processor::Aarch64),
         code,

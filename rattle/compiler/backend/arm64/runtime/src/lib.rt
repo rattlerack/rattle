@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #![targets("x86_64-linux")]
+#![never_panics]
 
 //! The runtime over macOS's library, on arm64. It gives a program what Linux's gives: the same symbols, with the same
 //! meaning for the code that calls them. No theorem covers it yet.
@@ -25,17 +26,18 @@ use runtime::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_byte
 
 const STANDARD_ERROR: i32 = 2;
 
-/// An object that calls `main` and exits with its result, as [`runtime::object`] does for Linux.
+/// An object that calls `main` and exits with its result, as [`runtime::object`] does for Linux. There is none if its
+/// start would be too long.
 pub fn object(
     main: Declaration,
     calls: &Calls,
     fills: &Fills,
     defaults: RuntimeConfig,
     reserve: u32,
-) -> Object {
+) -> Option<Object> {
     let (stack, tables) = (defaults.stack_size(), table_bytes(defaults.table_space()));
     let reserve = reserve as i32;
-    let start = start::start(main.symbol(), stack, tables, reserve, fills);
+    let start = start::start(main.symbol(), stack, tables, reserve, fills)?;
     let mut definitions = vec![
         routine(Runtime::Start, "_start", start),
         routine(Runtime::Overflow, "_overflow", breakpoint()),
@@ -60,7 +62,7 @@ pub fn object(
             definitions.push(system_call(name, *slot, *fixed, *answer));
         }
     }
-    Object::new(definitions, imports(main, fills))
+    Some(Object::new(definitions, imports(main, fills)))
 }
 
 /// The calls that a program may make: those of macOS's functions, its exit, and a panic's report.

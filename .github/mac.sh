@@ -34,4 +34,5 @@ for crate; do
   else echo "FAILED $crate"; status=1; fi
   if [ "$crate" = compiler/cli/rattle ]; then source_step "$compiler" "$folder" compiler/antt shims; cp "$folder/antt.shims" "$output"; fi
 done
+(cd build/mac && find . -type f | LC_ALL=C sort | xargs sha256sum) > "$output/digests"
 exit $status
