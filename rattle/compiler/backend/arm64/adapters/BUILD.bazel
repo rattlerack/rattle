@@ -15,6 +15,7 @@ rattle_library(
         "//compiler/backend/object",
         "//compiler/base",
         "//compiler/encoding",
+        "//compiler/lemmas/goals:goal_lemmas",
         "//compiler/limits",
         "//compiler/mir",
         "//library/std",
