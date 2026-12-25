@@ -116,8 +116,8 @@ mod _ (plan : Plan) (variables : List Ty) (body : Body)
       → IsThunkFor X86_64 thunk id other
   still_thunk _ None _ (alike, result, have_values) =
       (same_alike plan.f.parameters alike, result, have_values)
-  still_thunk id (Some (_, false)) _ meets = λ image base is_loaded.
-      let it = meets image base is_loaded in
+  still_thunk id (Some (_, false)) _ meets = λ image base same is_loaded.
+      let it = meets image base same is_loaded in
       record {
         offset = it.offset;
         has_label = it.has_label;
