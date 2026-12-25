@@ -1,6 +1,0 @@
--- Copyright 2026 RattleRack contributors
--- SPDX-License-Identifier: Apache-2.0
-
--- The platform that a build for macOS on arm64 is for, with the names of `linux/platform`.
-
-pub mod Target

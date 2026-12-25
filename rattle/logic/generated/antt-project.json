@@ -12,7 +12,7 @@
     "RattleMachine": "../semantics/machine",
     "RattleOwnership": "../ownership",
     "RattleSpecs": "../specs",
-    "RattleSystem": "../linux/system",
+    "RattleSystem": "../system",
     "RattleTriples": "../triples",
     "native": "../../antt/lib/native",
     "std": "../../antt/lib"

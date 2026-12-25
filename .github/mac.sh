@@ -5,7 +5,7 @@ set -euo pipefail
 compiler=$1 output=$2; shift 2
 cp -a . ../for-mac; cd ../for-mac
 source bootstrap/steps.sh
-lay_over macos
+lay_over macos library compiler logic bazel
 # The compiler that builds the new one doesn't know the second target yet, so the sources can't name it.
 python3 - <<'P'
 import os

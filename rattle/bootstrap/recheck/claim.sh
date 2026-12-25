@@ -10,7 +10,8 @@ shopt -s inherit_errexit
 here=$(dirname "$(realpath "$0")") root=$(realpath "$here/../..") out=$(realpath "$2")
 export LC_ALL=C
 
-libraries=$(find -L "$root"/{logic,compiler,antt/lib,antt/port} -name antt-project.json -not -path '*/tests/*' |
+libraries=$(find -L "$root"/{logic,compiler,antt/lib,antt/port} -name antt-project.json -not -path '*/tests/*' \
+    -not -path "$root/logic/*/macos/*" |
   while read -r file; do
     printf '"%s": "%s",\n' "$(grep -om1 '"name": *"[^"]*' "$file" | sed 's/.*"//')" "${file%/*}"
   done)

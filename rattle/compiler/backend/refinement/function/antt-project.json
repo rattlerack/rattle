@@ -8,7 +8,7 @@
     "RattleLanguage": "../../../../logic/semantics/language",
     "RattleMachine": "../../../../logic/semantics/machine",
     "RattleMemory": "../../../../logic/semantics/memory",
-    "RattlePlatform": "../../../../logic/linux/platform",
+    "RattlePlatform": "../../../../logic/platform",
     "RattleTrees": "../../../../logic/semantics/trees",
     "native": "../../../../antt/lib/native",
     "std": "../../../../antt/lib"

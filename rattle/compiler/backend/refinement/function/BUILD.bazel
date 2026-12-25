@@ -7,7 +7,7 @@ antt_library(
     name = "function",
     deps = [
         "//compiler/backend/refinement/instances",
-        "//logic/linux/platform",
+        "//logic/platform",
         "//logic/semantics/denotation",
         "//logic/semantics/ieee",
         "//logic/semantics/integers",

@@ -25,6 +25,11 @@ on:
       mac_runner:
         description: The machine for that
         default: macos-15
+      mac_proofs:
+        description: A JSON list, with Bazel's names of what to prove for macOS in each job
+        default: '[]'
+      prover_run:
+        description: The run whose prover for macOS to use, or nothing to build one
 
 permissions:
   contents: read
@@ -73,6 +78,104 @@ jobs:
         if: always()
         with:
           name: log-${{ strategy.job-index }}
+          path: tests.log
+
+  # A compiler that runs here and proves for macOS. It has macOS's files in the compiler and the logic, and Linux's
+  # library, since it is a program for Linux.
+  mac-prover:
+    if: ${{ inputs.mac_proofs != '[]' && inputs.prover_run == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILT_RUN: ${{ inputs.built_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "$BUILT_RUN" -R "$GITHUB_REPOSITORY" -n built-from -D built && sha256sum built/* && chmod +x built/*
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Build it
+        working-directory: src/rattle
+        run: |
+          {
+            source bootstrap/steps.sh
+            lay_over macos compiler logic bazel
+            take_antt ../../built/antt
+            generate_sources
+            mkdir -p build/stage2 ../../prover
+            date -u
+            optimize "$PWD/../../built/rattle" build/stage2
+            date -u
+            source_step "$PWD/../../built/rattle" build/stage2 compiler/antt shims
+            step "$PWD/../../built/rattle" build/stage2 rattle imports build/stage2/*.object
+            build_image
+            date -u
+            link "$PWD/../../built/rattle" build/stage2 rattle --image $image
+            install build/stage2/rattle ../../built/antt ../../prover
+            sha256sum ../../prover/*
+          } 2>&1 | tee ../../tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac-prover
+          path: tests.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-prover
+          path: prover
+          if-no-files-found: error
+
+  mac-proofs:
+    needs: mac-prover
+    if: ${{ !cancelled() && inputs.mac_proofs != '[]' && (needs.mac-prover.result == 'success' || inputs.prover_run != '') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: ${{ fromJSON(inputs.mac_proofs) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 290
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PROVER_RUN: ${{ inputs.prover_run || github.run_id }}
+      TESTS: ${{ matrix.tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "$PROVER_RUN" -R "$GITHUB_REPOSITORY" -n mac-prover -D built && sha256sum built/*
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Prove
+        working-directory: src/rattle
+        run: |
+          (source bootstrap/steps.sh; lay_over macos library logic bazel)
+          mkdir -p tests/for_macos
+          {
+            echo 'load("//tests:defs.bzl", "theorem_test")'
+            for it in core access os heap global alloc std; do
+              echo "theorem_test(name = \"$it\", crate = \"//library/$it\", size = \"enormous\")"
+            done
+          } > tests/for_macos/BUILD.bazel
+          read -ra tests <<< "$TESTS"
+          (while sleep 5; do free -m | awk '/^Mem/ { print $3 }'; done) > ../../memory &
+          watch=$!
+          status=0
+          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --curses=no \
+            --show_progress_rate_limit=60 --keep_going --build_tests_only=false --test_output=errors -- "${tests[@]}" > ../../tests.log 2>&1 || status=$?
+          kill $watch
+          grep -vE '^\(|^Loading|^Analyzing' ../../tests.log | tail -n 400
+          echo "most memory in use: $(sort -n ../../memory | tail -n 1) MB"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac-${{ strategy.job-index }}
           path: tests.log
 
   program:

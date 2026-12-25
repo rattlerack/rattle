@@ -17,7 +17,7 @@
     "RattleMacosSignatures": "../signatures",
     "RattleMemory": "../../semantics/memory",
     "RattleOwnership": "../../ownership",
-    "RattlePlatform": "../platform",
+    "RattlePlatform": "../../platform",
     "RattleSep": "../../sep",
     "RattleSpecs": "../../specs",
     "RattleStatements": "../../statements",

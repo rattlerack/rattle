@@ -30,12 +30,12 @@ dependencies() {
   sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
 }
 
-# lay_over SYSTEM: puts each crate's own files for that system, which its folder of that name has, in the place of its
-# usual ones. The file `absent` there names those that the system has none of. This changes the sources, so it is for a
-# copy of them.
+# lay_over SYSTEM FOLDER...: below these, puts each folder's own files for that system, which it has in one of that name,
+# in the place of its usual ones. The file `absent` there names those that the system has none of. This changes the
+# sources, so it is for a copy of them.
 lay_over() {
   local folder file
-  find library compiler -type d -name "$1" | while read -r folder; do
+  find "${@:2}" -type d -name "$1" | while read -r folder; do
     [ -e "$folder/../BUILD.bazel" ] || continue
     (cd "$folder" && find . -type f ! -name absent) | while read -r file; do
       mkdir -p "$(dirname "$folder/../$file")"
@@ -156,28 +156,17 @@ write_call_table() {
   done
 }
 
-# Puts the libraries of $TARGET's system in the place of Linux's, in such a list of folders and names.
-of_target() {
-  if [ "${TARGET:-x86_64-linux}" = aarch64-macos ]; then
-    awk '$2 == "RattleSystem" {
-        print "logic/macos/calls RattleMacos"; print "logic/macos/signatures RattleMacosSignatures"
-        print "logic/macos/system RattleSystem"; next }
-      $2 == "RattlePlatform" { print "logic/macos/platform RattlePlatform"; found = 1; next }
-      { print } END { exit !found }'
-  else
-    cat
-  fi
-}
-
 # Lists the libraries of //bazel:stated_logic with their hashes. It fails if it finds none.
 hash_logic() {
   rm -rf build/call-table
   write_call_table build/call-table/src
 
-  sed -En '/name = "(compiler|stated)_logic"/,/^\)/ s|.*"//(.*)": "(.*)",|\1 \2|p' bazel/BUILD.bazel | grep . |
+  awk 'NR == FNR { if (/^TARGETS_CALLS = /) wanted = 1; if (wanted) calls = calls $0 "\n"; if (/}$/) wanted = 0; next }
+      /[|] TARGETS_CALLS [|]/ { printf "%s", calls }
+      { print }' bazel/target.bzl bazel/BUILD.bazel |
+    sed -En '/name = "(compiler|stated)_logic"/,/^\)/ s|.*"//(.*)": "(.*)",|\1 \2|p' | grep . |
     sed 's|^antt:std|antt/lib|; s|^antt:native|antt/lib/native|; s|^antt:reals|antt/lib/reals|; s|^antt:|antt/port/|' |
     sed 's|^logic/linux/table|build/call-table|' |
-    of_target |
     while read -r folder library; do
       files=$(find -L "$folder/src" -name '*.antt' -printf '%P\n' | sort)
       bash bazel/hash_library.sh "$library" "$folder/src" $files

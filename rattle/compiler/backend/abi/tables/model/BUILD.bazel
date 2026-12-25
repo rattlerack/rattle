@@ -7,7 +7,7 @@ antt_library(
     name = "model",
     deps = [
         "//compiler/backend/abi/layout/usable",
-        "//logic/linux/platform",
+        "//logic/platform",
         "//logic/semantics/denotation",
         "//logic/semantics/ieee",
         "//logic/semantics/integers",

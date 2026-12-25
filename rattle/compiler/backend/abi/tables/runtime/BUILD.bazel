@@ -9,7 +9,7 @@ antt_library(
     deps = [
         "//compiler/backend/abi/layout/usable",
         "//compiler/backend/abi/tables/model",
-        "//logic/linux/platform",
+        "//logic/platform",
         "//logic/semantics/denotation",
         "//logic/semantics/ieee",
         "//logic/semantics/integers",
