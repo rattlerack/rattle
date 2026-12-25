@@ -8,6 +8,7 @@ use crate::language::bytes::{number_bytes, read_number};
 use crate::language::integer::Integer;
 use crate::language::value::{Pointer, Provenance};
 use crate::machine::platform::{EFAULT, EINTR, EINVAL, error};
+use crate::machine::system::LAST_CLOCK;
 use crate::machine::world::{Sleeper, World};
 use crate::outcome::{Fault, require};
 
@@ -21,9 +22,6 @@ const START_DATE: u64 = 1 << 30;
 const CLOCK_REALTIME: u64 = 0;
 
 const CLOCK_REALTIME_COARSE: u64 = 5;
-
-/// A program may not name a later one.
-const LAST_CLOCK: u64 = 7;
 
 /// Of a `timespec`, which has the seconds and then the nanoseconds.
 const TIME_SIZE: u64 = 16;

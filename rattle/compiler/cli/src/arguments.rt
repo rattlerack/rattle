@@ -5,7 +5,7 @@
 
 use driver::Tests;
 use limits::{CompilationConfig, EffortConfig};
-use resolve::BuildTarget;
+use resolve::{BuildTarget, THIS_TARGET};
 use runtime::RuntimeConfig;
 
 pub const USAGE: &str = "\
@@ -39,8 +39,8 @@ options:
   --incremental             make build run again for each line of its standard input, redoing only
                             what has changed; it prints `ok` or `failed` after each build
   --watch                   the same, but each time that one of its files changes
-  --target NAME             the processor and the operating system to build for (default and only
-                            one: x86_64-linux); every crate has to support it
+  --target NAME             the processor and the operating system to build for (x86_64-linux, or
+                            aarch64-macos; default: this machine's); every crate has to support it
   --tests                   keep the crate's tests, for the harness to call, and read ForTests.antt
   --if-io-tests INTERFACE   only write an empty file, unless one of the interfaces so given has a
                             test with `io` clauses; this is for those tests' harness
@@ -243,7 +243,7 @@ impl<'a> Arguments<'a> {
         let mut words = words.iter();
         let mut arguments = Arguments {
             step: parse_step(words.next().map_or("", |word| word.as_str()))?,
-            target: BuildTarget::X64Linux,
+            target: THIS_TARGET,
             crate_name: "",
             library_crates: Vec::new(),
             features: Vec::new(),
@@ -473,6 +473,14 @@ impl<'a> Arguments<'a> {
         }
 
         let is_o3 = matches!(self.level(), Level::O3);
+        if let BuildTarget::Arm64Macos = self.target
+            && (is_o3 || self.fuel.is_some() || self.is_incremental)
+        {
+            return Err(String::from(
+                "error: only the baseline generator writes code for `aarch64-macos`, so a build for it takes no \
+                 `-O3`, `--fuel`, `--incremental` or `--watch`",
+            ));
+        }
         if self.is_whole_program && !is_o3 {
             return Err(String::from("error: `--whole-program` needs `-O3`"));
         }
@@ -521,7 +529,11 @@ impl<'a> Arguments<'a> {
     }
 
     pub fn level(&self) -> Level {
-        self.level.unwrap_or(Level::Dev)
+        self.level.unwrap_or(match self.target {
+            BuildTarget::X64Linux => Level::Dev,
+            // The only generator that writes its code.
+            BuildTarget::Arm64Macos => Level::Baseline,
+        })
     }
 
     /// Whether to tell of each function that a pass gave up on. A default build doesn't, and nor
@@ -536,11 +548,10 @@ impl<'a> Arguments<'a> {
             .with_search_depth(self.search_depth, self.limits)
     }
 
-    /// Every step that writes an executable asks for this. The start code that the runtime picks and the file
-    /// that the linker writes are x86-64 Linux's, so another target has to choose its own before it has one here.
+    /// What every step that writes an executable asks of the runtime, which picks the start code of the target's system.
     pub fn runtime(&self) -> RuntimeConfig {
         match self.target {
-            BuildTarget::X64Linux => codegen::runtime_config()
+            BuildTarget::X64Linux | BuildTarget::Arm64Macos => codegen::runtime_config()
                 .with_stack_size(self.stack_size)
                 .with_table_space(self.table_space),
         }

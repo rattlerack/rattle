@@ -409,10 +409,11 @@ fn lay_out(session: &mut Session, foreign: &[ItemId], pool: &Pool) -> Result<(),
     let target = session.target;
     if !session.passes.scope.definitions.targets().contains(&target) {
         let root = ItemId::root(session.name.as_str());
+        let error = Error::of_dependencies(&session.dependencies, target);
         return Err(vec![Diagnostic::new(
             root,
             Span::new(0, 0),
-            Error::UnsupportedTarget(target)
+            error.unwrap_or(Error::UnsupportedTarget(target))
         )]);
     }
 

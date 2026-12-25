@@ -28,7 +28,7 @@ use pool::Pool;
 use prover::{
     Computed, Contracts, Interfaces, Layers, Layouts, Logic, Prover, Selection, Theorem, all_layers,
 };
-use resolve::{BuildTarget, Expansion};
+use resolve::{Expansion, THIS_TARGET};
 use runtime::RuntimeConfig;
 use types::Items;
 
@@ -696,9 +696,12 @@ fn known_logic_of(arguments: &Arguments<'_>) -> Result<(KnownLogic, Vec<Files>),
 fn start(arguments: &Arguments<'_>) -> Result<(Prover, KnownLogic), String>
     panics_only_if { AnttMayPanic }
 {
-    // The prover states every theorem for this target. Another one has to reach it first.
-    match arguments.target {
-        BuildTarget::X64Linux => {}
+    // The prover states every theorem for the target that it runs on.
+    if arguments.target != THIS_TARGET {
+        return Err(format!(
+            "error: a crate is proved for {} on that system alone",
+            arguments.target.name()
+        ));
     }
     base::start_claims();
     if arguments.contracts.len() < arguments.interfaces.len() {

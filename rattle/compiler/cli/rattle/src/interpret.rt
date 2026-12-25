@@ -3,6 +3,7 @@
 
 //! The step that runs a program's MIR.
 
+use crate::calls::system_call_names;
 use base::ItemId;
 use cli::arguments::Arguments;
 use cli::header::Kind;
@@ -56,7 +57,7 @@ pub fn run(arguments: &Arguments<'_>) -> Result<(), String> {
 
     let mut options = Options::new();
     options.has_inputs = true;
-    options.system_calls = runtime::system_call_names();
+    options.system_calls = system_call_names();
     options.limits = arguments.effort();
     options.seed = arguments.seed.unwrap_or(0);
     let run = program.run(main, &[], &options);

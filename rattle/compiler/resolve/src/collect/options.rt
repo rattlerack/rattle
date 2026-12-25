@@ -46,10 +46,10 @@ impl Edition {
         }
     }
 
-    /// The edition fixes these, so a new compiler never makes an old crate claim another target.
+    /// A crate that names no target may be built for each. Whether it is proved there, its proofs for that target say.
     fn default_targets(self) -> Vec<BuildTarget> {
         match self {
-            Edition::Year2026 => vec![BuildTarget::X64Linux],
+            Edition::Year2026 => vec![BuildTarget::X64Linux, BuildTarget::Arm64Macos],
         }
     }
 }
@@ -166,12 +166,14 @@ impl CrateSettings {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BuildTarget {
     X64Linux,
+    Arm64Macos,
 }
 
 impl BuildTarget {
     pub fn named(name: &str) -> Option<BuildTarget> {
         match name {
             "x86_64-linux" => Some(BuildTarget::X64Linux),
+            "aarch64-macos" => Some(BuildTarget::Arm64Macos),
             _ => None,
         }
     }
@@ -179,6 +181,7 @@ impl BuildTarget {
     pub fn name(self) -> &'static str {
         match self {
             BuildTarget::X64Linux => "x86_64-linux",
+            BuildTarget::Arm64Macos => "aarch64-macos",
         }
     }
 
@@ -187,6 +190,10 @@ impl BuildTarget {
             BuildTarget::X64Linux => Platform {
                 processor: Processor::X64,
                 system: System::Linux,
+            },
+            BuildTarget::Arm64Macos => Platform {
+                processor: Processor::Arm64,
+                system: System::Macos,
             },
         }
     }
@@ -340,25 +347,39 @@ fn crate_is_total(root: &File<'_>) -> bool {
     matches!(only_attribute(root, "total"), Ok(Some(mark)) if mark.arguments().is_empty())
 }
 
-/// The targets that a crate supports, in a fixed order. Each of its dependencies has to support them too.
+/// The targets that a crate supports, in a fixed order. Each of its dependencies has to support those that it names. If it
+/// names none, it supports those that all of them do.
 fn targets(
     root: &File<'_>,
     edition: Edition,
     dependencies: &[Interface],
 ) -> Outcome<Vec<BuildTarget>> {
-    let (span, targets) = match only_attribute(root, "targets")? {
-        Some(attribute) => (attribute.name().span(), written_targets(attribute)?),
-        None => (Span::new(0, 0), edition.default_targets()),
+    let Some(attribute) = only_attribute(root, "targets")? else {
+        let mut targets = Vec::new();
+        for target in edition.default_targets() {
+            if all_support(dependencies, target) {
+                targets.push(target);
+            }
+        }
+        return Ok(targets);
     };
 
-    for dependency in dependencies {
-        for target in &targets {
-            if !dependency.targets().contains(target) {
-                return Err((span, Error::DependencyLacksTarget(*target)));
-            }
+    let targets = written_targets(attribute)?;
+    for target in &targets {
+        if !all_support(dependencies, *target) {
+            return Err((attribute.name().span(), Error::DependencyLacksTarget(*target)));
         }
     }
     Ok(targets)
+}
+
+fn all_support(dependencies: &[Interface], target: BuildTarget) -> bool {
+    for dependency in dependencies {
+        if !dependency.targets().contains(&target) {
+            return false;
+        }
+    }
+    true
 }
 
 pub(crate) fn is_option(attribute: Attribute<'_>) -> bool {
@@ -429,6 +450,7 @@ impl Encode for BuildTarget {
     fn encode(&self, out: &mut Encoder) {
         match self {
             BuildTarget::X64Linux => 0u8.encode(out),
+            BuildTarget::Arm64Macos => 1u8.encode(out),
         }
     }
 
@@ -436,6 +458,7 @@ impl Encode for BuildTarget {
     fn decode(input: &mut Decoder<'_>) -> Result<Self, DecodeError> {
         match u8::decode(input)? {
             0 => Ok(BuildTarget::X64Linux),
+            1 => Ok(BuildTarget::Arm64Macos),
             _ => Err(input.error(DecodeErrorKind::InvalidValue)),
         }
     }

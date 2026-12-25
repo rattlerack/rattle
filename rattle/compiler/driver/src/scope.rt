@@ -373,7 +373,9 @@ pub fn resolve_round(
     };
     let (Some(impls), true) = (impls, errors.is_empty()) else {
         return Err(macros::Placer::new(session, &expansions, &definitions).place_all(&in_modules(
-            &modules, &errors,
+            &modules,
+            &session.dependencies,
+            &errors,
         )));
     };
 
@@ -595,10 +597,18 @@ impl Modules {
     }
 }
 
-fn in_modules(modules: &Modules, errors: &[resolve::Diagnostic]) -> Vec<Diagnostic> {
+fn in_modules(
+    modules: &Modules,
+    dependencies: &[Interface],
+    errors: &[resolve::Diagnostic],
+) -> Vec<Diagnostic> {
     let mut located = Vec::new();
     for it in errors {
-        located.push(modules.diagnostic(it.source, it.span, Error::Resolve(it.error)));
+        let named = match it.error {
+            resolve::Error::DependencyLacksTarget(target) => Error::of_dependencies(dependencies, target),
+            _ => None,
+        };
+        located.push(modules.diagnostic(it.source, it.span, named.unwrap_or(Error::Resolve(it.error))));
     }
     located
 }

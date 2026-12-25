@@ -385,13 +385,19 @@ fn editions_and_targets() {
     let (nowhere, _errors) = resolve("nowhere", "#![targets()]", &[core()]);
     let below = [core(), Interface::new(&nowhere, &pool::Pool::new(1))];
     assert!(resolve("app", "#![targets()]", &below).1.is_empty());
-    for text in [linux, ""] {
-        let (_definitions, errors) = resolve("app", text, &below);
-        assert_eq!(
-            errors.first().map(|it| it.error),
-            Some(Error::DependencyLacksTarget(BuildTarget::X64Linux))
-        );
-    }
+    let (_definitions, errors) = resolve("app", linux, &below);
+    assert_eq!(
+        errors.first().map(|it| it.error),
+        Some(Error::DependencyLacksTarget(BuildTarget::X64Linux))
+    );
+
+    // A crate that names none supports what all of its dependencies do.
+    let (app, errors) = resolve("app", "", &below);
+    assert!(errors.is_empty() && app.targets().is_empty());
+    let (one, _errors) = resolve("one", linux, &[core()]);
+    let below = [core(), Interface::new(&one, &pool::Pool::new(1))];
+    let (app, errors) = resolve("app", "", &below);
+    assert!(errors.is_empty() && app.targets() == &[BuildTarget::X64Linux]);
 }
 
 fn assert_invalid_intrinsic(text: &str) {

@@ -22,6 +22,7 @@ use codegen::BuildError;
 use object::Rope;
 use pool::Pool;
 use prover::Verdict;
+use resolve::BuildTarget;
 use runtime::RuntimeConfig;
 use std::fs::File;
 use std::io;
@@ -35,6 +36,9 @@ pub fn write_executable(
     config: RuntimeConfig,
     pool: &Pool,
 ) -> Result<(), String> {
+    if let BuildTarget::Arm64Macos = arguments.target {
+        return write_for_macos(arguments, verdict, ids, config, pool);
+    }
     let bytes = executable(arguments, verdict, config, pool)?;
     ids.with_own()?;
 
@@ -45,6 +49,36 @@ pub fn write_executable(
         &error,
     ));
     disk::end_executable(arguments.output, file, &partial, outcome)
+}
+
+/// The program is made of the verdict's MIR alone, and tells how far its proofs reach.
+#[never_panics]
+#[unconfined]
+fn write_for_macos(
+    arguments: &Arguments<'_>,
+    verdict: &Verdict,
+    ids: Ids,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<(), String> {
+    if !verdict.assembly().is_empty() {
+        return Err(String::from("error: an `asm fn` has x86-64's machine code, which macOS on arm64 can't run"));
+    }
+    let bytes = worded(arguments, arm64_program::executable(
+        verdict.crates(),
+        arguments.crate_name,
+        verdict.main(),
+        verdict.limits(),
+        config,
+        pool,
+    ))?;
+    ids.with_own()?;
+    disk::note(
+        "the program's contracts are proved, and so is the generator that wrote each function's code for arm64, \
+         without optimizing it. No theorem covers the whole executable: how it starts, its memory and threads, its \
+         link, and macOS's library",
+    )?;
+    disk::write_executable(arguments.output, &Rope::from_vec(bytes))
 }
 
 /// The last `requires` is for a verdict with an `asm fn`.

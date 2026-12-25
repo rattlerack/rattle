@@ -1,0 +1,10 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What Linux's calls add to the interpreter's platform.
+
+/// What ends the process.
+pub(crate) const EXIT: &[u8] = b"exit_group";
+
+/// A program may not name a later clock.
+pub(crate) const LAST_CLOCK: u64 = 7;

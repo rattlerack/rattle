@@ -1,0 +1,58 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What the logic calls the platform that a proof is for: macOS on arm64. The prover names it nowhere else.
+
+ghost { from Rattle.antt.specs.Term use term_of };
+ghost { from Rattle.quote.specs.Basic use item };
+
+use crate::verdict::staged::quote_limits;
+use antt::{Module, Term};
+use limits::CompilationConfig;
+use quote::cite;
+
+/// Its layouts, and what it provides.
+#[never_panics]
+pub fn target() -> Term
+    ensures { term_of result ≡ item "RattlePlatform" "Target" "build_target" }
+{
+    cite("RattlePlatform", "Target", "build_target")
+}
+
+/// What each of its system calls does.
+#[never_panics]
+pub fn system_calls() -> Term
+    ensures { term_of result ≡ item "RattleMacos" "SystemCalls" "macos_calls" }
+{
+    cite("RattleMacos", "SystemCalls", "macos_calls")
+}
+
+/// The table of those is a list that a check computes with as it is.
+#[never_panics]
+pub fn unfold_system_calls(_program: &mut Module) {}
+
+/// What a program finds in memory as it starts.
+#[never_panics]
+pub fn loader() -> Term
+    ensures { term_of result ≡ item "RattleLinuxInputs" "Inputs" "linux_loader" }
+{
+    cite("RattleLinuxInputs", "Inputs", "linux_loader")
+}
+
+/// The proofs about that.
+#[never_panics]
+pub fn known_loader() -> Term {
+    cite("RattleLinuxHost", "Loading", "known_linux_loader")
+}
+
+/// All of these together, for a program with these limits.
+#[never_panics]
+pub fn host(limits: CompilationConfig) -> Term {
+    cite("RattleMacosHost", "Host", "macos_host").apply(quote_limits(limits))
+}
+
+/// The proofs about that.
+#[never_panics]
+pub fn known_host(limits: CompilationConfig) -> Term {
+    cite("RattleMacosHost", "Known", "known_macos").apply(quote_limits(limits))
+}

@@ -97,6 +97,7 @@ Apache-2.0, as Rattle itself, from which it is made. Its text is in LICENSE.
   proofs/Answers.antt has its proofs of that. The rest is ours.
 - compiler/backend/arm64/adapters is its passing of values to C by Apple's convention. We left out x86-64's names, and
   made one step of what its lib.rt and the compiler's link did.
+- compiler/proving/prover/macos names what its prover names.
 
 
 Followed
