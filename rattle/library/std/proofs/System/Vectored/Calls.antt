@@ -16,7 +16,6 @@ from Rattle.std.crate.proofs.System.Vectored.Opening {𝓁} use
     AreArrays, IsMutable, IsShared, Sending, buffers_at, close_rooms, items_at, later, open_rooms,
     open_sent, opened_rooms, refilled, room_size, to_send
 from Rattle.std.specs.System.Io use bytes_scattered, count_of, joined
-from Rattle.std.specs.System.Linux use request
 from RattleAssertions.Assertion {𝓁} use Assertion, Resources, emp, ◌-∗◌, ◌∗◌, ◌⊢◌
 from RattleAssertions.Derived {𝓁} use step_to
 from RattleAssertions.Quantifiers use exists, truth
@@ -177,7 +176,8 @@ mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ where
       (c : Claim) (name : String) (file : ℕ) (options : List ℕ) (F : Assertion) → Type (𝓁 + 1)
   RestsIfListHangs c name file options F =
       (count : ℕ) (sizes : List ℕ) (sent : List (List ℕ))
-      → S.machine.outside.may_hang (request name (file ∷ count ∷ options ++ sizes) sent) ≡ true
+      → S.machine.outside.may_hang
+          (record { name = name; arguments = file ∷ count ∷ options ++ sizes; sent = sent }) ≡ true
       → F ⊢ rests_in_call c
 
   on_list {ι} :

@@ -109,11 +109,11 @@ time-clock-impl-Reading-now-io-returns it =
       io = elim it.if-is_monotonic.branch [
         | inl one ↦
             subst Claim (sym one.if-is_monotonic.is) (
-              answers_some true one.read_clock-answer.ensures.io one.ranges-returned-bytes.bytes-length
+              answers_some true one.clock_gettime-answer.ensures.io one.ranges-returned-bytes.bytes-length
                 (sym one.answer-is ∙ it.if-answer-ne0.is) one.io-is one.bytes-is is_at)
         | inr other ↦
             subst Claim (sym other.if-is_monotonic.is) (
-              answers_some false other.read_clock-answer-else-is_monotonic.ensures.io
+              answers_some false other.clock_gettime-answer-else-is_monotonic.ensures.io
                 other.ranges-returned-bytes.bytes-length (sym other.answer-is ∙ it.if-answer-ne0.is) other.io-is
                 other.bytes-is is_at)
       ];
@@ -128,11 +128,11 @@ time-clock-impl-Reading-now-io-returns-then-answer-ne0 it =
       io = elim it.if-is_monotonic.branch [
         | inl one ↦
             subst Claim (sym one.if-is_monotonic.is) (
-              answers_none true one.read_clock-answer.ensures.io
+              answers_none true one.clock_gettime-answer.ensures.io
                 (λ zero. it.if-answer-ne0.is (one.answer-is ∙ zero)) one.io-is)
         | inr other ↦
             subst Claim (sym other.if-is_monotonic.is) (
-              answers_none false other.read_clock-answer-else-is_monotonic.ensures.io
+              answers_none false other.clock_gettime-answer-else-is_monotonic.ensures.io
                 (λ zero. it.if-answer-ne0.is (other.answer-is ∙ zero)) other.io-is)
       ];
     }
