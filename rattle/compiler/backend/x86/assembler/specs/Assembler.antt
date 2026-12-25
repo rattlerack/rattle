@@ -3,16 +3,18 @@
 
 -- What an assembler has written, in terms of where its code ends up.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.assembler.specs.Encoding use InRange, encode, number
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.assembler.specs.Bytes use encode_for
+from Rattle.assembler.specs.Encoding use InRange
 from Rattle.assembler.specs.Instructions use
     Instruction, Jump, JumpIndirect, LeaWide, LoadAddress, Rax, Register, Relative, RelativeOp, Rorx
 from Rattle.assembler.specs.Loaded use
     HasText, IsLoaded, IsUserAddress, Linked, displace, rotate_right
 from Rattle.base.specs.Text use Bytes
 from Rattle.object.specs.Code use AreInside, Code, relocate
+from Rattle.object.specs.Processor use IsWhole, unit
 from Rattle.object.types use
-    Address, Near, relocation-Field as Field, relocation-Relocation as Relocation,
+    X86_64, processor-Processor as Processor, relocation-Relocation as Relocation,
     symbol-Symbol as Symbol
 from native.List use get_elem?, length
 from std.Bool use Bool, false, true
@@ -25,24 +27,30 @@ Label = ℕ
 
 -- Code whose jumps are not yet filled in.
 pub record Draft : Type 0 where
+  pub processor : Processor
   pub code : Code
   pub jumps : List (Relocation Label)
   pub labels : List (Option ℕ)  -- the offset of each label that is bound
 
 abbrev pub draft :
-    Bytes → List (Relocation Symbol) → List (Relocation Label) → List (Option ℕ) → Draft
-draft bytes relocations jumps labels = record {
+    Processor → Bytes → List (Relocation Symbol) → List (Relocation Label) → List (Option ℕ) → Draft
+draft processor bytes relocations jumps labels = record {
+  processor = processor;
   code = record { bytes = bytes; relocations = relocations };
   jumps = jumps;
   labels = labels;
 }
 
+abbrev pub empty_for : Processor → Draft
+empty_for processor = draft processor [] [] [] []
+
 abbrev pub empty : Draft
-empty = draft [] [] [] []
+empty = empty_for X86_64
 
 pub record IsValid (draft : Draft) : Type 0 where
   pub relocations : AreInside draft.code.relocations (length draft.code.bytes)
   pub jumps : AreInside draft.jumps (length draft.code.bytes)
+  pub is_whole : IsWhole draft.processor (length draft.code.bytes)
   pub labels : (label : Label) (offset : ℕ)
       → get_elem? draft.labels label ≡ Some (Some offset)
       → (offset ≤ length draft.code.bytes) × (offset < 2 ^ 31)
@@ -59,6 +67,7 @@ pub record Placement : Type 0 where
   pub has_label : HasLabels image base offset
 
 pub record IsPlaced (at : Placement) (draft : Draft) : Type 0 where
+  pub same_processor : at.image.processor ≡ draft.processor
   pub is_loaded :
       IsLoaded at.image at.base
         (record draft.code { bytes = relocate at.offset 0 draft.jumps draft.code.bytes })
@@ -75,13 +84,21 @@ Fragment = Placement → (from to : ℕ) → Type 0
 
 -- `new` is `old` followed by code that meets `fragment`, wherever it is placed.
 pub record Appends (old new : Draft) (fragment : Fragment) : Type 0 where
+  pub same_processor : new.processor ≡ old.processor
   pub keeps : (at : Placement) → IsPlaced at new → IsPlaced at old
   pub adds : (at : Placement)
       → IsPlaced at new
       → fragment at (at.base + length old.code.bytes) (at.base + length new.code.bytes)
 
-abbrev pub AddsAtMost : (old new : Draft) (bytes : ℕ) → Type 0
-AddsAtMost old new bytes = length new.code.bytes ≤ length old.code.bytes + bytes
+-- How many of the processor's units these are: x86-64's are bytes.
+unfoldable pub units_in : Processor → Bytes → ℕ
+units_in processor bytes = length bytes / unit processor
+
+abbrev pub size_of : Draft → ℕ
+size_of draft = units_in draft.processor draft.code.bytes
+
+abbrev pub AddsAtMost : (old new : Draft) (units : ℕ) → Type 0
+AddsAtMost old new units = (new.processor ≡ old.processor) × (size_of new ≤ size_of old + units)
 
 -- The code that starts at `base` meets `fragment`.
 pub record HasFragment (image : Linked) (base : ℕ) (fragment : Fragment) : Type 0 where
@@ -93,9 +110,15 @@ pub record HasFragment (image : Linked) (base : ℕ) (fragment : Fragment) : Typ
         (record { image = image; base = base; offset = offset; has_label = has_label })
         base to
 
+abbrev pub MeetsOn : Processor → Code → Fragment → Type 0
+MeetsOn processor code fragment =
+    (image : Linked) (base : ℕ)
+    → image.processor ≡ processor
+    → IsLoaded image base code
+    → HasFragment image base fragment
+
 abbrev pub Meets : Code → Fragment → Type 0
-Meets code fragment =
-    (image : Linked) (base : ℕ) → IsLoaded image base code → HasFragment image base fragment
+Meets = MeetsOn X86_64
 
 abbrev pub Nothing : Fragment
 Nothing at from to = to ≡ from
@@ -107,9 +130,10 @@ pub record ◌▹◌ (First Rest : Fragment) (at : Placement) (from to : ℕ) : 
   pub rest : Rest at middle to
 
 pub record Is (i : Instruction) (at : Placement) (from to : ℕ) : Type 0 where
-  pub has_text : HasText at.image.text from (encode i)
-  pub ends : to ≡ from + length (encode i)
+  pub has_text : HasText at.image.text from (encode_for at.image.processor i)
+  pub ends : to ≡ from + length (encode_for at.image.processor i)
   pub in_range : InRange i
+  pub is_whole : IsWhole at.image.processor from
 
 abbrev pub RefersTo : RelativeOp → (address : ℕ) → Fragment
 RefersTo op address at from to =
@@ -183,10 +207,6 @@ pub data RefersToAddress (op : RelativeOp) (address : ℕ) (at : Placement) (fro
 
 abbrev pub RefersToSymbol : RelativeOp → Symbol → Fragment
 RefersToSymbol op symbol at = RefersToAddress op (at.image.address symbol) at
-
-abbrev pub field_for : RelativeOp → Field
-field_for (LoadAddress r) = Address (number r)
-field_for _ = Near
 
 -- ## Joining two assemblers
 

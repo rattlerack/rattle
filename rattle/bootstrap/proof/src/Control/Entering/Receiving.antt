@@ -37,6 +37,7 @@ from RattleMiniProof.Invariant use
     Activation, HasValue, HoldsAt, IsFrame, IsLaidOut, encoding_in, entry_core, frame_pointer,
     is_temporary, rights_in, the_frame
 from RattleMiniProof.Machine.Meaning use AllIn, CanCompute, CanRun, after, value as value_of
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Machine.Scene use Is, Scene
 from RattleMiniProof.Objects.Building use copy_copies
 from RattleMiniProof.Objects.Claims use IsOf
@@ -48,7 +49,7 @@ from std.Logic use inl, inr, ◌⊎◌
 from std.Option use some, some-injective
 from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
-mod _ {linked : Linked} (this : Activation linked)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
     (typed : have_types this.context this.site.arguments this.f.parameters ≡ true) (s : Core)
     (opened : IsOpen this (length this.f.parameters) s)
     (well_formed : IsWellFormed this.host.setting this.start.memory s.bytes) where

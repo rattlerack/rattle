@@ -4,7 +4,7 @@
 -- From the small machine to the processor.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
-from Rattle.assembler.specs.Follows use AllPass, Allows, Chip, Follows, Shows, core_of
+from Rattle.assembler.specs.Follows use AllPass, Allows, Chip, FollowsAtOnce, Shows, core_of
 from Rattle.assembler.specs.Machine use Core, access_of, execute, load, stored
 from Rattle.assembler.types use
     Add, Alu, Call, CallIndirect, Locked, Relative, Shift, ShiftImm, Shl, Store, StoreWide,
@@ -95,7 +95,7 @@ At chip Condition pc s =
     → Shows chip registers pc s
     → Condition (record { registers = registers; bytes = s.bytes })
 
-mod _ {chip : Chip} (follows : Follows chip) where
+mod _ {chip : Chip} (follows : FollowsAtOnce chip) where
   pub shows_itself : (cpu : Cpu chip.Registers)
       → Shows chip cpu.registers (chip.program_counter cpu.registers) (core_of chip cpu)
   shows_itself cpu = record {

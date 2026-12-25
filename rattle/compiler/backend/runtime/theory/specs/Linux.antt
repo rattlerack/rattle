@@ -16,6 +16,7 @@ from Rattle.linux.specs.Lemmas.Clock use Clock, clock_service
 from Rattle.linux.specs.Lemmas.Listed use list_service
 from Rattle.linux.specs.Lemmas.Operands use service_for
 from Rattle.linux.specs.Observe use is_page_advice
+from Rattle.object.types use X86_64
 from Rattle.runtime.specs.Object use breakpoint, ignore_action
 from Rattle.x64_refinement.specs.Convention use callee_saved
 from RattleBehavior.Behavior use exited, overflowed, panicked
@@ -91,7 +92,7 @@ Names words register =
 -- This is the next instruction.
 pub record IsAt (image : Image) (i : Instruction) (pc : ℕ) : Type 0 where
   pub at : Placement
-  pub has_code : HasCode image at.image
+  pub has_code : HasCode X86_64 image at.image
   pub next : ℕ
   pub is : Is i at pc next
 
@@ -111,7 +112,7 @@ pub record IsLinux (chip : Chip) (abi : Running.Abi chip) (kernel : Kernel (proc
       → chip.program_counter registers ≡ pc
       → kernel.service_at registers ≡ some (ends_process panicked)
   pub overflows : (registers : chip.Registers) (pc : ℕ) (linked : Linked)
-      → HasCode image linked
+      → HasCode X86_64 image linked
       → HasText linked.text pc breakpoint.bytes
       → chip.program_counter registers ≡ pc
       → kernel.service_at registers ≡ some (ends_process overflowed)
@@ -126,7 +127,7 @@ pub record IsLinux (chip : Chip) (abi : Running.Abi chip) (kernel : Kernel (proc
       → chip.program_counter registers ≡ pc
       → Names [ 13, 13, action, 0, 8 ] (chip.register registers)
       → 0 < action
-      → HasCode image linked
+      → HasCode X86_64 image linked
       → HasText linked.text action ignore_action.bytes
       → kernel.service_at registers ≡ some (sets_up (range action 32))
   pub resumes : (before after : chip.Registers) (pc : ℕ) (result : ℤ) (call : IsAt image Syscall pc)

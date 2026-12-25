@@ -23,7 +23,7 @@ from RattleMini.X64 use
     direct, fails_if, flag, is_working, on_registers, shift_of, small_number, source,
     unary_instruction, with_source
 from RattleMiniProof.Machine.Meaning use CanApply, CanCompute, apply, apply_unary, value
-from RattleMiniProof.Machine.Placed use At, first_of, past-join, rest_of, size_of-nothing
+from RattleMiniProof.Machine.Placed use At, IsX86, first_of, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.Processor use IsAt, SameBut, Station
 from RattleMiniProof.Machine.X64.Operands use
     Sets, is_small_number, register_is_working, sets, sets_as, sets_twice, source_is
@@ -43,8 +43,8 @@ fails_if_zero is_below _ a b found = rw (← some-injective _ _ found) (refl, gr
 fails_if_zero is_less _ a b found = rw (← some-injective _ _ found) (refl, grind_qf)
 fails_if_zero _ _ _ _ found = absurd (cc only found)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner} {from : ℕ}
-    (s : Core) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} {from : ℕ} (s : Core) where
   pub unary_runs : (op : Unary) (r : Register)
       → At linked.text (emit (unary_instruction op r)) from
       → Runs goal {w = w}
@@ -164,8 +164,8 @@ mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World
           (rest _ (sets_as (sets r _ unknown_flags s) (ap (signed_shr (s.register r)) (twice n))))
   shift_runs _ _ _ _ found = absurd (cc only found)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
-    (station : Station runner w) {bytes : ℕ → ℕ} {from : ℕ} {s : Core}
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) {bytes : ℕ → ℕ} {from : ℕ} {s : Core}
     (at : IsAt station.frame station.stack bytes s) where
   abbrev Directly : Binary → Word → Register → (Register → Code) → Type 0
   Directly op b r code =
@@ -201,8 +201,8 @@ mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World
           subst (Directly op b r) (some-injective _ _ same)
             λ placed. rw has (shift_runs goal s op way r n is_shift placed)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner} {from : ℕ}
-    (s : Core) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} {from : ℕ} (s : Core) where
   abbrev pub Gives : (n : ℕ) → Core → Type 0
   Gives n t = (t.register Rax ≡ n) × SameBut is_working s t × (t.bytes ≡ s.bytes)
 

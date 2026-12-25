@@ -22,6 +22,7 @@ linux folder compiler/backend/refinement/linux
 machine folder compiler/backend/x86/machine
 machine types src/lib.rt .*
 object folder compiler/backend/object
+object types src/processor.rt .*
 object types src/symbol.rt .*
 object types src/relocation.rt .*
 parts folder compiler/backend/x86/encode/parts

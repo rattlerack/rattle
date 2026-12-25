@@ -60,7 +60,8 @@ from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use
     Activation, At, Described, HasRegisters, HasValue, Heap, IsFrame, IsLaidOut, Ready, Scope,
     frame_pointer, stack_pointer, the_start, world_at
-from RattleMiniProof.Machine.Placed use first_of, past, rest_of, size_of-join, size_of-nothing
+from RattleMiniProof.Machine.Placed use
+    IsX86, first_of, past, rest_of, size_of-join, size_of-nothing
 from RattleMiniProof.Objects.Layouts use is_type_size
 from RattleMiniProof.Operands.Callees use code_found
 from RattleTrees.Node use op, ◌⊕◌
@@ -81,7 +82,8 @@ passing_cases ty =
     by_test (is_word ty) (λ is. inl (is, passing_of ty ∙ rw is))
       λ is_not. inr (is_not, passing_of ty ∙ rw is_not)
 
-mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {scope : Scope this} where
   blocks_are_above : {memory : Memory} {bytes : ℕ → ℕ}
       → IsLaidOut this scope memory bytes
       → (top : ℕ) → this.host.setting.stack.start ≤ top
@@ -157,8 +159,8 @@ mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} where
         sym (some-injective _ _ is_flow) ∙ ap normally (sym is_changed) in
       rw same (next ty listed typed)
 
-mod _ {linked : Linked} (this : Activation linked) (goal : Goal (runner_of this.host))
-    (scope : Scope this) (rest : Flow → Computation) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (rest : Flow → Computation) where
   enters :
       (target : Local) (home : Home) (locals : Locals) (callee : Callee) (values : List Value)
       (h : Heap) (address back to : ℕ) (s : Core)

@@ -20,7 +20,7 @@ from std.List use List, ◌++◌
 from std.Path use refl
 
 contains_itself : (code : Code) → Meets code (Contains code)
-contains_itself _ _ base loaded = record {
+contains_itself _ _ base _ loaded = record {
   offset = λ _. 0;
   has_label = λ _. omega only loaded.is_inside;
   to = base;

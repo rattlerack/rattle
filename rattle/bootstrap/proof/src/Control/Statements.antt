@@ -63,7 +63,8 @@ from RattleMiniProof.Invariant use
     Activation, AgreeOutside, At, Heap, Ready, Scope, rights_in, the_frame
 from RattleMiniProof.Machine.Meaning use CanCompute, value
 from RattleMiniProof.Machine.Placed use
-    first_of, given_code, not_invalid, past, rest_of, size_of-join, size_of-nothing, was_given
+    IsX86, first_of, given_code, not_invalid, past, rest_of, size_of-join, size_of-nothing,
+    was_given
 from RattleMiniProof.Machine.Words use same_value
 from RattleMiniProof.Machine.X64.Steps use step_jump
 from RattleMiniProof.Operands.Reading use read_word_is
@@ -79,7 +80,7 @@ from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some, some-injective
 from std.Path use ap, fun_ext, refl, subst, subst⁻¹, ◌∙◌, ◌≡◌
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   valid_code : (found : Option Code) {from : ℕ}
       → IsAt this (or_invalid found) from
       → (code : Code) × (found ≡ some code)
@@ -190,7 +191,7 @@ mod _ {linked : Linked} (this : Activation linked) where
         is_small = has.is_small;
       }
 
-mod _ {linked : Linked} (this : Activation linked)
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄
     (origin : State (the_processor (runner_of this.host))) where
   abbrev the_goal : Goal (runner_of this.host)
   the_goal = goal_from this origin

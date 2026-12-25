@@ -299,11 +299,11 @@ mod _ (input : Input) where
         → InEachCall (λ scene site start starts. BeginsWrapped scene f mid site start starts it)
         → IsLowered names floats input needs code mid
     is_lowered_with_wrapper made is_wrapper same suits_needs are_orderly begins linked host
-          constants is_linked loaded site start is_callee is_direct starts =
+          constants is_x86 is_linked loaded site start is_callee is_direct starts =
         let address = linked.address (Symbol.Function input.id) in
         let scene = scene_of host names floats (address + length code.bytes) constants mid in
         let (has, ends) =
-          is_wrapper linked (linked.address (Symbol.Function site.callee.id))
+          is_wrapper linked (linked.address (Symbol.Function site.callee.id)) is_x86
             (rw is_callee loaded) in
         tracked_is_lowered scene mid start _ (
           wrapped_is_tracked scene f mid site start starts it (rw is_callee is_linked.has_function)

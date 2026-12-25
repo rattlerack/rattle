@@ -5,24 +5,33 @@ from RattleGenerated.Prelude use ThisTarget
 mod ImplAssemblerFinishBefore {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
 use Rattle.assembler.crate.needs {𝓁} as goal
-from Rattle.assembler.specs.Assembler use Appends, Fragment, Meets, Separately, empty, ◌▹◌
+from Rattle.assembler.specs.Assembler use
+    Appends, Fragment, MeetsOn, Separately, empty_for, ◌▹◌
 from Rattle.assembler.specs.Lemmas.Appends use ◌▸◌
 from Rattle.assembler.specs.Lemmas.Joins use separately
+from Rattle.object.types use processor-Processor as Processor
 from RattleLemmas.Proofs.Results use IfOk_weaken
+from std.Path use subst⁻¹, ◌∙◌, ◌≡◌
 
 pub assembler-impl-Assembler-finish_before-returns-clause-meets :
     goal.assembler-impl-Assembler-finish_before-returns-clause-meets-goal
 assembler-impl-Assembler-finish_before-returns-clause-meets known =
     IfOk_weaken known.finish-2.result
-      {P = λ code. (All : Fragment) → Appends empty known.borrow-append.new All → Meets code All}
+      {P = λ code.
+        (p : Processor) (All : Fragment)
+        → Appends (empty_for p) known.borrow-append.new All
+        → MeetsOn p code All}
       {Q = λ code.
-        (First Rest : Fragment)
-        → Appends empty known.args.self.old First
-        → Appends empty known.args.rest.now Rest
-        → Meets code (First ▹ Separately Rest)}
+        (p : Processor) (First Rest : Fragment)
+        → Appends (empty_for p) known.args.self.old First
+        → Appends (empty_for p) known.args.rest.now Rest
+        → MeetsOn p code (First ▹ Separately Rest)}
       known.finish-2.ensures.meets
-      λ _ meets _ Rest first rest. meets _ (
+      λ _ meets p _ Rest first rest. meets p _ (
+        let is_for : known.borrow-append.new.processor ≡ p =
+          known.append.ensures.appends.same_processor ∙ first.same_processor in
         first
         ▸ separately known.in_ok-finish.field-0 Rest
-            ((rw known.in_ok-finish.is at known.finish.ensures).meets Rest rest)
+            (subst⁻¹ (λ q. MeetsOn q known.in_ok-finish.field-0 Rest) is_for
+              ((rw known.in_ok-finish.is at known.finish.ensures).meets p Rest rest))
             known.append.ensures.appends)

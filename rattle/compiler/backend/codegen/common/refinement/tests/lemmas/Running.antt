@@ -7,10 +7,11 @@ from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
     Is, JumpsFar, Placement, RefersTo, RefersToAddress, from_far, from_near
 from Rattle.assembler.specs.Encoding use InRange, encode
-from Rattle.assembler.specs.Follows use AllPass, Allows, Shows
+from Rattle.assembler.specs.Follows use AllPass, Allows, FollowsAtOnce, Shows
 from Rattle.assembler.specs.Lemmas.Appends use displace-distance, split_text
 from Rattle.assembler.specs.Lemmas.Bytes use load_cong
 from Rattle.assembler.specs.Lemmas.Running use loads_target, set_register-own, starts_low
+from Rattle.assembler.specs.Lemmas.Symbols use is_at
 from Rattle.assembler.specs.Loaded use HasText, IsUserAddress, Linked, displace
 from Rattle.assembler.specs.Machine use
     CanExecute, Core, MayGive, access_of, destination, execute, is_known, load, set_register, test
@@ -19,7 +20,7 @@ from Rattle.o3_interface.specs.Emitted use Runs, assumes, executes
 from Rattle.o3_interface.specs.Frame use
     AreMapped, CpuOf, Frame, GrantsSpills, IsSane, Scene, core, is_spill
 from Rattle.object.specs.Code use distance
-from Rattle.object.types use symbol-Symbol as Symbol
+from Rattle.object.types use X86_64, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use callee_saved
 from Rattle.x64_refinement.specs.Instructions use Condition, Instruction, Jump, JumpIf, Rax, Rsp
 from RattleFunction.Processor use plain
@@ -33,14 +34,15 @@ from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 abbrev pub placed : (linked : Linked) → Placement
 placed linked = record { image = linked; base = 0; offset = λ _. 0; has_label = λ _. omega }
 
-pub first_instruction : (linked : Linked) (from : ℕ) (i : Instruction) (rest : List ℕ)
-    → InRange i
+pub first_instruction : (linked : Linked)
+    → linked.processor ≡ X86_64
+    → (from : ℕ) (i : Instruction) (rest : List ℕ) → InRange i
     → HasText linked.text from (encode i ++ rest)
     → Is i (placed linked) from (from + length (encode i))
       × HasText linked.text (from + length (encode i)) rest
-first_instruction _ _ i rest in_range text =
+first_instruction linked is_x86 _ i rest in_range text =
     let parts = split_text (encode i) rest text in
-    (record { has_text = parts.0; ends = refl; in_range = in_range }, parts.1)
+    (is_at (placed linked) is_x86 i in_range parts.0, parts.1)
 
 pub shows_itself : (scene : Scene) (cpu : CpuOf scene)
     → Shows scene.host.chip cpu.registers (pc scene cpu) (core scene cpu)
@@ -62,7 +64,8 @@ image_has_bytes _ _ sane address n found =
 abbrev pub cpu_with : (scene : Scene) → scene.host.chip.Registers → (ℕ → ℕ) → CpuOf scene
 cpu_with _ registers bytes = record { registers = registers; bytes = bytes }
 
-mod _ (scene : Scene) (readable writable : ℕ → Bool) (Goal : ℕ → CpuOf scene → Type 0) where
+mod _ (scene : Scene) (once : FollowsAtOnce scene.host.chip) (readable writable : ℕ → Bool)
+    (Goal : ℕ → CpuOf scene → Type 0) where
   pub record From (count at : ℕ) (s : Core) : Type 0 where
     pub reaches : (registers : scene.host.chip.Registers)
         → Shows scene.host.chip registers at s
@@ -79,8 +82,9 @@ mod _ (scene : Scene) (readable writable : ℕ → Bool) (Goal : ℕ → CpuOf s
   run {count} {from} {to} {s} i code can rest = record {
     reaches = λ registers shows. assumes λ sane mapped.
         let (may_run, goes) =
-          scene.host.follows.executes scene.host.setting.image (placed scene.linked)
-            (plain readable writable) i from to registers s scene.host.is_linked.has_code code shows
+          once.executes scene.host.setting.image (placed scene.linked) (plain readable writable) i
+            from to registers s
+            (scene.host.same_processor ∙ once.is_x86, scene.host.is_linked.has_code) code shows
             sane.has_bytes (image_has_bytes scene s.bytes sane) (can (sane, mapped)).0
             (can (sane, mapped)).1 tt in
         executes may_run λ cpu went.

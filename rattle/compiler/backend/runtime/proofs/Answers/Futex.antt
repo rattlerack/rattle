@@ -5,11 +5,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod Futex {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Lemmas.Appends use with_label, ◌▸◌
+from Rattle.object.types use X86_64
 use Rattle.runtime.crate.needs {𝓁} as goal
 from Rattle.runtime.specs.Routines use WaitCode, WakeCode
 
 pub futex-wait-returns : goal.futex-wait-returns-goal
-futex-wait-returns known = known.finish_short.ensures.meets WaitCode (
+futex-wait-returns known = known.finish_short.ensures.meets X86_64 WaitCode (
     rw (← known.new-asm.ensures.value) (
       with_label _ known.label-to_sleep.result known.new_label-sleep.ensures.appends (
         with_label _ known.label-to_no_time.result known.new_label-no_time.ensures.appends (
@@ -31,7 +32,7 @@ futex-wait-returns known = known.finish_short.ensures.meets WaitCode (
           ▸ known.emit-9.ensures.appends))))
 
 pub futex-wake-returns : goal.futex-wake-returns-goal
-futex-wake-returns known = known.finish_short.ensures.meets WakeCode (
+futex-wake-returns known = known.finish_short.ensures.meets X86_64 WakeCode (
     rw (← known.new-asm.ensures.value) (
       with_label _ known.label-to_clamped.result known.new_label-clamped.ensures.appends (
         known.emit.ensures.appends

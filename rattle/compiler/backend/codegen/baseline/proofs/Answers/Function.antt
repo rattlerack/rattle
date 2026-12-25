@@ -13,6 +13,7 @@ from Rattle.assembler.types use instruction-Instruction as Instruction
 from Rattle.mir.specs.Bodies use body_of
 from Rattle.mir.specs.Items use enter, function_of, generics_of, written_function_of
 from Rattle.mir.specs.Meaning use ty_of
+from Rattle.object.types use X86_64
 from Rattle.recipes.specs.Slots use is_plain, needs_for, slot_count
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Compiled use CompilesEntry
@@ -165,7 +166,7 @@ function-compile_with-returns-clause-is_compiled known =
       record {
         plan = plan;
         meets =
-            (rw known.in-Ok.is at known.finish_before-code.ensures).meets
+            (rw known.in-Ok.is at known.finish_before-code.ensures).meets X86_64
               (PrologueCode plan known.args.id) Rest
               (subst
                 (λ draft.
@@ -194,5 +195,7 @@ function-compile_with-returns-clause-has_bytes known =
     is_not_empty known.in-Ok.field-0
       (subst⁻¹ (λ draft. Appends known.borrow-enter-2.new.asm draft (Is Instruction.Ud2)) is_body
         known.emit.ensures.value.1)
-      (rw known.in-Ok.is at known.finish_before-code.ensures).meets
+      (refl, (rw known.in-Ok.is at known.finish_before-code.ensures).same_processor)
+      ((rw known.in-Ok.is at known.finish_before-code.ensures).meets
+        known.borrow-prologue.new.asm.processor)
       known.relocations.ensures.are_inside

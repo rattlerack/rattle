@@ -3,6 +3,7 @@
 
 -- The stages add up to the theorems about one function.
 
+from Rattle.assembler.specs.Lemmas.Units use nothing_is_whole
 from Rattle.flat_ir.specs.Meaning use meaning
 from Rattle.flat_ir.specs.Operators use x86_floats
 from Rattle.flat_ir.specs.Program use IsPlacement, Placement, Program, SameHeader, names_of
@@ -57,8 +58,9 @@ mod _ {first last : Program} {code : Code} (passes : Shortens first last)
   }
 
 has_no_wrapper : (code : Code) → IsJoinOf no_code code code
-has_no_wrapper _ linked _ loaded =
+has_no_wrapper _ linked _ _ loaded =
     (record {
+      is_whole = (loaded.is_whole.0, nothing_is_whole linked.processor);
       detours = loaded.detours;
       is_inside = omega only loaded.is_inside;
       has_text = record {

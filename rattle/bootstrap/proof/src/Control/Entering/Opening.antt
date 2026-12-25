@@ -31,7 +31,7 @@ from RattleMiniProof.Invariant use
     the_start
 from RattleMiniProof.Machine.Commands.Steps use effective-below
 from RattleMiniProof.Machine.Placed use
-    At, ends_low, first_of, past, past-join, rest_of, size_of-join, size_of-nothing
+    At, IsX86, ends_low, first_of, past, past-join, rest_of, size_of-join, size_of-nothing
 from RattleMiniProof.Machine.X64.Steps use step
 from native.Bool use ltb
 from std.Bool use Bool, false, true
@@ -62,7 +62,7 @@ pub ends_after : (a b : Code) (from : ℕ) → past (a ++ b ++ nothing) from ≡
 ends_after a b from =
     omega only (size_of-join a (b ++ nothing), size_of-join b nothing, size_of-nothing)
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   abbrev pub first_heap : Heap
   first_heap = record { memory = this.start.memory; touched = this.start.touched }
 

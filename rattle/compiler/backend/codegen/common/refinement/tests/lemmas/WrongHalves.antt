@@ -4,6 +4,7 @@
 -- Each half refuses its own mistakes.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from Rattle.assembler.specs.Lemmas.Units use nothing_is_whole
 from Rattle.assembler.specs.Loaded use IsLoaded, Linked
 from Rattle.o3_interface.specs.Compiled use Input, IsEmitted, IsLowered, IsRight, host_of
 from Rattle.o3_interface.specs.Held use IsMonotone
@@ -67,6 +68,7 @@ nothing_is_loaded : (linked : Linked) (address : ℕ) (body : Code)
     → IsLoaded linked address body
     → IsLoaded linked address no_wrapper
 nothing_is_loaded linked _ _ loaded = record {
+  is_whole = (loaded.is_whole.0, nothing_is_whole linked.processor);
   detours = loaded.detours;
   is_inside = omega only loaded.is_inside;
   has_text = record {
@@ -98,7 +100,7 @@ whole_is_right own floats input needs f body lowered is_monotone constants emitt
         is_provided = λ _ _ _ _. record { given = λ _ _ _ _ _ _. tt };
         is_emitted = emitted;
       })
-      λ linked address loaded.
+      λ linked address _ loaded.
         let same : address + 0 ≡ address = omega in
         (nothing_is_loaded linked address body loaded,
           subst⁻¹ (λ at. IsLoaded linked at body) same loaded)
@@ -147,5 +149,5 @@ back_end_never_returns floats constants it emitted = never_returns it (
 
 pub lowering_returns_no_word : IsNotLowered names returning_nothing spinning_code
 lowering_returns_no_word floats it lowered = Trapped.returns_a_word it floats (
-    lowered it.linked (host_of it.x86) 0 it.is_linked (has_no_wrapper it) it.site it.start
-      it.is_direct.0 it.is_direct.2 it.starts)
+    lowered it.linked (host_of it.x86) 0 it.x86.is_x86 it.is_linked (has_no_wrapper it) it.site
+      it.start it.is_direct.0 it.is_direct.2 it.starts)

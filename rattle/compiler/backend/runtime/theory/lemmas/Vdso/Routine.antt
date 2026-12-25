@@ -9,11 +9,12 @@ from Rattle.assembler.specs.Encoding use encode, head, opcode_bytes, rex_prefix
 from Rattle.assembler.specs.Follows use AllPass, Chip, Shows, core_of
 from Rattle.assembler.specs.Lemmas.Bytes use load-stored
 from Rattle.assembler.specs.Lemmas.Running use processor_of
+from Rattle.assembler.specs.Lemmas.Units use on_x86
 from Rattle.assembler.specs.Loaded use Linked, sign_extend
 from Rattle.assembler.specs.Machine use Core, load
 from Rattle.assembler.types use Rax, Rdi, Rsi, Rsp
 from Rattle.linux.specs.Lemmas.Clock use clock_transfer
-from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, symbol-Runtime as Runtime, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Routines use SystemCallCode
 from Rattle.runtime.specs.Vdso use CallCode, CallsClock, LeavesClock, TriesClock
 from Rattle.runtime_theory.specs.Built use IsBuilt, return_point, settings_address
@@ -48,14 +49,16 @@ from std.List use [], map, ◌∷◌
 from std.Option use some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-pub returns_inside :
-    {linked : Linked} {address : ℕ} (has : HasFragment linked address (CallCode 228 1))
+pub returns_inside : {linked : Linked} {address : ℕ}
+    → linked.processor ≡ X86_64
+    → (has : HasFragment linked address (CallCode 228 1))
     → (last : ℕ) × return_point has ≤ last × (linked.text last ≡ some 0xC3)
 unfolding encode head rex_prefix opcode_bytes
-returns_inside has =
+returns_inside is_x86 has =
     let after = has.meets.first.code.rest.first in
-    (after.rest.middle + 0, omega only (after.first.ends, after.rest.first.ends),
-      after.rest.rest.has_text.byte 0 omega)
+    (after.rest.middle + 0,
+      omega only ((on_x86 is_x86 after.first).1, (on_x86 is_x86 after.rest.first).1),
+      (on_x86 is_x86 after.rest.rest).0.byte 0 omega)
 
 extends_sign : (word : ℕ)
     → sign_extend 32 word < 2 ^ 64

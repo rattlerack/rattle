@@ -5,7 +5,7 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
 from Prim.Native.String use String
-from Rattle.assembler.specs.Follows use Chip, HasCode
+from Rattle.assembler.specs.Follows use Chip, HoldsText
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.specs.Running use Abi
 from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
@@ -105,7 +105,7 @@ abbrev pub symbol_of : Linking → Routine → Option Symbol
 symbol_of linking = symbol_in (interface_of linking)
 
 pub record IsLinked (linking : Linking) (linked : Linked) (setting : Setting) : Type 0 where
-  pub has_code : HasCode setting.image linked
+  pub has_code : HoldsText setting.image linked
   pub entry : (routine : Routine)
       → setting.image.entry routine
         ≡ bind (symbol_of linking routine) λ symbol. some (linked.address symbol)

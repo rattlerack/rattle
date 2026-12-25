@@ -4,19 +4,22 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Short {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod Thunk
-from Prim.Native.Nat use ◌+◌, ◌-◌
-from Rattle.assembler.specs.Lemmas.Appends use appending, given, has_jump, weaken, ◌▸◌
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
+from Rattle.assembler.specs.Assembler use Appends
+from Rattle.assembler.specs.Lemmas.Appends use
+    appending, appends_nothing, given, has_jump, weaken, ◌▸◌
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Lemmas.Thunks use ends_by_returning, moves_arguments, opens_frame
-from Rattle.x64_backend.specs.Thunks use plan_of, shaped
+from Rattle.x64_backend.specs.Thunks use move_from, plan_of, shaped
+from Rattle.x64_refinement.specs.Internal.Thunk use MakeWords
 from RattleLemmas.Proofs.Rules use bounds, common_steps
-from native.List use drop
-from std.List use ◌∷◌
+from native.List use drop, drop_of_length-le, length
+from std.List use map, ◌∷◌
 from std.Logic use inl, inr
-from std.Path use ◌≡◌
+from std.Path use subst⁻¹, ◌≡◌
 
 pub thunks-short-add_moves-returns-clause-moves :
     goal.thunks-short-add_moves-returns-clause-moves-goal
@@ -86,7 +89,16 @@ thunks-short-make_words-loop-index-preserved known =
 
 pub thunks-short-make_words-returns-clause-appends :
     goal.thunks-short-make_words-returns-clause-appends-goal
-thunks-short-make_words-returns-clause-appends known = grind (usual, appending, common_steps)
+thunks-short-make_words-returns-clause-appends known =
+    let moves = known.args.moves.now in
+    let index-loop = known.loop-index.invariant in
+    let has_all : length moves ≤ known.loop-index.index = grind usual in
+    rw known.end-asm (
+      index-loop.holds.code known.loop-index.asm (
+        subst⁻¹
+          (λ left.
+            Appends known.loop-index.asm known.loop-index.asm (MakeWords (map move_from left)))
+          (drop_of_length-le moves has_all) appends_nothing))
 
 pub thunks-short-moves_of-loop-ty-preserved : goal.thunks-short-moves_of-loop-ty-preserved-goal
 thunks-short-moves_of-loop-ty-preserved known = grind (usual, appending, common_steps)

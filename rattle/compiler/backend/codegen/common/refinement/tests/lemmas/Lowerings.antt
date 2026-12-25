@@ -62,7 +62,7 @@ are_orderly = record { own = has_own_places; callees = λ _ _. has_no_places }
 pub subtract_is_lowered : (floats : Floats) (input : Input) (needs : Needs)
     → function_of input.function ≡ Subtract.subtract
     → IsLowered Subtract.names floats input needs Subtract.no_wrapper Subtract.subtracting
-subtract_is_lowered floats input needs is_subtract linked host constants is_linked _ site start
+subtract_is_lowered floats input needs is_subtract linked host constants _ is_linked _ site start
       is_callee is_direct starts =
     let address = linked.address (Symbol.Function input.id) in
     let scene = scene_of host Subtract.names floats (address + 0) constants Subtract.subtracting in
@@ -80,7 +80,7 @@ subtract_is_lowered floats input needs is_subtract linked host constants is_link
 pub relay_is_lowered : (other : FunctionId) (floats : Floats) (input : Input) (needs : Needs)
     → function_of input.function ≡ Relay.relay other
     → IsLowered (Relay.names other) floats input needs Subtract.no_wrapper Relay.relaying
-relay_is_lowered other floats input needs is_relay linked host constants is_linked _ site start
+relay_is_lowered other floats input needs is_relay linked host constants _ is_linked _ site start
       is_callee is_direct starts =
     let address = linked.address (Symbol.Function input.id) in
     let scene = scene_of host (Relay.names other) floats (address + 0) constants Relay.relaying in
@@ -204,7 +204,7 @@ subtract_graph_is_lowered id function layouts _ graph is_subtract is_graph known
   suits =
       subtract_suits (record { id = id; function = function; layouts = layouts; known = known })
         is_subtract;
-  is_lowered = λ floats linked host constants is_linked _ site start is_callee is_direct starts.
+  is_lowered = λ floats linked host constants _ is_linked _ site start is_callee is_direct starts.
       let address = linked.address (Symbol.Function id) in
       let names = names_of graph in
       let scene = scene_of host names floats (address + 0) constants (mid_of graph) in

@@ -28,7 +28,8 @@ from RattleMiniProof.Control.Floats.Values use
     IsResult, eq-seen, float_type, is_own_rounding, le-seen, lt-seen, operation-seen,
     represents_result, result_in_xmm, seen
 from RattleMiniProof.Machine.Commands.Steps use saved
-from RattleMiniProof.Machine.Placed use At, first_of, past, past-join, rest_of, size_of-nothing
+from RattleMiniProof.Machine.Placed use
+    At, IsX86, first_of, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.X64.Runs use Runs
 from RattleMiniProof.Machine.X64.Steps use step_any
 from std.Bool use Bool, false, not, true
@@ -62,7 +63,8 @@ abbrev pub Rounds : (old new : Precision) → Core → (word : ℕ) → Type 0
 Rounds old new s word =
     IsResult (format_of new) word (rounded (format_of new) (float_in old (s.xmm Xmm0)))
 
-mod _ {linked : Linked} {runner : Runner linked} {goal : Goal runner} {w : World runner} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ {goal : Goal runner}
+    {w : World runner} where
   next : {from : ℕ} {s : Core} {Then : Core → Type 0} (i : Instruction) (rest : Code)
       → At linked.text (emit i ++ rest) from
       → CanExecute i (past (emit i) from) s

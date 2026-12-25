@@ -6,6 +6,7 @@ mod Remainder {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Lemmas.Appends use appending, with_label, ◌▸◌
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
+from Rattle.object.types use X86_64
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_refinement.specs.Internal.Memory.Routines use RemainderRoutine
 
@@ -17,7 +18,7 @@ pub number-remainder-remainder_routine-returns :
     goal.number-remainder-remainder_routine-returns-goal
 number-remainder-remainder_routine-returns known =
     let made = rw known.new-asm.ensures.value at known.new_label-narrow.ensures.appends in
-    known.finish_short.ensures.meets RemainderRoutine (
+    known.finish_short.ensures.meets X86_64 RemainderRoutine (
       with_label _ known.label-to_narrow.result made (
         known.emit.ensures.appends
         ▸ known.emit-2.ensures.appends

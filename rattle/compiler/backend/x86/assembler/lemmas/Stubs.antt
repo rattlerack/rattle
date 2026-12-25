@@ -14,12 +14,13 @@ from Rattle.object.specs.Lemmas.Relocate use
     close_means, length-relocate, overwrite-after, relocate-append, relocate-both
 from Rattle.object.specs.Lemmas.Stubs use
     by_stubs, extended_reaches, first_suits, inside_to_stubs, length-stub, sizes
+from Rattle.object.specs.Processor use IsWhole
 from Rattle.object.specs.Stubs use
     extended, far_load, in_stub, in_stubs, jump_end, or_stub, stub, stub_size, stubs, suit_stubs,
     takes_stubs, to_stubs, way_back, with_stubs
 from Rattle.object.types use
-    Address, FarHigh, FarLow, Near, relocation-Field as Field, relocation-Relocation as Relocation,
-    symbol-Symbol as Symbol
+    Address, FarHigh, FarLow, Near, X86_64, relocation-Field as Field,
+    relocation-Relocation as Relocation, symbol-Symbol as Symbol
 from RattleLemmas.Proofs.Quantifiers use All-cons, All-nil
 from RattleLemmas.Quantifiers use All
 from native.Bool use eqb
@@ -192,9 +193,10 @@ mod _ (image : Linked) (base : ℕ) where
 
   without_extension : (code : Code)
       → takes_stubs code ≡ true
+      → image.processor ≡ X86_64
       → IsLoaded image base (extended code)
       → IsLoaded image base code
-  without_extension code takes loaded =
+  without_extension code takes is_x86 loaded =
       let start = length code.bytes in
       let all = code.relocations in
       let suit : suit_stubs 0 all start ≡ true = grind_qf only takes in
@@ -219,6 +221,9 @@ mod _ (image : Linked) (base : ℕ) where
       record {
         detours = detours;
         is_inside = omega only (loaded.is_inside, length-append code.bytes (stubs start all));
+        is_whole =
+            subst⁻¹ (λ p. IsWhole p base × IsWhole p (length code.bytes)) is_x86
+              (omega only, omega only);
         has_text =
             subst⁻¹ (HasText image.text base) (relocate_alike detours start all code.bytes lead)
               parts.0;
@@ -228,8 +233,9 @@ mod _ (image : Linked) (base : ℕ) where
       }
 
 pub without_stubs : {image : Linked} {base : ℕ} (code : Code)
+    → image.processor ≡ X86_64
     → IsLoaded image base (with_stubs code)
     → IsLoaded image base code
-without_stubs {image} {base} code =
+without_stubs {image} {base} code is_x86 =
     by_stubs (λ it. IsLoaded image base it → IsLoaded image base code) code
-      (without_extension image base code) λ loaded. loaded
+      (λ takes. without_extension image base code takes is_x86) λ loaded. loaded

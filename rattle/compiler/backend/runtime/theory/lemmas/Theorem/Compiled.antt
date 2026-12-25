@@ -9,6 +9,7 @@ from Rattle.assembler.specs.Follows use Follows, HasCode
 from Rattle.assembler.specs.Lemmas.Running use processor_of
 from Rattle.assembler_theory.specs.Lemmas.Chip use x86_chip
 from Rattle.base.specs.Item use item_id
+from Rattle.object.types use X86_64
 from Rattle.runtime.specs.Routines use Hole
 from Rattle.runtime_theory.specs.Built use HasDescriptors
 from Rattle.runtime_theory.specs.Lemmas.Memory.Holes use HoleFits, entry_for
@@ -115,7 +116,7 @@ mod _ (source : Behavior.Source) (host : Processor.Host) (mapped : Mapped) where
         (space : Space) (is_space : IsSpace mapped space) (region : Region)
         (follows : Follows (x86_chip host))
         → let linking = linking_at mapped linkings space (growth space is_space) in
-          (has_code : HasCode (image_for space linking) (linked_of mapped))
+          (has_code : HasCode X86_64 (image_for space linking) (linked_of mapped))
           → HasTableRuntime
               (linked_of mapped)
               (x86_chip host)

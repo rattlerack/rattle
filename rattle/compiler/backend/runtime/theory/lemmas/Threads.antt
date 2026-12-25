@@ -10,7 +10,7 @@ from Rattle.assembler.specs.Lemmas.Running use processor_of
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.specs.Machine use Core, load
 from Rattle.assembler.types use R10, Rax, Rdi, Rsp
-from Rattle.object.types use symbol-Symbol as Symbols
+from Rattle.object.types use X86_64, symbol-Symbol as Symbols
 from Rattle.runtime_theory.specs.Built use IsBuilt, locals_size
 from Rattle.runtime_theory.specs.Lemmas.Asking use
     IsWaiting, asks, asks_reading, gets, gets_reading, leaves
@@ -52,7 +52,7 @@ from std.Option use some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev pub site_of : {linked : Linked} {address : ℕ} {Code : Fragment} (image : Image)
-    → HasCode image linked
+    → HasCode X86_64 image linked
     → HasFragment linked address Code
     → Site
 site_of {linked} {address} image has_code has = record {

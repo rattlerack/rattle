@@ -41,7 +41,7 @@ from RattleMiniProof.Control.Position use
 from RattleMiniProof.Control.Statements use body_correct, statement_correct
 from RattleMiniProof.Host use Host, runner_of
 from RattleMiniProof.Invariant use Activation, world_at
-from RattleMiniProof.Machine.Placed use At, ends_low, first_of, not_invalid, past, rest_of
+from RattleMiniProof.Machine.Placed use At, IsX86, ends_low, first_of, not_invalid, past, rest_of
 from RattleTrees.Tree use ◌>>=◌
 from native.List use length
 from std.Bool use Bool, false, true
@@ -50,7 +50,7 @@ from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some, some-injective
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   continues :
       (origin : State (the_processor (runner_of this.host))) {here : Position this} {position : ℕ}
       {rest : Flow → Computation}
@@ -93,7 +93,7 @@ mod _ {linked : Linked} (this : Activation linked) where
       after_call this (goal_from this now) here.scope rest to now has_returned (omega only)
         λ locals h s ready. continues now after (normally locals) h to s (is_end, ready)
 
-mod _ {linked : Linked} (host : Host linked) (site : CallSite)
+mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (site : CallSite)
     (start : State (the_processor (runner_of host)))
     (is_entry : IsOwnEntry (the_processor (runner_of host)) host.setting site start) (offset : ℕ)
     (is_at : host.chip.program_counter start.cpu.registers ≡ linked.start + offset) where
@@ -287,7 +287,7 @@ mod _ {linked : Linked} (host : Host linked) (site : CallSite)
       by_test false = stub_simulates
 
 pub simulates :
-    {linked : Linked} (host : Host linked) (site : CallSite)
+    {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (site : CallSite)
     (start : State (the_processor (runner_of host))) (offset : ℕ)
     → site.way ≡ 1
     → host.places (function_item site.callee) ≡ some offset

@@ -9,6 +9,7 @@ from Rattle.assembler.specs.Follows use Chip
 from Rattle.assembler.specs.Machine use Core, Flags, is_known, test, unknown_flags
 from Rattle.assembler.types use instruction-Condition as Condition
 from Rattle.assembler_theory.specs.Translation use to_cond
+from Rattle.object.types use X86_64
 from Rattle.x64.specs.Flags use Flags as Status, Known
 use Rattle.x64.specs.State
 from Rattle.x64_theory.specs.Lemmas.Conds use answer
@@ -44,6 +45,7 @@ bare registers = seen (core_of (with_bytes registers λ _. 0)) unknown_flags
 
 abbrev pub x86_chip : Host → Chip
 x86_chip host = record {
+  processor = X86_64;
   Registers = Registers;
   program_counter = λ registers. toNat registers.rip;
   MayRun = MayRun host;

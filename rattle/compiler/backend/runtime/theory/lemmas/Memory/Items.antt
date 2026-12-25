@@ -20,8 +20,9 @@ from Rattle.object.specs.Lemmas.Relocate use relocate-shift
 from Rattle.object.specs.Object use Definition, Object, symbol_of
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    LocalsEnd, LocalsStart, PointersEnd, PointersStart, Settings, contents-Contents as Kinds,
-    relocation-Relocation as Relocation, symbol-Symbol as Symbol, symbol-Symbol as Symbols
+    LocalsEnd, LocalsStart, PointersEnd, PointersStart, Settings, X86_64,
+    contents-Contents as Kinds, relocation-Relocation as Relocation, symbol-Symbol as Symbol,
+    symbol-Symbol as Symbols
 from Rattle.runtime.specs.Inputs use IsInputBounds, bounds_symbol
 from Rattle.runtime.specs.Object use IsSettings
 from Rattle.runtime_theory.specs.Lemmas.Environment use
@@ -232,6 +233,7 @@ mod _ (mapped : Mapped) where
   linked_of =
       let bounds = mapped.program.has_bounds in
       record {
+        processor = X86_64;
         text = λ address.
             only_if (in_range text_range address && in_an_item is_fixed address)
               (final_ram address);
@@ -637,6 +639,7 @@ mod _ (mapped : Mapped) where
         }) in
       record {
         detours = λ _. none;
+        is_whole = (omega only, omega only);
         is_inside = omega only (is_low, strings_are_placed);
         has_text = subst⁻¹ HasText (all_direct base code.relocations) has_text;
         reaches = λ k default is_index near _.

@@ -277,6 +277,7 @@ mod _ (it : Loaded) (choices : Choices) where
     is_loaded _ own = record {
       linked = it.linked;
       is_loaded = loads.code _ _ own.is_defined;
+      is_x86 = loads.is_x86;
       reads_text = λ address n text _.
           let same : address ≡ address + 0 = omega in
           loads.has_text address n (ap it.linked.text same ∙ text.byte 0 omega);
@@ -288,6 +289,7 @@ mod _ (it : Loaded) (choices : Choices) where
     is_in_text _ own = record {
       linked = it.linked;
       is_loaded = loads.code _ _ own.is_defined;
+      is_x86 = loads.is_x86;
       reads_text = λ address _ text _.
           let same : address ≡ address + 0 = omega in ap it.linked.text same ∙ text.byte 0 omega;
       are_defined =

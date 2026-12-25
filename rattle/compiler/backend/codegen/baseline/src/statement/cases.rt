@@ -16,6 +16,7 @@ use assembler::Instruction::*;
 use assembler::Register::*;
 use assembler::Source::{Imm, Reg};
 use assembler::{AluOp, Condition, Label, RelativeOp, Unbound};
+use object::unit;
 
 /// A key, and where the code goes for it.
 pub type Case = (u128, Label);
@@ -181,10 +182,17 @@ fn jump_to_entry(pass: &mut Codegen<'_>)
     let table = pass.fresh_label();
 
     pass.asm.jump(RelativeOp::LoadAddress(Rcx), table.label());
-    pass.emit(Imul(Rax, Imm(5)));
+    scale_by_entry(pass);
     pass.emit(Alu(AluOp::Add, Rax, Reg(Rcx)));
     pass.emit(JumpIndirect(Rax));
     pass.bind_label(table);
+}
+
+/// Makes an entry's index its offset in a table of jumps.
+fn scale_by_entry(pass: &mut Codegen<'_>)
+    ensures { Adds pass.old pass.new spec.ScaleByEntry }
+{
+    pass.emit(Imul(Rax, Imm(5 * unit(pass.asm.processor()) as i32)));
 }
 
 fn write_table(

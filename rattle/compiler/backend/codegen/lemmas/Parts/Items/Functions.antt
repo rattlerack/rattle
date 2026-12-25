@@ -148,8 +148,8 @@ pub holds_thunk :
       ⊎ (DefinesLabel whole (Symbols.Thunk id) body × WaysAgree plan)
 holds_thunk _ _ _ None _ _ agree label _ = inr (label, agree)
 holds_thunk _ _ _ (Some (_, _)) _ covered meets _ has_code = inl (as_defined has_code,
-    λ image base is_loaded.
-      let full = meets image base is_loaded in
+    λ image base is_x86 is_loaded.
+      let full = meets image base is_x86 is_loaded in
       record {
         offset = full.offset;
         has_label = full.has_label;

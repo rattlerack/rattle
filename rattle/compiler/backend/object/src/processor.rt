@@ -1,0 +1,30 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What runs an object's code.
+
+ghost { use Rattle.object.specs.Processor as spec };
+
+#[derive(Clone, Copy)]
+pub enum Processor {
+    X86_64,
+}
+
+/// Each instruction's size is a multiple of this many bytes, and it starts at such an address.
+#[inline(always)]
+pub fn unit(processor: Processor) -> u8
+    ensures { result ≡ spec.unit processor }
+{
+    match processor {
+        Processor::X86_64 => 1,
+    }
+}
+
+#[inline(always)]
+pub fn is_same_processor(a: Processor, b: Processor) -> bool
+    ensures { result ≡ true ↔ a ≡ b }
+{
+    match (a, b) {
+        (Processor::X86_64, Processor::X86_64) => true,
+    }
+}

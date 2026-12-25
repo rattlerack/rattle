@@ -40,14 +40,14 @@ halves_are_right names floats input needs wrapper body whole f lowered is_monoto
     let address = linked.address (Symbol.Function input.id) in
     let entry = address + length wrapper.bytes in
     let constants = optimized.constants entry in
-    let (has_wrapper, has_body) = joins linked address is_loaded in
+    let (has_wrapper, has_body) = joins linked address x86.is_x86 is_loaded in
     let scene_with : ℕ → Scene =
       λ area. record (scene_of (host_of x86) names floats entry constants f) { area = area } in
     halves_compose (scene_with optimized.last.area) f optimized.last optimized.Given start _
       optimized.refines.area
       (subst (λ area. Lowered (scene_with area) f start _) (sym optimized.refines.area)
-        (lowered linked (host_of x86) constants is_linked has_wrapper site start is_callee is_direct
-          starts))
+        (lowered linked (host_of x86) constants x86.is_x86 is_linked has_wrapper site start
+          is_callee is_direct starts))
       optimized.refines is_monotone optimized.is_monotone
       (optimized.is_provided linked x86 entry has_body).given
       (optimized.is_emitted linked x86 entry has_body)

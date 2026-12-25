@@ -16,11 +16,11 @@ from RattleMini.Code use Code
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, At, Heap, Ready, Scope
 use RattleMiniProof.Machine.Placed as Placed
-from RattleMiniProof.Machine.Placed use past
+from RattleMiniProof.Machine.Placed use IsX86, past
 from RattleTrees.Node use ◌⊕◌
 from RattleTrees.Tree use Tree, ◌>>=◌
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   abbrev pub IsAt : Code → (from : ℕ) → Type 0
   IsAt = Placed.At linked.text
 

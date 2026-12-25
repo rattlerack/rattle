@@ -1,0 +1,42 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Turns an instruction into a processor's bytes, as `specs/Bytes.antt` defines.
+
+ghost { use Rattle.assembler.specs.Bytes as spec };
+ghost { from Rattle.assembler.specs.Encoding use InRange };
+
+use crate::instruction::{Instruction, RelativeOp};
+use crate::{encode, fields};
+use object::{Field, Processor};
+
+#[inline(always)]
+pub fn encode_for(out: &mut Vec<u8>, processor: Processor, instruction: Instruction)
+    ensures bytes { out.new ≡ out.old ++ spec.encode_for processor instruction }
+    ensures in_range { InRange instruction }
+{
+    match processor {
+        Processor::X86_64 => encode::encode(out, instruction),
+    }
+}
+
+/// Writes the part of a relative instruction that comes before its distance.
+#[inline]
+pub fn opcode_for(out: &mut Vec<u8>, processor: Processor, op: RelativeOp)
+    ensures { out.new ≡ out.old ++ spec.opcode_for processor op }
+{
+    match processor {
+        Processor::X86_64 => encode::relative_opcode(out, op),
+    }
+}
+
+/// The field that an instruction's reference to a symbol fills in.
+#[inline(always)]
+pub fn field_for(processor: Processor, op: RelativeOp) -> Field
+    ensures { result ≡ spec.field_for processor op }
+{
+    match (processor, op) {
+        (Processor::X86_64, RelativeOp::LoadAddress(r)) => Field::Address(fields::number(r)),
+        (Processor::X86_64, _) => Field::Near,
+    }
+}

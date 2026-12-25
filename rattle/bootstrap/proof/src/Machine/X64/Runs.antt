@@ -13,7 +13,7 @@ from RattleMini.Code use Code
 from RattleMini.Words use Word
 from RattleMini.X64 use Target, is_chain, is_working
 from RattleMiniProof.Machine.Meaning use CanCompute, value
-from RattleMiniProof.Machine.Placed use At, past
+from RattleMiniProof.Machine.Placed use At, IsX86, past
 from RattleMiniProof.Machine.Processor use IsAside, IsAt, Kept, SameBut, Station, is_saved
 from native.Bool use eqb
 from std.Bool use Bool, false, not, true, ◌&&◌, ◌||◌
@@ -63,7 +63,8 @@ working_is_kept it = record {
   bytes = it.bytes;
 }
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} where
   -- The code runs to its end, where this holds.
   abbrev pub Runs : Code → (from : ℕ) → Core → (Then : Core → Type 0) → Type 0
   Runs code from s Then =

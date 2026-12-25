@@ -6,7 +6,8 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Is, Placement
 from Rattle.assembler.specs.Encoding use number, xmm_number
-from Rattle.assembler.specs.Follows use Allows, Follows, HasCode, Shows, Suits
+from Rattle.assembler.specs.Follows use Allows, FollowsAtOnce, HasCode, Shows, Suits
+from Rattle.assembler.specs.Lemmas.Units use on_x86
 from Rattle.assembler.specs.Machine use
     CanExecute, Core, Flags, MayGive, access_of, destination, execute
 from Rattle.assembler.types use
@@ -22,6 +23,7 @@ from Rattle.assembler_theory.specs.Lemmas.Executes use Gives, IsSound, Permits, 
 from Rattle.assembler_theory.specs.Lemmas.Text use has_inst
 from Rattle.assembler_theory.specs.Lemmas.Words use of_z-immediate
 from Rattle.assembler_theory.specs.Translation use to_inst
+from Rattle.object.types use X86_64
 from Rattle.x64.specs.Exec use exec
 from Rattle.x64.specs.Flags use known
 use Rattle.x64.specs.State
@@ -236,23 +238,24 @@ mod _ (host : Host) where
               → EndsAs s after)
 
     is_decoded : (c : State.Core) (flags : Flags)
-        → HasCode image at.image
+        → HasCode X86_64 image at.image
         → Is i at from to
         → ((address n : ℕ) → image.bytes address ≡ some n → n < 256)
         → CanExecute i to (seen c flags)
         → Execute.HasInst host image from (to_inst i) to
-    is_decoded c flags has_code code has_bytes can =
-        subst⁻¹ (Execute.HasInst host image from (to_inst i)) code.ends (
+    is_decoded c flags (is_x86, has_code) code has_bytes can =
+        let (text, ends) = on_x86 is_x86 code in
+        subst⁻¹ (Execute.HasInst host image from (to_inst i)) ends (
           has_inst host image from i code.in_range
             (λ same. subst (λ it. CanExecute it to (seen c flags)) same can)
             (λ same. subst (λ it. CanExecute it to (seen c flags)) same can)
-            (can_run host extended i) code.has_text.in_user_space
+            (can_run host extended i) text.in_user_space
             λ j is_index.
-              let found = has_code (from + j) _ (code.has_text.byte j is_index) in
+              let found = has_code (from + j) _ (text.byte j is_index) in
               (found.0, found.1, has_bytes (from + j) _ found.0))
 
     runs_seen : (c : State.Core) (flags : Flags)
-        → HasCode image at.image
+        → HasCode X86_64 image at.image
         → Is i at from to
         → Rows.Shows host view c from (with_bytes registers c.mem)
         → IsSound c flags
@@ -291,7 +294,7 @@ mod _ (host : Host) where
                 (result, may_give, ends.0, ends.1))
 
     runs : (s : Core)
-        → HasCode image at.image
+        → HasCode X86_64 image at.image
         → Is i at from to
         → Shows (x86_chip host) registers from s
         → ((address : ℕ) → s.bytes address < 256)
@@ -314,8 +317,9 @@ mod _ (host : Host) where
             })
             (record { words = are_words registers; bytes = are_bytes; flags = agrees }))
 
-  pub x86_follows : HasExtensions host → Follows (x86_chip host)
+  pub x86_follows : HasExtensions host → FollowsAtOnce (x86_chip host)
   x86_follows extended = record {
+    is_x86 = refl;
     are_words = are_words;
     are_halves = λ _ _. omega;
     has_unknown_flags =

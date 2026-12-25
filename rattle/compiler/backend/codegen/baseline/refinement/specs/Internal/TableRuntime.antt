@@ -182,7 +182,7 @@ pub record HasTableData (linking : Linking) (linked : Linked) (setting : Setting
             (record { id = id; generic_args = [] }))
 
 mod _ (linked : Linked) (chip : Chip) (follows : Follows chip) (linking : Linking)
-    (setting : Setting) (has_code : HasCode setting.image linked) where
+    (setting : Setting) (has_code : HasCode chip.processor setting.image linked) where
   abbrev pub table_runner : Runner linked
   table_runner = record {
     chip = chip;

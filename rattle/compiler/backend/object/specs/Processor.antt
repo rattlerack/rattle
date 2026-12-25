@@ -1,0 +1,16 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the shared code generator has to know of a processor beside its encoding.
+
+from Prim.Native.Nat use ℕ, ◌%◌
+from Rattle.object.types use X86_64, processor-Processor as Processor
+from std.Path use ◌≡◌
+
+-- Each instruction's size is a multiple of this many bytes, and it starts at such an address.
+abbrev pub unit : Processor → ℕ
+unit X86_64 = 1
+
+-- An address or a size in whole units.
+abbrev pub IsWhole : Processor → ℕ → Type 0
+IsWhole processor n = n % unit processor ≡ 0

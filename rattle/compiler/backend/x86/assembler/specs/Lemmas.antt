@@ -10,5 +10,7 @@ pub mod Appends
 pub mod Symbols
 pub mod Bytes
 pub mod Lengths
+pub mod Units
 pub mod Detours
+pub mod AtOnce
 pub mod Running

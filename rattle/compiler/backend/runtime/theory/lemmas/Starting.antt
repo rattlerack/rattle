@@ -339,7 +339,7 @@ mod _ {linked : Linked} (runner : Runner linked) (abi : Abi runner.chip)
       })
 
 mod _ {linked : Linked} {chip : Chip} (follows : Follows chip) (linking : Linking)
-    (setting : Setting) (has_code : HasCode setting.image linked) where
+    (setting : Setting) (has_code : HasCode chip.processor setting.image linked) where
   abbrev early_runner : Runner linked
   early_runner = table_runner linked chip follows linking setting has_code
 

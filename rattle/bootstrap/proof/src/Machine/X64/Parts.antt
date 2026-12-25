@@ -23,7 +23,8 @@ from RattleMini.X64 use
 use RattleMiniProof.Machine.Meaning as Meaning
 from RattleMiniProof.Machine.Meaning use AllIn, CanCompute, address_for, half_of, joined, value
 from RattleMiniProof.Machine.Placed use
-    At, first_of, given_code, not_invalid, past, past-join, rest_of, size_of-nothing, was_given
+    At, IsX86, first_of, given_code, not_invalid, past, past-join, rest_of, size_of-nothing,
+    was_given
 from RattleMiniProof.Machine.Processor use IsAt, SameBut, Station, still_at
 from RattleMiniProof.Machine.X64.Comparison use compares
 from RattleMiniProof.Machine.X64.Division use divides
@@ -74,8 +75,8 @@ moves_by : (address offset : ℕ)
 unfolding sign_extend
 moves_by _ _ near is_low = grind_qf only (near, is_low)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
-    (station : Station runner w) (bytes : ℕ → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) (bytes : ℕ → ℕ) where
   mod _ {from : ℕ} {s : Core} (at : IsAt station.frame station.stack bytes s) where
     pub loads : (r : Register) (width : Width) (address : Address) (n : ℕ)
         → effective address s ≡ n

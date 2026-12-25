@@ -17,6 +17,7 @@ pub mod Convert
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Lemmas.Appends use ◌▸◌
 from Rattle.assembler.specs.Lemmas.Labels use empty_is_complete
+from Rattle.object.types use X86_64
 use Rattle.x64_backend.crate.needs {𝓁} as goal
 from Rattle.x64_backend.specs.Lemmas.Thunks use ends_by_returning, opens_frame
 from Rattle.x64_backend.specs.Thunks use plan_of, shaped
@@ -38,7 +39,7 @@ thunks-assemble-returns-clause-has_bytes known =
 
 pub thunks-assemble-returns-clause-meets : goal.thunks-assemble-returns-clause-meets-goal
 thunks-assemble-returns-clause-meets known = λ plan starts may_build suits covered.
-    (rw known.in-Ok.is at known.finish-code.ensures).meets _ (
+    (rw known.in-Ok.is at known.finish-code.ensures).meets X86_64 _ (
       opens_frame (plan_of plan known.args.function.now known.args.layouts.now)
         (rw known.take-body.ensures.value.0 at known.open_frame.ensures.appends)
       ▸ known.save_words.ensures.appends (shaped plan known.args.layouts.now)

@@ -26,7 +26,7 @@ from RattleMiniProof.Machine.Commands.Steps use byte_count-range, go_store
 from RattleMiniProof.Machine.Commands.Written use nothing_written, written_more
 from RattleMiniProof.Machine.Meaning use CanCompute, CanRun, after, joined, value
 from RattleMiniProof.Machine.Placed use
-    At, ends_low, first_of, past, past-join, rest_of, size_of-nothing
+    At, IsX86, ends_low, first_of, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.Processor use IsAt, KeepsSaved, SameBut, Station, is_saved, still_at
 from RattleMiniProof.Machine.Words use value_is_word
 from RattleMiniProof.Machine.X64.Runs use Runs, is_register, working_is_kept
@@ -48,8 +48,8 @@ only_rax _ _ same r is_kept = same r (by_test (is_register Rax r) (never r is_ke
     never Rax is_kept _ = absurd (cc only is_kept)
     never _ is_kept same = absurd (grind_qf only (is_kept, same))
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner}
-    (station : Station runner w) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} (station : Station runner w) where
   abbrev code_of : Command → Code
   code_of = command_code station.frame.places
 

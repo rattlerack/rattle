@@ -5,7 +5,7 @@
 
 from Prim.Native.Nat use min, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Fragment, HasFragment, Label, Placement
-from Rattle.assembler.specs.Follows use AllPass, Chip, Follows, HasCode, core_of
+from Rattle.assembler.specs.Follows use AllPass, Chip, FollowsAtOnce, HasCode, core_of
 from Rattle.assembler.specs.Lemmas.Bytes use load_cong
 use Rattle.assembler.specs.Lemmas.Running
 from Rattle.assembler.specs.Lemmas.Running use processor_of
@@ -13,7 +13,7 @@ from Rattle.assembler.specs.Loaded use HasText, IsUserAddress, Linked
 from Rattle.assembler.specs.Machine use Core, load
 from Rattle.assembler.types use R14, R15, Rax, Rbx, Rsp
 from Rattle.object.types use
-    symbol-Runtime as Runtime, symbol-Symbol as Symbol, symbol-Symbol as Symbols
+    X86_64, symbol-Runtime as Runtime, symbol-Symbol as Symbol, symbol-Symbol as Symbols
 from Rattle.runtime.specs.Inputs use bounds_symbol
 from Rattle.runtime.specs.Launch use StartCode, UsesMemory, max_stack
 from Rattle.runtime.specs.Object use breakpoint, ignore_action
@@ -112,9 +112,9 @@ mod _ (chip : Chip) (abi : Running.Abi chip) (host : Host (processor_of chip abi
 
   -- What the start code needs of the executable as Linux loaded it.
   pub record CanStart (registers : chip.Registers) : Type 0 where
-    pub follows : Follows chip
+    pub follows : FollowsAtOnce chip
     pub is_linux : IsLinux chip abi host.kernel host.image
-    pub has_code : HasCode host.image linked
+    pub has_code : HasCode X86_64 host.image linked
     pub has_bytes : (address n : ℕ) → host.image.bytes address ≡ some n → n < 256
     pub are_bytes : AreBytes loaded
     pub has_clock : Bool

@@ -17,12 +17,13 @@ from RattleLanguage.Value use BlockId, Value, ptr
 from RattleMachine.Thread use Computation
 from RattleMemory.Memory use Block, pointer_into
 from RattleMiniProof.Invariant use Activation, Scope
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleTrees.Tree use pure, ◌>>=◌
 from std.List use ◌∷◌
 from std.Option use none, some
 from std.Path use ◌≡◌
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   pub record Inside (outer : Scope this) (ty : Ty) : Type 0 where
     pub id : BlockId
     pub address : ℕ

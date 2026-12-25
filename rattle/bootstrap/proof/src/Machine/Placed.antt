@@ -10,9 +10,11 @@ from Rattle.assembler.specs.Encoding use
 from Rattle.assembler.specs.Instructions use
     Alu, Condition, EqualWide, Imm, Imul, Instruction, Jump, JumpIf, Lea, LeaWide, Load, LoadWide,
     Locked, Mem, Mov, MovAbs, Reg, Relative, RelativeOp, Rorx, ShiftImm, Source, Store, StoreWide
+from Rattle.assembler.specs.Lemmas.Symbols use is_at
 from Rattle.assembler.specs.Loaded use HasText, IsUserAddress, Linked, Text, displace, sign_extend
 from Rattle.object.specs.Code use little_endian
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
+from Rattle.object.types use X86_64
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from RattleLemmas.Widths use FitsSigned, w32
 from RattleMini.Code use
@@ -24,7 +26,7 @@ from native.List use get_or, get_or-append, get_or-append_right, length, length-
 from std.Bool use Bool, false, true
 from std.List use List, [], append-nil, append_assoc, ◌++◌ as append
 from std.Option use some
-from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, subst⁻¹, sym, ◌∙◌, ◌≡◌
 
 pub record At (text : Text) (code : Code) (from : ℕ) : Type 0 where
   pub is_valid : is_valid code ≡ true
@@ -33,6 +35,10 @@ pub record At (text : Text) (code : Code) (from : ℕ) : Type 0 where
 -- Where this code ends.
 abbrev pub past : Code → (from : ℕ) → ℕ
 past code from = from + size_of code
+
+-- The image has x86-64's code, which is all that this backend writes.
+pub record IsX86 (linked : Linked) : Type 0 where
+  pub same : linked.processor ≡ X86_64
 
 -- The assembler's lemmas want a place for labels, which this code doesn't have.
 abbrev pub unlabeled : Linked → Placement
@@ -246,14 +252,12 @@ mod _ {text : Text} {from : ℕ} (i : Instruction) (at : At text (emit i) from) 
   emit_text : HasText text from (encode i)
   emit_text = subst (HasText text from) (spelled _ (emit_encodes i) at).1 at.has_text
 
-mod _ {at : Placement} {from : ℕ} where
+mod _ {at : Placement} ⦃is_x86 : IsX86 at.image⦄ {from : ℕ} where
   pub emitted :
       (i : Instruction) → At at.image.text (emit i) from → Is i at from (past (emit i) from)
-  emitted i code = record {
-    has_text = emit_text i code;
-    ends = ap (from +◌) (emit_size i code);
-    in_range = in_range i (emit_fits i code);
-  }
+  emitted i code =
+      subst⁻¹ (Is i at from) (ap (from +◌) (emit_size i code))
+        (is_at at is_x86.same i (in_range i (emit_fits i code)) (emit_text i code))
 
   lands_ahead :
       (end distance : ℕ) → end < 2 ^ 47 → distance < 2 ^ 31 → displace end distance ≡ end + distance
