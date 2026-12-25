@@ -177,14 +177,14 @@ jobs:
 
   # A verdict reads the theorems of all the crates below its program, and their caches fill several times the disk
   # that these machines have. So no job here gets one: .github/bootstrap/verdicts.sh does, on a larger machine, from
-  # what these jobs hand on. The part `programs` proves the own theorems of the two largest programs.
+  # what these jobs hand on. The programs' own theorems come with their verdicts.
   theorems:
     needs: contracts
     if: ${{ !cancelled() && needs.contracts.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, programs]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -209,13 +209,8 @@ jobs:
         run: |
           zstd -dc "$GITHUB_WORKSPACE/contracts.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
           (cd "$RUNNER_TEMP" && find cache -type f | sort) > "$RUNNER_TEMP/had"
-          if [ "$PART" = programs ]; then
-            split=(largest) command=(build --output_groups=theorem)
-          else
-            split=(theorems "$PART" 16) command=(test)
-          fi
-          python3 ../.github/bootstrap/split_proofs.py "${split[@]}" | tee "$RUNNER_TEMP/names"
-          bazel "${command[@]}" --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
+          python3 ../.github/bootstrap/split_proofs.py theorems "$PART" 16 | tee "$RUNNER_TEMP/names"
+          bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$RUNNER_TEMP/cache" \
             --curses=no --show_progress_rate_limit=60 --profile="$GITHUB_WORKSPACE/profile.gz" --target_pattern_file="$RUNNER_TEMP/names" 2>&1 |
             tee "$GITHUB_WORKSPACE/theorems.log"
           bazel shutdown

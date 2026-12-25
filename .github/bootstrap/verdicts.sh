@@ -7,9 +7,12 @@
 #
 # RUN is a run of the bootstrap workflow with `proofs`. Its jobs that built the compiler and proved the theorems all
 # passed, on the folder rattle/ that this checkout has. The compiler and all that they proved come from there, so
-# what is left to prove is the library and the smaller programs. All that it writes lies in FOLDER, which it makes,
-# but for rattle/build and rattle/user.bazelrc. It needs 130 GB of disk, 30 GB of memory, gh, zstd and the Bazel of
-# rattle/.bazelversion.
+# what is left to prove is the library and the programs' own crates. All that it writes lies in FOLDER, but for
+# rattle/build and rattle/user.bazelrc. If FOLDER is there from an earlier start with the same RUN, it goes on from
+# what that finished.
+#
+# It needs 30 GB of memory, gh, zstd, the Bazel of rattle/.bazelversion, and about 200 GB of disk: the run's proofs
+# unpack to 72 GB, and Bazel copies those that it reads.
 set -euo pipefail
 
 [ $# = 2 ] || { awk 'NR > 4 && /^#/ { print substr($0, 3) } /^set/ { exit }' "$0" >&2; exit 2; }
@@ -38,7 +41,7 @@ elif passed rest; then
 else
   fail "neither from nor rest passed in run $run, so it has no compiler"
 fi
-parts=({1..16} programs)
+parts=({1..16})
 passed contracts || fail "the job contracts of run $run didn't pass"
 for part in "${parts[@]}"; do
   passed "theorems ($part)" || fail "the job theorems ($part) of run $run didn't pass"
@@ -47,18 +50,35 @@ done
 version=$(cd "$root/rattle" && bazel --version)
 [ "$version" = "bazel $(cat "$root/rattle/.bazelversion")" ] || fail "this is $version, and rattle/.bazelversion names another"
 
-mkdir "$folder"
+if [ -e "$folder" ]; then
+  [ "$(cat "$folder/of" 2> /dev/null)" = "$run $commit" ] || fail "$folder isn't from an earlier start with run $run"
+else
+  mkdir "$folder"
+  echo "$run $commit" > "$folder/of"
+fi
 folder=$(cd "$folder" && pwd)
-mkdir "$folder/tmp"
+mkdir -p "$folder/tmp" "$folder/run"
 export TMPDIR=$folder/tmp
 
+# take NAME: downloads one of the run's artifacts, if an earlier start didn't finish that.
+take() {
+  local into=$folder/run/$1
+  [ ! -e "$into.done" ] || return 0
+  rm -rf "$into"
+  gh run download "$run" -R "$repository" -D "$into" -n "$1"
+  if [ "$1" != "$built" ]; then
+    zstd -dc "$into"/*.tar.zst | tar -C "$folder" -xf -
+    rm "$into"/*.tar.zst
+  fi
+  touch "$into.done"
+}
+
 echo "== taking the compiler and the proofs of commit $commit from run $run, $(date -u +%FT%TZ)"
-gh run download "$run" -R "$repository" -D "$folder/run/$built" -n "$built"
-for name in contracts "${parts[@]/#/theorems-}"; do
-  gh run download "$run" -R "$repository" -D "$folder/run/$name" -n "$name"
-  zstd -dc "$folder/run/$name"/*.tar.zst | tar -C "$folder" -xf -
-  rm "$folder/run/$name"/*.tar.zst
+for name in "$built" contracts "${parts[@]/#/theorems-}"; do
+  take "$name"
 done
+# What the cache answers with now is all the run's.
+[ -e "$folder/given" ] || { (cd "$folder" && find cache/ac -type f | sort) > "$folder/given.new"; mv "$folder/given.new" "$folder/given"; }
 du -sh "$folder/cache"
 
 mkdir -p "$root/rattle/build"
@@ -69,15 +89,23 @@ sha256sum "$root/rattle/build/rattle" "$root/rattle/build/antt"
 # Bazel hands out the memory of a machine with 24 GB, whatever this one has. An action that reserves more runs alone.
 startup=(--output_base="$folder/output" --host_jvm_args=-Xmx4g)
 options=(--define checked=off --define large_theorem_threads=1 --run_validations=false --disk_cache="$folder/cache"
-  --local_resources=memory=14000 --local_resources=cpu=8 --curses=no --show_progress_rate_limit=60)
+  --local_resources=memory=14000 --local_resources=cpu=8 --curses=no --show_progress_rate_limit=60 --noslim_profile)
 cd "$root/rattle"
 trap 'bazel "${startup[@]}" shutdown' EXIT
 
-# These were all proved in the run. If anything is left to do here, Bazel doesn't take the run's results.
-python3 ../.github/bootstrap/split_proofs.py largest > "$folder/largest"
-bazel "${startup[@]}" build "${options[@]}" --output_groups=theorem --target_pattern_file="$folder/largest" 2>&1 | tee "$folder/taken.log"
-summary=$(grep -E '^INFO: [0-9]+ processes?: ' "$folder/taken.log" || echo "Bazel gave no summary")
-[[ $summary =~ ^INFO:\ [0-9]+\ processes?:\ [0-9]+\ disk\ cache\ hit,\ [0-9]+\ internal\.$ ]] || fail "the run's proofs weren't taken over: $summary"
+# The run proved all of these. If one is proved here, Bazel doesn't take the run's results, and the verdicts would take
+# many hours more. AnTT's crates are compiled here all the same, since the machine's C compiler counts among what they are made of.
+if [ ! -e "$folder/taken" ]; then
+  # An earlier start may have left proofs of its own, which would now look like the run's.
+  [ ! -e "$folder/output" ] || bazel "${startup[@]}" clean --expunge
+  (cd "$folder" && find cache/ac -type f | sort | comm -13 given - | xargs rm -f)
+  python3 ../.github/bootstrap/split_proofs.py theorems 1 1 > "$folder/theorems"
+  bazel "${startup[@]}" build "${options[@]}" --profile="$folder/taken.profile.gz" --target_pattern_file="$folder/theorems" 2>&1 | tee "$folder/taken.log"
+  python3 ../.github/bootstrap/proved_here.py "$folder/taken.profile.gz" "$folder/taken.log" > "$folder/proved-again"
+  [ ! -s "$folder/proved-again" ] || { cat "$folder/proved-again" >&2; fail "the run's proofs weren't all taken over"; }
+  touch "$folder/taken"
+fi
+echo "== the proofs of all $(wc -l < "$folder/theorems") theorem tests come from the run"
 
 python3 ../.github/bootstrap/split_proofs.py verdicts > "$folder/verdicts"
 while read -r test; do
@@ -86,6 +114,8 @@ while read -r test; do
   echo "== $name, from $(date -u +%FT%TZ)"
   # The profile has the machine's use of memory over time.
   bazel "${startup[@]}" test "${options[@]}" --profile="$folder/$name.profile.gz" "$test" < /dev/null 2>&1 | tee "$folder/$name.log"
-  echo "== $name passed, $(date -u +%FT%TZ)"
+  echo "== $name passed, $(date -u +%FT%TZ). Proved here for it:"
+  python3 ../.github/bootstrap/proved_here.py "$folder/$name.profile.gz" "$folder/$name.log"
 done < "$folder/verdicts"
 echo "== all $(wc -l < "$folder/verdicts") verdicts passed"
+du -sh "$folder"

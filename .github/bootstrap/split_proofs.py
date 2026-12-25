@@ -8,7 +8,6 @@ split_proofs.py theorems PART PARTS: one part of the theorem tests, counted from
 and each is about as much work as the others, judged by the size of a crate's sources, specs and proofs.
 split_proofs.py verdicts: the verdict tests, those that take the most memory last. A verdict reads the theorems of all
 the crates below its program, so it comes after them.
-split_proofs.py largest: the programs whose verdicts take the most memory.
 """
 
 import os
@@ -65,8 +64,6 @@ def main():
             print("\n".join(parts[int(part) - 1]))
         case ["verdicts"]:
             print("\n".join(sorted(verdicts, key=lambda it: LARGEST.get(it, 0))))
-        case ["largest"]:
-            print("\n".join(it.removesuffix("_verdict_test") for it in LARGEST))
         case _:
             sys.exit(__doc__)
 
