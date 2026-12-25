@@ -29,14 +29,14 @@ mod calls;
 mod config;
 mod fills;
 mod futex;
-mod inputs;
+pub mod inputs;
 mod launch;
 mod library;
-mod linux;
-mod pages;
+pub mod linux;
+pub mod pages;
 mod report;
-mod slots;
-mod thread;
+pub mod slots;
+pub mod thread;
 mod vdso;
 mod wanted;
 
@@ -126,7 +126,7 @@ pub fn unproved_object(
 }
 
 /// At least a page. The linker refuses a size that is too large.
-fn table_bytes(asked: u64) -> u64
+pub fn table_bytes(asked: u64) -> u64
     ensures { (4096 ≤ result) × (result ≤ 2 ^ 47) }
 {
     asked.max(4096).min(pages::ADDRESS_SPACE_BYTES)
@@ -187,7 +187,7 @@ fn names_of(calls: &[(&str, u16, u8)]) -> Vec<String> {
     names
 }
 
-fn imports(main: Declaration, fills: &Fills) -> Vec<Declaration> {
+pub fn imports(main: Declaration, fills: &Fills) -> Vec<Declaration> {
     let mut all = fills.imports.clone();
     all.push(main);
     all
@@ -203,7 +203,7 @@ where
     Definition::new(declaration, Contents::Code(code))
 }
 
-fn settings(tables: u64) -> Definition
+pub fn settings(tables: u64) -> Definition
     requires { tables ≤ 2 ^ 47 }
     ensures { IsSettings tables result }
 {
@@ -296,7 +296,7 @@ fn clear_if_odd(asm: &mut Assembler, bits: u8, register: Register)
     }
 }
 
-fn at(base: Register, offset: i32) -> Address
+pub fn at(base: Register, offset: i32) -> Address
     ensures { result ≡ record { base = base; offset = offset } }
 {
     Address { base, offset }

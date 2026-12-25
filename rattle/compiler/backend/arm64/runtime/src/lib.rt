@@ -1,0 +1,118 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+//! The runtime over macOS's library, on arm64. It gives a program what Linux's gives: the same symbols, with the same
+//! meaning for the code that calls them. No theorem covers it yet.
+
+ghost { from Rattle.runtime.specs.Routines use AreFew };
+
+mod calls;
+mod host;
+mod pages;
+mod sleep;
+mod start;
+mod thread;
+
+use assembler::Instruction::{Mov, Ret, Ud2};
+use assembler::Register::{Rdi, Rdx, Rsi};
+use assembler::Source::{Imm, Reg};
+use assembler::Assembler;
+use base::{ItemId, Name};
+pub use calls::IMPORTS;
+use host::{Answer, EXIT_SLOT, Host};
+pub use host::through_table;
+use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
+use runtime::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_bytes};
+
+const STANDARD_ERROR: i32 = 2;
+
+/// An object that calls `main` and exits with its result, as [`runtime::object`] does for Linux. There is none if its
+/// start would be too long.
+pub fn object(
+    main: Declaration,
+    calls: &Calls,
+    fills: &Fills,
+    defaults: RuntimeConfig,
+    reserve: u32,
+) -> Option<Object>
+    requires fits { reserve < 2 ^ 31 }
+    requires few { AreFew fills.now.ids fills.now.holes }
+{
+    let (stack, tables) = (defaults.stack_size(), table_bytes(defaults.table_space()));
+    let reserve = reserve as i32;
+    let start = start::start(main.symbol(), stack, tables, reserve, fills)?;
+    let mut definitions = vec![
+        routine(Runtime::Start, "_start", start),
+        routine(Runtime::Overflow, "_overflow", breakpoint()),
+        routine(Runtime::MapPages, "_map_pages", pages::map(reserve)),
+        routine(Runtime::UnmapPages, "_unmap_pages", pages::unmap()),
+        routine(Runtime::RemapPages, "_remap_pages", pages::remap()),
+        routine(Runtime::Spawn, "_spawn", thread::spawn(reserve)),
+        routine(Runtime::Wait, "_wait", sleep::wait()),
+        routine(Runtime::Wake, "_wake", sleep::wake()),
+        routine(Runtime::Panic, "_panic", undefined()),
+        settings(tables),
+        inputs::bounds(),
+    ];
+    if calls.has(ItemId::root("report")) {
+        definitions.push(routine(Runtime::SystemCall(ItemId::root("report")), "_report", report()));
+    }
+    if calls.has(ItemId::root("exit")) {
+        definitions.push(system_call("exit", EXIT_SLOT, 0, Answer::Int));
+    }
+    for (name, slot, fixed, answer) in calls::CALLS {
+        if calls.has(ItemId::root(name)) {
+            definitions.push(system_call(name, *slot, *fixed, *answer));
+        }
+    }
+    Some(Object::new(definitions, imports(main, fills)))
+}
+
+/// The calls that a program may make: those of macOS's functions, its exit, and a panic's report.
+pub fn system_call_names() -> Vec<String> {
+    let mut names = Vec::with_capacity(calls::CALLS.len() + 2);
+    for call in calls::CALLS {
+        names.push(String::from(call.0));
+    }
+    names.push(String::from("exit"));
+    names.push(String::from("report"));
+    names
+}
+
+/// A program's `exit` is `_exit`, which runs nothing first, as Linux's `exit_group` doesn't.
+fn system_call(name: &str, slot: u8, fixed: u32, answer: Answer) -> Definition {
+    let symbol = Runtime::SystemCall(ItemId::root(name));
+    routine(symbol, &format!("_{name}"), host::routine(slot, fixed, answer))
+}
+
+fn routine(symbol: Runtime, name: &str, code: Code) -> Definition {
+    let declaration = Declaration::new(Symbol::Runtime(symbol), Name::new(name), Vec::new());
+    Definition::new(declaration, Contents::Code(code))
+}
+
+/// `udf` kills the process with SIGILL, even if that signal is blocked or ignored.
+fn undefined() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.emit(Ud2);
+    asm.finish_short()
+}
+
+/// `brk #1` kills the process with SIGTRAP, so an overflow can't be mistaken for a panic. A `udf` follows it, in case a
+/// debugger goes on.
+fn breakpoint() -> Code {
+    Code::new(vec![0x20, 0x00, 0x20, 0xD4, 0, 0, 0, 0], Vec::new())
+}
+
+/// `fn(text: *const u8, size: u64) -> i64`. It acts as `write` to the standard error does.
+fn report() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.emit(Mov(Rdx, Reg(Rsi)));
+    asm.emit(Mov(Rsi, Reg(Rdi)));
+    asm.emit(Mov(Rdi, Imm(STANDARD_ERROR)));
+    host::call(&mut asm, Host::Write);
+    asm.emit(Ret);
+    asm.finish_short()
+}

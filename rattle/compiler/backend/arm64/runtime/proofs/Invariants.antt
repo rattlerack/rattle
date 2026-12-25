@@ -1,0 +1,15 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.assembler.specs.Arm64 use code_bytes
+use Rattle.arm64_runtime.crate.given {𝓁} as goal
+use Rattle.goal_lemmas.specs.Loops as loops
+from std.Path use ◌≡◌
+
+abbrev pub host-bytes_of : goal.host-bytes_of-given {0}
+host-bytes_of = record {
+  loop-word = λ now.
+      loops.Yielded now.word-iterator-initial now.word-iterator λ seen. now.bytes ≡ code_bytes seen;
+}

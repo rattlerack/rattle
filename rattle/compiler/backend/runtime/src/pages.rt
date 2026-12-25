@@ -161,7 +161,7 @@ pub fn remap() -> Code
 }
 
 /// MIR allows an empty mapping and Linux doesn't, so this turns a 0 in `rsi` into a 1.
-fn at_least_one_byte(asm: &mut Assembler)
+pub fn at_least_one_byte(asm: &mut Assembler)
     ensures appends { Appends asm.old asm.new spec.AtLeastOneByte }
     ensures settles { SettlesWithin asm.old asm.new 64 }
 {

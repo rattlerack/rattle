@@ -1,0 +1,241 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+//! Links a program for macOS on arm64.
+//!
+//! The linker lays a program out in three segments, each of whole pages of 4 KiB, and its proof is about those. macOS's
+//! pages have 16 KiB, and a page can't have two segments' rights. So this first adds unused items to the sections, after
+//! which each segment starts where one of macOS's pages does. Then it makes a Mach-O file of the linker's: the same
+//! three segments, with the same bytes at the same distances. That file's making is from roscopeco's port of Rattle to
+//! macOS.
+
+ghost { use Rattle.arm64_macho.specs as macho };
+ghost { from Rattle.arm64_macho.types use Placed };
+
+use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u32_at, u64_at};
+use base::{ItemId, Name};
+use object::{
+    Code, Contents, Data, Declaration, Definition, Object, Symbol,
+};
+use pool::Pool;
+
+/// A call reaches this far, unless it has a stub.
+const FARTHEST_CALL: u64 = 1 << 27;
+
+#[derive(Debug, Drop)]
+pub enum Error {
+    Link(link::Error),
+    /// This item asks for a larger alignment than a page's, which macOS wouldn't keep.
+    LargeAlignment(Name),
+    /// The program is too large, or has too many imports.
+    TooLarge,
+}
+
+/// Functions of another library, which macOS's loader finds at this path.
+#[derive(Drop)]
+pub struct Foreign<'a> {
+    pub library: &'a str,
+    pub names: Vec<&'a str>,
+}
+
+/// Makes an executable that starts at `Runtime::Start`. `name` goes in its signature.
+pub fn link(
+    objects: Vec<Object>,
+    name: &str,
+    foreign: Option<&Foreign<'_>>,
+    pool: &Pool,
+) -> Result<Vec<u8>, Error> {
+    check_alignments(&objects)?;
+    let mut objects = objects;
+    if let Some(foreign) = foreign {
+        objects.push(stubs(&foreign.names)?);
+    }
+    let [text, variables, _] = bounds(&objects, pool)?;
+    if variables.saturating_sub(text) >= FARTHEST_CALL {
+        objects = objects.into_iter().map(|it| with_stubs(it)).collect();
+    }
+
+    let [text, variables, end] = bounds(&objects, pool)?;
+    let before_text = missing(text);
+    let before_variables = missing(variables.wrapping_add(before_text));
+    let before_end = missing(end.wrapping_add(before_text).wrapping_add(before_variables));
+    objects.push(filler(before_text, before_variables, before_end));
+
+    let program = match link::link(&objects, pool) {
+        Ok(program) => program.to_vec(),
+        Err(error) => return Err(Error::Link(error)),
+    };
+    let imports = arm64_runtime::IMPORTS;
+    let made = match foreign {
+        Some(it) => made_of(&program, name, imports, Some(it.library), &it.names),
+        None => made_of(&program, name, imports, None, &[]),
+    };
+    made.ok_or(Error::TooLarge)
+}
+
+fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {
+    match link::bounds(objects, pool) {
+        Ok(bounds) => Ok(bounds),
+        Err(error) => Err(Error::Link(error)),
+    }
+}
+
+/// How far the next page of macOS's is.
+fn missing(address: u64) -> u64 {
+    (PAGE - address % PAGE) % PAGE
+}
+
+/// Unused bytes of these sizes: constants, code, and variables that start as zeros. The linker's pages stay whole, so
+/// all that follows moves by as much.
+fn filler(constants: u64, code: u64, zeros: u64) -> Object {
+    let mut definitions = Vec::new();
+    if constants > 0 {
+        let data = Data::new(vec![0; constants as usize], Vec::new(), 1);
+        definitions.push(unused(Symbol::Static(ItemId::root("-constants")), Contents::Constant(data)));
+    }
+    if code > 0 {
+        let code = Code::new(vec![0; code as usize], Vec::new());
+        definitions.push(unused(Symbol::Function(ItemId::root("-code")), Contents::Code(code)));
+    }
+    if zeros > 0 {
+        definitions.push(unused(Symbol::Static(ItemId::root("-zeros")), Contents::Zeroed(zeros, 1)));
+    }
+    Object::new(definitions, Vec::new())
+}
+
+/// No program's item has such a name.
+fn unused(symbol: Symbol, contents: Contents) -> Definition {
+    Definition::new(Declaration::new(symbol, Name::new("-unused"), Vec::new()), contents)
+}
+
+/// The table that macOS's loader fills in has these functions after macOS's own, and ends where a load reaches.
+fn stubs(names: &[&str]) -> Result<Object, Error> {
+    let mut stubs = Vec::new();
+    for (index, name) in names.iter().enumerate() {
+        let slot = arm64_runtime::IMPORTS.len().saturating_add(index);
+        if slot >= 4096 {
+            return Err(Error::TooLarge);
+        }
+        stubs.push(Definition::new(Declaration::foreign(name), Contents::Code(stub(slot as u32))));
+    }
+    Ok(Object::new(stubs, Vec::new()))
+}
+
+/// `adrp x16, table; add x16, x16, table; ldr x16, [x16, #8 * slot]; br x16`
+fn stub(slot: u32) -> Code
+    requires { slot < 4096 }
+{
+    arm64_runtime::through_table(slot, 0xD61F_0200)
+}
+
+fn check_alignments(objects: &[Object]) -> Result<(), Error> {
+    for object in objects {
+        for batch in object.batches() {
+            for definition in batch.definitions() {
+                if definition.contents().align() > PAGE {
+                    return Err(Error::LargeAlignment(definition.declaration().name().clone()));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn with_stubs(object: Object) -> Object {
+    let mut definitions = Vec::new();
+    let imports = object.imports().to_vec();
+    for batch in object.batches() {
+        for definition in batch.definitions() {
+            let declaration = definition.declaration().clone();
+            let contents = match definition.contents() {
+                Contents::Code(code) => Contents::Code(code.with_a64_stubs()),
+                other => other.clone(),
+            };
+            definitions.push(Definition::new(declaration, contents));
+        }
+    }
+    Object::new(definitions, imports)
+}
+
+/// The Mach-O file of the linker's three segments, with these imports and other library: what `write` gives of the
+/// same bytes, at the same distances from the first segment, which goes a page past the headers.
+pub fn made_of(
+    program: &[u8],
+    name: &str,
+    imports: &[&str],
+    library: Option<&str>,
+    foreign: &[&str],
+) -> Option<Vec<u8>>
+    ensures {
+        (file : List ℕ) → result ≡ Some file
+        → (c k v : Placed)
+          × (macho.loads_of program.now (macho.read_le program.now 32 8) 0 (macho.read_le program.now 56 4 % 65536)
+            ≡ [ c, k, v ])
+          × macho.Writes (macho.between program.now c.offset (c.offset + c.stored)) c.size
+              (macho.between program.now k.offset (k.offset + k.stored)) k.size
+              (macho.between program.now v.offset (v.offset + v.stored)) v.size
+              (macho.read_le program.now 24 8 - c.address) (macho.texts imports.now) (macho.texts foreign.now)
+              (macho.text_of library) (length name.now) file
+    }
+{
+    let parts = loads_of(program)?;
+    if parts.len() != 3 {
+        return None;
+    }
+    let c = *parts.get(0)?;
+    let k = *parts.get(1)?;
+    let v = *parts.get(2)?;
+    if !is_whole(c) || !is_whole(k) || !is_whole(v) {
+        return None;
+    }
+    // Each segment has to start where the last one's memory ends, in whole pages, as the Mach-O file has them.
+    if k.address != c.address.checked_add(in_pages(c.size.max(1))?)? || v.address != k.address.checked_add(in_pages(k.size.max(1))?)? {
+        return None;
+    }
+    v.address.checked_add(in_pages(v.size.max(1))?)?;
+    let entry = u64_at(program, 24)?.checked_sub(c.address)?;
+    let image = Image {
+        constants: Segment { bytes: bytes_of(program, c)?, size: c.size },
+        code: Segment { bytes: bytes_of(program, k)?, size: k.size },
+        variables: Segment { bytes: bytes_of(program, v)?, size: v.size },
+        entry,
+        imports,
+        library,
+        foreign,
+        name,
+    };
+    arm64_macho::write(&image)
+}
+
+/// The path that a library's own header says that macOS's loader finds it at, if it is a library for arm64.
+pub fn library_path(file: &[u8]) -> Option<&str> {
+    if u32_at(file, 0)? != 0xFEED_FACF || u32_at(file, 4)? != 0x0100_000C || u32_at(file, 12)? != 6 {
+        return None;
+    }
+    let (count, mut at) = (u32_at(file, 16)?, 32usize);
+    for _ in 0..count {
+        let (command, size) = (u32_at(file, at)?, u32_at(file, at.checked_add(4)?)?);
+        if command == 0xD {
+            // `LC_ID_DYLIB`: where its name starts, from the command's start.
+            let start = at.checked_add(usize::try_from(u32_at(file, at.checked_add(8)?)?).ok()?)?;
+            let end = at.checked_add(usize::try_from(size).ok()?)?;
+            let name = file.get(start..end)?;
+            let length = name.iter().position(|&byte| byte == 0)?;
+            return std::str::from_utf8(name.get(..length)?).ok();
+        }
+        at = at.checked_add(usize::try_from(size).ok()?)?;
+    }
+    None
+}
+
+/// A segment that starts at a page in the file and in memory, with no more bytes than memory.
+fn is_whole(part: Placed) -> bool {
+    part.offset % PAGE == 0 && part.address % PAGE == 0 && part.stored <= part.size
+}
+
+fn in_pages(n: u64) -> Option<u64> {
+    Some(n.checked_add(PAGE - 1)? / PAGE * PAGE)
+}
