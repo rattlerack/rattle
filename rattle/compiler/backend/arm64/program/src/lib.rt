@@ -81,11 +81,13 @@ pub fn executable(
     let whole = gather(crates, limits)?;
     let known = Known { whole: &whole };
 
-    let mut objects = Vec::new();
+    // An object has to declare what it takes from another, so all of the program's code is in one.
+    let mut batches = Vec::new();
     for compiled in pool.map(&tasks(crates), |task| compile(*task, known)) {
-        objects.push(compiled?);
+        batches.push(compiled?);
     }
-    codegen::link_for_macos(objects, main_crate, main_crate, None, limits, config, pool)
+    let program = Object::from_batches(batches, Vec::new());
+    codegen::link_for_macos(vec![program], main_crate, main_crate, None, limits, config, pool)
 }
 
 fn gather(crates: &[Unit], limits: CompilationConfig) -> Result<Whole, BuildError> {
@@ -143,7 +145,7 @@ fn tasks(crates: &[Unit]) -> Vec<Task<'_>> {
     tasks
 }
 
-fn compile(task: Task<'_>, mut known: Known<'_>) -> Result<Object, BuildError> {
+fn compile(task: Task<'_>, mut known: Known<'_>) -> Result<Batch, BuildError> {
     let Task {
         unit,
         has_functions,
@@ -182,9 +184,7 @@ fn compile(task: Task<'_>, mut known: Known<'_>) -> Result<Object, BuildError> {
             }
         }
     }
-    let (functions, declarations) = out.into_parts();
-    Ok(Object::from_batches(
-        vec![Batch::new(functions), Batch::new(declarations)],
-        Vec::new(),
-    ))
+    let (mut definitions, mut declarations) = out.into_parts();
+    definitions.append(&mut declarations);
+    Ok(Batch::new(definitions))
 }
