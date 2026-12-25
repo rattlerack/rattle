@@ -40,7 +40,7 @@ options:
                             what has changed; it prints `ok` or `failed` after each build
   --watch                   the same, but each time that one of its files changes
   --target NAME             the processor and the operating system to build for (x86_64-linux, or
-                            aarch64-macos; default: x86_64-linux); every crate has to support it
+                            aarch64-macos; default: this machine's); every crate has to support it
   --tests                   keep the crate's tests, for the harness to call, and read ForTests.antt
   --if-io-tests INTERFACE   only write an empty file, unless one of the interfaces so given has a
                             test with `io` clauses; this is for those tests' harness
@@ -243,7 +243,7 @@ impl<'a> Arguments<'a> {
         let mut words = words.iter();
         let mut arguments = Arguments {
             step: parse_step(words.next().map_or("", |word| word.as_str()))?,
-            target: BuildTarget::X64Linux,
+            target: BuildTarget::HERE,
             crate_name: "",
             library_crates: Vec::new(),
             features: Vec::new(),

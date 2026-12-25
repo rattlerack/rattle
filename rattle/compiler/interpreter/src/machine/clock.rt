@@ -22,8 +22,12 @@ const CLOCK_REALTIME: u64 = 0;
 
 const CLOCK_REALTIME_COARSE: u64 = 5;
 
-/// A program may not name a later one.
+/// A program may not name a later one. The numbers that Linux's table has and macOS's hasn't mean nothing there.
+#[cfg(target_os = "linux")]
 const LAST_CLOCK: u64 = 7;
+
+#[cfg(target_os = "macos")]
+const LAST_CLOCK: u64 = 16;
 
 /// Of a `timespec`, which has the seconds and then the nanoseconds.
 const TIME_SIZE: u64 = 16;

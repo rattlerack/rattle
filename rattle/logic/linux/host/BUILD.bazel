@@ -12,6 +12,7 @@ antt_library(
         "//logic/guarantees",
         "//logic/linux/calls",
         "//logic/linux/inputs",
+        "//logic/linux/platform",
         "//logic/linux/table",
         "//logic/ownership",
         "//logic/semantics/denotation",

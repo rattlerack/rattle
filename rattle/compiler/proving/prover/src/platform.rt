@@ -1,7 +1,8 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! What the logic calls the platform that a proof is for: x86-64 Linux. The prover names it nowhere else.
+//! What the logic calls the platform that a proof is for, which is the one that this compiler runs on: x86-64 Linux, or
+//! macOS on arm64. The prover names it nowhere else.
 
 ghost { from Rattle.antt.specs.Term use term_of };
 ghost { from Rattle.quote.specs.Basic use item };
@@ -13,6 +14,7 @@ use limits::CompilationConfig;
 use quote::cite;
 
 /// Its layouts, and what it provides.
+#[cfg(target_os = "linux")]
 #[never_panics]
 pub fn target() -> Term
     ensures { term_of result ≡ item "RattleLanguage" "Target" "x86_64" }
@@ -20,7 +22,16 @@ pub fn target() -> Term
     cite("RattleLanguage", "Target", "x86_64")
 }
 
+#[cfg(target_os = "macos")]
+#[never_panics]
+pub fn target() -> Term
+    ensures { term_of result ≡ item "RattlePlatform" "Target" "build_target" }
+{
+    cite("RattlePlatform", "Target", "build_target")
+}
+
 /// What each of its system calls does.
+#[cfg(target_os = "linux")]
 #[never_panics]
 pub fn system_calls() -> Term
     ensures { term_of result ≡ item "RattleLinux" "SystemCalls" "linux_calls" }
@@ -28,11 +39,25 @@ pub fn system_calls() -> Term
     cite("RattleLinux", "SystemCalls", "linux_calls")
 }
 
+#[cfg(target_os = "macos")]
+#[never_panics]
+pub fn system_calls() -> Term
+    ensures { term_of result ≡ item "RattleMacos" "SystemCalls" "macos_calls" }
+{
+    cite("RattleMacos", "SystemCalls", "macos_calls")
+}
+
 /// Lets a check compute with the table of those.
+#[cfg(target_os = "linux")]
 #[never_panics]
 pub fn unfold_system_calls(program: &mut Module) {
     program.unfold(ItemPath::root("RattleLinux").child("Proofs"), "call_table");
 }
+
+/// macOS's table is a list that a check computes with as it is.
+#[cfg(target_os = "macos")]
+#[never_panics]
+pub fn unfold_system_calls(_program: &mut Module) {}
 
 /// What a program finds in memory as it starts.
 #[never_panics]
@@ -49,13 +74,27 @@ pub fn known_loader() -> Term {
 }
 
 /// All of these together, for a program with these limits.
+#[cfg(target_os = "linux")]
 #[never_panics]
 pub fn host(limits: CompilationConfig) -> Term {
     cite("RattleLinuxHost", "Host", "linux_host").apply(quote_limits(limits))
 }
 
+#[cfg(target_os = "macos")]
+#[never_panics]
+pub fn host(limits: CompilationConfig) -> Term {
+    cite("RattleMacosHost", "Host", "macos_host").apply(quote_limits(limits))
+}
+
 /// The proofs about that.
+#[cfg(target_os = "linux")]
 #[never_panics]
 pub fn known_host(limits: CompilationConfig) -> Term {
     cite("RattleLinuxHost", "Proofs", "known_linux").apply(quote_limits(limits))
+}
+
+#[cfg(target_os = "macos")]
+#[never_panics]
+pub fn known_host(limits: CompilationConfig) -> Term {
+    cite("RattleMacosHost", "Known", "known_macos").apply(quote_limits(limits))
 }

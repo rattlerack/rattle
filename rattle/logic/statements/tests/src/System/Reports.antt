@@ -21,7 +21,7 @@ from RattleLanguage.Syntax use
     raw_pointer, skip, store, u8, user_abort, usize, with_storage, ◌⨾◌ as ◌⨟◌
 from RattleLanguage.Value use Pointer, Value
 from RattleLanguageTests.Targets use bare
-from RattleLinuxHost.Proofs {𝓁} use x86_64_is_valid
+from RattleLinuxHost.Proofs {𝓁} use target_is_valid
 from RattleMachineTests.Build use fn
 from RattleOwnership.Place {𝓁} use points
 from RattleOwnership.Setting {𝓁} use
@@ -113,12 +113,12 @@ kernel = record usual_linux { target = bare; system_calls = bare_calls }
 abbrev known_kernel : KnownHost kernel
 known_kernel = record {
   valid = record {
-    pointer_align = x86_64_is_valid.pointer_align;
-    int_max_align = x86_64_is_valid.int_max_align;
-    max_atomic_size = x86_64_is_valid.max_atomic_size;
-    page_size = x86_64_is_valid.page_size;
-    pointers_fit = x86_64_is_valid.pointers_fit;
-    has_futexes = x86_64_is_valid.has_futexes;
+    pointer_align = target_is_valid.pointer_align;
+    int_max_align = target_is_valid.int_max_align;
+    max_atomic_size = target_is_valid.max_atomic_size;
+    page_size = target_is_valid.page_size;
+    pointers_fit = target_is_valid.pointers_fit;
+    has_futexes = target_is_valid.has_futexes;
   };
   foreign = nothing_foreign;
   loading = no_loader;

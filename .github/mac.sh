@@ -25,6 +25,7 @@ open('build/libantt.dylib', 'wb').write(struct.pack('<8I', 0xFEEDFACF, 0x100000C
 P
 source bootstrap/steps.sh
 export TARGET=aarch64-macos
+hash_logic | compiler/proving/logic-hashes/quote.sh > build/compiler/proving/logic-hashes/src/lib.rt
 mkdir -p "$output" build/mac/std; status=0
 compile "$compiler" build/mac/std library/std
 for crate; do

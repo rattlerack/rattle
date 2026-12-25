@@ -1,7 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
-//! A platform with `report` and Linux's `read`, `write` and `exit_group`, on standard streams that
+//! A platform with `report` and the system's `read`, `write` and exit, on standard streams that
 //! are buffers, and with the calls of `clock.rt`.
 //! See `Linux.antt` in the machine's tests.
 
@@ -13,6 +13,13 @@ use crate::language::value::{Pointer, Value};
 use crate::machine::world::World;
 use crate::outcome::{Fault, Outcome};
 use std::collections::VecDeque;
+
+/// What ends a process: Linux's `exit_group`, and macOS's `_exit`.
+#[cfg(target_os = "linux")]
+const EXIT: &[u8] = b"exit_group";
+
+#[cfg(target_os = "macos")]
+const EXIT: &[u8] = b"exit";
 
 const STDIN: u64 = 0;
 
@@ -142,8 +149,8 @@ impl World {
             (b"nanosleep", [asked, left]) => {
                 Ok(self.sleep(asked.as_pointer()?, left.as_pointer()?)?)
             }
-            (b"exit_group", [status]) => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),
-            (b"read" | b"write" | b"clock_gettime" | b"nanosleep" | b"exit_group", _) => {
+            (EXIT, [status]) => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),
+            (b"read" | b"write" | b"clock_gettime" | b"nanosleep" | EXIT, _) => {
                 Err(Outcome::Faulted(Fault::InvalidSystemCall))
             }
             _ if self.may_call(name) => Err(Outcome::LacksSystemCall),
