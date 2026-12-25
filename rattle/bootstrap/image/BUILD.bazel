@@ -21,6 +21,7 @@ rust_test(
     size = "small",
     srcs = [
         "allocator.rs",
+        "allocator/locks.rs",
         "allocator/tests.rs",
     ],
     crate_root = "allocator.rs",

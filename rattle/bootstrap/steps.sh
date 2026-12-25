@@ -237,8 +237,9 @@ optimize_crate() {
 # Cargo hashes a crate's path into its symbols, and that path is relative only inside the workspace.
 # So this links antt into one. The lock file gives it the same versions of crates as antt has.
 lay_out_image() {
-  mkdir -p $workspace
+  mkdir -p $workspace/allocator
   install -m 644 bootstrap/image/{Cargo.toml,*.rs} ../antt/Cargo.lock $workspace
+  install -m 644 bootstrap/image/allocator/locks.rs $workspace/allocator
   ln -sfn ../../../../antt $workspace/antt
   ln -sfn ../../../compiler/antt-facade $workspace/facade
 }
