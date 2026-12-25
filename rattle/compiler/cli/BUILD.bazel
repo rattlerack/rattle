@@ -58,7 +58,7 @@ genrule(
     name = "source_hash",
     srcs = [":sources"] + ["//compiler/cli/rattle:sources"],
     outs = ["source.hash"],
-    cmd = "$(location //bazel:hash_sources.sh) $(SRCS) > $@",
+    cmd = "printf '%s\\n' $(SRCS) | $(location //bazel:hash_sources.sh) > $@",
     tools = ["//bazel:hash_sources.sh"],
     visibility = [":__subpackages__"],
 )

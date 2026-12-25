@@ -17,6 +17,7 @@ use layout::{ItemMap, Types};
 use object::{Definition, Object, Rope};
 use pool::Pool;
 use prover::ConditionalVerdict;
+use resolve::BuildTarget;
 
 #[never_panics]
 #[unconfined]
@@ -27,6 +28,11 @@ pub fn write_executable(
     logic_axioms: &[String],
     pool: &Pool,
 ) -> Result<(), String> {
+    if let BuildTarget::Arm64Macos = arguments.target {
+        return Err(String::from(
+            "error: a program for `aarch64-macos` that calls foreign code has no verdict, so build it with `proved = False`",
+        ));
+    }
     axioms::check(&arguments.axioms, verdict.imports())?;
     let bytes = executable(arguments, verdict, pool)?;
     ids.with_own()?;

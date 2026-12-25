@@ -473,6 +473,14 @@ impl<'a> Arguments<'a> {
         }
 
         let is_o3 = matches!(self.level(), Level::O3);
+        if let BuildTarget::Arm64Macos = self.target
+            && (is_o3 || self.fuel.is_some() || self.is_incremental)
+        {
+            return Err(String::from(
+                "error: only the baseline generator writes code for `aarch64-macos`, so a build for it takes no \
+                 `-O3`, `--fuel`, `--incremental` or `--watch`",
+            ));
+        }
         if self.is_whole_program && !is_o3 {
             return Err(String::from("error: `--whole-program` needs `-O3`"));
         }
@@ -521,7 +529,11 @@ impl<'a> Arguments<'a> {
     }
 
     pub fn level(&self) -> Level {
-        self.level.unwrap_or(Level::Dev)
+        self.level.unwrap_or(match self.target {
+            BuildTarget::X64Linux => Level::Dev,
+            // The only generator that writes its code.
+            BuildTarget::Arm64Macos => Level::Baseline,
+        })
     }
 
     /// Whether to tell of each function that a pass gave up on. A default build doesn't, and nor

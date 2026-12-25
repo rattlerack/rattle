@@ -22,7 +22,7 @@ flock 9
 # A step with an axiom refuses its own file of a module that the logic has now.
 cmp -s {hashes} "$state/logic" || {{ rm -rf "$state/theorem.cache"; cat {hashes} > "$state/logic"; }}
 
-./{rattle} theorem --threads "$(nproc)" "$@" --untracked --output "$state/theorem" {common} {specs} {proofs} {root}
+./{rattle} theorem --threads "$(nproc 2> /dev/null || getconf _NPROCESSORS_ONLN)" "$@" --untracked --output "$state/theorem" {common} {specs} {proofs} {root}
 
 # A trial writes nothing, unless it ends before it begins.
 [ ! -e "$state/theorem" ] || exec echo "{name} has no tests to prove."

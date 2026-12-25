@@ -33,6 +33,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/checked"
 cp bazel-bin/{bazel,library/*}/*.record/*.tar "$work/checked"
-tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX,a-st -cf - -C "$work" checked |
-  gzip -n > build/checked.tar.gz
+if [[ $(tar --version) == *GNU* ]]; then
+  tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX,a-st -cf - -C "$work" checked
+else
+  # macOS's tar takes a file's mode and time as they are.
+  chmod -R u=rwX,go=rX "$work/checked"
+  TZ=UTC0 touch -t 197001010000 "$work/checked"/* "$work/checked"
+  (cd "$work" && find checked | LC_ALL=C sort) |
+    tar --no-mac-metadata --no-xattrs --no-acls --no-fflags --uid 0 --gid 0 --uname '' --gname '' --no-recursion -cf - -C "$work" -T -
+fi | gzip -n > build/checked.tar.gz
 sha256sum build/checked.tar.gz

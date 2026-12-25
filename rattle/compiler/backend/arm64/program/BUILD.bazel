@@ -1,0 +1,31 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//bazel:rules.bzl", "rattle_library")
+load("//tests:defs.bzl", "theorem_test")
+
+rattle_library(
+    name = "arm64_program",
+    const_eval = True,
+    logic = "//compiler:backend_logic",
+    proves_on_build = False,
+    deps = [
+        "//compiler/backend/abi/layout",
+        "//compiler/backend/codegen",
+        "//compiler/backend/codegen/baseline:x64_backend",
+        "//compiler/backend/object",
+        "//compiler/backend/runtime",
+        "//compiler/base",
+        "//compiler/limits",
+        "//compiler/mir",
+        "//compiler/pool",
+        "//library/std",
+    ],
+)
+
+theorem_test(
+    name = "arm64_program_test",
+    tags = ["manual"],
+    size = "small",
+    crate = ":arm64_program",
+)

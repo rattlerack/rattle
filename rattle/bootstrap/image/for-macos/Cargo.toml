@@ -1,8 +1,8 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# antt and the facade over it, as a library that macOS's loader finds beside the compiler. build.sh puts
-# this beside the folders that it names.
+# antt and the facade over it, as a library that macOS's loader finds beside the compiler. build_library in
+# ../../steps.sh puts this beside the folders that it names.
 
 cargo-features = ["trim-paths"]
 
