@@ -140,3 +140,35 @@ jobs:
         with:
           name: new-bootstrap
           path: new
+
+  mac-antt:
+    needs: mac
+    if: ${{ contains(inputs.mac, 'compiler/cli/rattle') && !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
+      - name: Build AnTT's library in two folders, and try the compiler
+        run: |
+          set -o pipefail
+          {
+            sw_vers; uname -m
+            src/rattle/bootstrap/image/for-macos/build.sh mac/mac/antt.shims "$RUNNER_TEMP/one"
+            src/rattle/bootstrap/image/for-macos/build.sh mac/mac/antt.shims "$RUNNER_TEMP/a folder/two"
+            cmp "$RUNNER_TEMP/one/libantt.dylib" "$RUNNER_TEMP/a folder/two/libantt.dylib" && echo "both folders give the same bytes"
+            mkdir -p out; cp "$RUNNER_TEMP/one/libantt.dylib" out; install -m 755 mac/mac/compiler-cli-rattle out/rattle
+            otool -L out/libantt.dylib out/rattle; strings - out/libantt.dylib | grep -c "$HOME" || true
+            out/rattle 2>&1 | head -5
+          } 2>&1 | tee tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac-antt
+          path: |
+            tests.log
+            out

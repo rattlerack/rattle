@@ -1,0 +1,32 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# antt and the facade over it, as a library that macOS's loader finds beside the compiler. build.sh puts
+# this beside the folders that it names.
+
+cargo-features = ["trim-paths"]
+
+[package]
+name = "antt-library"
+edition = "2024"
+
+[lib]
+name = "antt"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+antt-facade = { path = "facade" }
+
+[workspace]
+members = ["facade"]
+exclude = ["antt"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+trim-paths = "all"
+strip = true
+# antt requires these two of any workspace that links it.
+overflow-checks = true
+package.antt-appendvec.debug-assertions = true
