@@ -4,7 +4,7 @@
 -- The table runtime is linked in, and finds what it expects.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌≤◌
-from Rattle.object.types use contents-Contents as Kinds
+from Rattle.object.types use X86_64, contents-Contents as Kinds
 from Rattle.runtime_theory.specs.Lemmas.Memory.Items use Mapped, items, linked_of
 from Rattle.runtime_theory.specs.Lemmas.Memory.Loads use image_is_present, present_is_low
 from Rattle.runtime_theory.specs.Lemmas.Memory.Space use IsSpace
@@ -101,7 +101,7 @@ mod _ (source : Behavior.Source) (choices : Choices) (mapped : Mapped) (space : 
   has_runtime _ =
       let own = holds.table_runtime in
       let loads : (index : ℕ) (lines : _)
-          → HasRoutine source.program.declarations.limits own.0 index lines
+          → HasRoutine X86_64 source.program.declarations.limits own.0 index lines
           → HasListing chosen (linked_of mapped) index lines =
         λ _ _ (it, is_own, routine). routine.meets (linked_of mapped) _ refl (
           is_loaded mapped (record {

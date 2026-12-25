@@ -39,6 +39,7 @@ pub use object::Rope;
 use object::{Object, Runtime, Symbol};
 use parts::Parts;
 use pool::Pool;
+use section::Section;
 pub use relink::{Patch, Relinker, Update, share, unshare};
 
 #[derive(Debug, Drop)]
@@ -65,6 +66,15 @@ pub enum Error {
     TooFar(Name),
     /// The items' names take `MAX_NAME_BYTES` bytes or more in the symbol table.
     NamesTooLong,
+}
+
+/// Where the code and the variables start, and where the thread locals end, which is the last of the executable's
+/// memory. All count from its start.
+#[partial]
+pub fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {
+    let layout = Layout::new_in(objects, pool)?;
+    let sizes = layout.sizes();
+    Ok([sizes.start(Section::Text), sizes.start(Section::Data), sizes.locals_end()])
 }
 
 /// Makes an executable that starts at `Runtime::Start`.

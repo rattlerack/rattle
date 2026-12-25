@@ -18,7 +18,7 @@ use crate::line::assemble;
 use crate::stubs;
 use base::Name;
 use limits::CompilationConfig;
-use object::{Contents, Data, Declaration, Definition, Object, Runtime, Symbol};
+use object::{Contents, Data, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use table_listings::{BUILT_IN, BUILT_IN_BYTES, COUNT, GROUP_0, GROUP_1, GROUP_2, GROUP_3, Line};
 
 /// What compiled code calls. A routine takes `rdi`, `rsi`, `rdx` and `rcx` and gives `rax`. It may
@@ -50,20 +50,22 @@ impl Routine {
     }
 }
 
-/// The routines that build witness tables. Every program is linked with this.
-pub fn object(config: CompilationConfig) -> Object
-    ensures defines { DefinesRuntime config result.definitions }
+/// The routines that build witness tables, for this processor. Every program is linked with this.
+pub fn object(processor: Processor, config: CompilationConfig) -> Object
+    ensures defines { DefinesRuntime processor config result.definitions }
     ensures imports { result.imports ≡ [] }
 {
-    let mut definitions = procedures(config);
+    let mut definitions = procedures(processor, config);
     definitions.push(built_in());
     definitions.push(routine(
+        processor,
         Routine::ReadVariant as u8,
         "_table_read_variant",
         stubs::READ_VARIANT,
         config,
     ));
     definitions.push(routine(
+        processor,
         Routine::WriteTag as u8,
         "_table_write_tag",
         stubs::WRITE_TAG,
@@ -89,21 +91,21 @@ fn built_in_bytes() -> &'static [u8]
     BUILT_IN_BYTES
 }
 
-fn procedures(config: CompilationConfig) -> Vec<Definition>
-    ensures { HasProcedures config result }
+fn procedures(processor: Processor, config: CompilationConfig) -> Vec<Definition>
+    ensures { HasProcedures processor config result }
 {
     let mut definitions = Vec::new();
     for index in 0..COUNT {
-        definitions.push(procedure(index, config));
+        definitions.push(procedure(processor, index, config));
     }
     definitions
 }
 
-fn procedure(index: u8, config: CompilationConfig) -> Definition
+fn procedure(processor: Processor, index: u8, config: CompilationConfig) -> Definition
     requires { index < length listings }
-    ensures { (lines : _) × IsListingAt index lines × IsRoutine config result index lines }
+    ensures { (lines : _) × IsListingAt index lines × IsRoutine processor config result index lines }
 {
-    routine(index, &name_of(index), listing(index), config)
+    routine(processor, index, &name_of(index), listing(index), config)
 }
 
 fn name_of(index: u8) -> String {
@@ -154,14 +156,20 @@ fn group_3() -> &'static [&'static [Line]]
     GROUP_3
 }
 
-fn routine(index: u8, name: &str, lines: &[Line], config: CompilationConfig) -> Definition
+fn routine(
+    processor: Processor,
+    index: u8,
+    name: &str,
+    lines: &[Line],
+    config: CompilationConfig,
+) -> Definition
     requires { IsLabeled lines.now }
-    ensures { IsRoutine config result index lines.now }
+    ensures { IsRoutine processor config result index lines.now }
 {
     define(
         Runtime::Table(index),
         name,
-        Contents::Code(assemble(lines, config)),
+        Contents::Code(assemble(processor, lines, config)),
     )
 }
 

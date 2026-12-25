@@ -33,6 +33,7 @@ mod inputs;
 mod launch;
 mod library;
 mod linux;
+pub mod macos;
 mod pages;
 mod report;
 mod slots;

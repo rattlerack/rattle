@@ -17,7 +17,8 @@ from Rattle.object.specs.Object use Definition, Object, symbol_of
 from Rattle.object.specs.Stubs use with_stubs
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    contents-Contents as Contents-variants, symbol-Runtime as Runtime, symbol-Symbol as Symbol
+    X86_64, contents-Contents as Contents-variants, symbol-Runtime as Runtime,
+    symbol-Symbol as Symbol
 from Rattle.runtime.specs.Inputs use IsInputBounds
 from Rattle.runtime.specs.Object use IsRoutineOf, IsRuntime, IsSettings, Provides
 from Rattle.runtime_theory.specs.Lemmas.Runs use later, ◌◁◌
@@ -223,8 +224,8 @@ mod _ (old : List Definition) {new : List Definition} (is_new : new ≡ map stub
   mod _ (own : List Definition) (are_old : (it : Definition) → IsIn it own → IsIn it old) where
     mod _ {limits : CompilationConfig} where
       still_has_procedure : {index : ℕ} {lines : List Line}
-          → HasRoutine limits own index lines
-          → HasRoutine limits new index lines
+          → HasRoutine X86_64 limits own index lines
+          → HasRoutine X86_64 limits new index lines
       still_has_procedure (it, listed, was) = (stubbed it, still_listed it (are_old it listed),
           record {
             symbol = was.symbol;
@@ -233,7 +234,7 @@ mod _ (old : List Definition) {new : List Definition} (is_new : new ≡ map stub
             meets = still_meets was.code _ was.meets;
           })
 
-      still_defines_runtime : DefinesRuntime limits own → DefinesRuntime limits new
+      still_defines_runtime : DefinesRuntime X86_64 limits own → DefinesRuntime X86_64 limits new
       still_defines_runtime was = record {
         procedures = record {
           each = λ index code found. still_has_procedure (was.procedures.each index code found);

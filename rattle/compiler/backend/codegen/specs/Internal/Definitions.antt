@@ -278,7 +278,7 @@ pub record AreRuntime (ids : List ℕ) (holes : List Hole) (wanted : ℕ → Boo
   pub start :
       (it : Object) × IsIn it objects
       × IsRuntimeWith ids holes wanted main defaults stack_reserve it
-  pub tables : (it : Object) × IsIn it objects × DefinesRuntime limits it.definitions
+  pub tables : (it : Object) × IsIn it objects × DefinesRuntime X86_64 limits it.definitions
   pub byte_routines : (it : Object) × IsIn it objects × HasByteRoutines it.definitions
 
 abbrev pub flattened : (batches : List (List Definition)) → List Definition

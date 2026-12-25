@@ -1,0 +1,123 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The process's first instructions, which macOS calls as C's `main`, on a stack of its own at SP. The program's stack
+//! is a mapping of `RLIMIT_STACK` bytes, and SP stays for the calls to macOS's library. This follows roscopeco's port of
+//! Rattle to macOS.
+
+use super::host::{self, Host};
+use super::pages;
+use crate::launch::MAX_STACK_BYTES;
+use crate::{Fills, at, inputs, thread as shared};
+use assembler::AluOp::{Add, Cmp};
+use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs};
+use assembler::Register::{R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rsi, Rsp};
+use assembler::RelativeOp::{Call, Jump, JumpIf};
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::{Assembler, Condition, Label};
+use object::{Code, Processor, Runtime, Symbol};
+
+const RLIMIT_STACK: i32 = 3;
+
+const SIGPIPE: i32 = 13;
+
+/// `SIG_IGN`
+const IGNORE: i32 = 1;
+
+/// It ends the process as an overflow if there is no room for a stack.
+pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+
+    // `main` has the number of arguments, their list and the environment's in X0, X1 and X2. Then `rbx` points a word
+    // before the list of arguments, as Linux's first stack pointer does, and `r13` has the environment's.
+    host::raw(&mut asm, &[0xD100_2023, 0xAA02_03ED]); // sub x3, x1, #8; mov x13, x2
+    inputs::measure_strings(&mut asm);
+    pages::call_mmap(&mut asm);
+    inputs::copy_measured_strings(&mut asm);
+    inputs::record_bounds(&mut asm);
+    run_program(&mut asm, main, stack, tables, reserve, fills);
+    asm.finish().unwrap()
+}
+
+fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) {
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+
+    ask_for_limit(asm);
+    pick_size(asm, stack);
+    claim_stack(asm, stack, reserve, to_failed);
+    shared::record_settings(asm, tables);
+    run_main(asm, main, reserve, fills);
+
+    asm.bind(failed);
+    asm.refer(Jump, Symbol::Runtime(Runtime::Overflow));
+}
+
+/// macOS writes the limit at `rsi`, into the settings, which are filled in later.
+fn ask_for_limit(asm: &mut Assembler) {
+    asm.emit(Mov(Rdi, Imm(RLIMIT_STACK)));
+    shared::load_settings(asm, Rsi);
+    host::call(asm, Host::Limit);
+}
+
+/// Puts in `r12` the size of each stack: the limit, or the default if there is none or macOS gave none.
+fn pick_size(asm: &mut Assembler, default: u64) {
+    asm.emit(Mov(R12, Mem(at(Rsi, 0))));
+    asm.emit(MovAbs(R13, default.min(MAX_STACK_BYTES)));
+    asm.emit(Alu(Cmp, Rax, Imm(0)));
+    asm.emit(Cmov(Condition::NotEqual, R12, R13));
+    asm.emit(MovAbs(Rcx, MAX_STACK_BYTES));
+    asm.emit(Alu(Cmp, R12, Reg(Rcx)));
+    asm.emit(Cmov(Condition::Above, R12, R13));
+}
+
+/// Maps the main thread's region of `r12` bytes, and leaves its lowest address in `r13` and its end in `rsp`. If macOS
+/// refuses, it tries the default size once. It jumps to `failed` if that is refused too, or leaves no room for a call.
+fn claim_stack(asm: &mut Assembler, default: u64, reserve: i32, failed: Label) {
+    let claimed = asm.new_label();
+    let to_claimed = claimed.label();
+
+    let again = asm.label_here();
+    asm.emit(Mov(Rsi, Reg(R12)));
+    crate::pages::round_up_to_pages(asm);
+    pages::call_mmap(asm);
+    asm.emit(Alu(Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::GreaterOrEqual), to_claimed);
+    asm.emit(MovAbs(Rcx, default.min(MAX_STACK_BYTES)));
+    asm.emit(Alu(Cmp, R12, Reg(Rcx)));
+    asm.jump(JumpIf(Condition::Equal), failed);
+    asm.emit(Mov(R12, Reg(Rcx)));
+    asm.jump(Jump, again);
+
+    asm.bind(claimed);
+    asm.emit(Mov(R13, Reg(Rax)));
+    asm.emit(Mov(Rsp, Reg(Rax)));
+    asm.emit(Alu(Add, Rsp, Reg(Rsi)));
+    asm.emit(Lea(Rcx, at(R13, reserve)));
+    asm.emit(Alu(Add, Rcx, Imm(16)));
+    asm.emit(Alu(Cmp, Rcx, Reg(Rsp)));
+    asm.jump(JumpIf(Condition::Above), failed);
+}
+
+/// `r13` has the stack's lowest address.
+fn run_main(asm: &mut Assembler, main: Symbol, reserve: i32, fills: &Fills) {
+    shared::fill_in_pointers(asm);
+
+    asm.emit(Mov(Rbx, Reg(R13)));
+    asm.emit(Lea(R15, at(Rbx, reserve)));
+    asm.emit(Mov(Rbp, Imm(0)));
+    asm.emit(Mov(R14, Imm(0)));
+    fills.make_tables(asm);
+    ignore_broken_pipes(asm);
+
+    asm.refer(Call, main);
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    host::call(asm, Host::Exit);
+}
+
+/// Writing to a closed pipe then gives an error, where it would have killed the process.
+fn ignore_broken_pipes(asm: &mut Assembler) {
+    asm.emit(Mov(Rdi, Imm(SIGPIPE)));
+    asm.emit(Mov(Rsi, Imm(IGNORE)));
+    host::call(asm, Host::Signal);
+}

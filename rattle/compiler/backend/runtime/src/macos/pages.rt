@@ -1,0 +1,116 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Mapping, unmapping and remapping memory. What follows from macOS's ways is as in roscopeco's port of Rattle to it.
+
+use super::host::{self, Host};
+use super::thread::make_room;
+use crate::pages::{ADDRESS_SPACE_BYTES, at_least_one_byte};
+use crate::{at, linux, thread};
+use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs, Ret, Store};
+use assembler::Register::{R8, R9, R10, Rax, Rcx, Rdi, Rdx, Rsi};
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::{AluOp, Assembler, Condition, RelativeOp, Width};
+use object::{Code, Processor};
+
+const PAGE_BYTES: i32 = 0x4000;
+
+/// Where mappings start, 64 TiB up. macOS takes a hint below this, but not near 2^47.
+const TOP: u64 = ADDRESS_SPACE_BYTES / 2;
+
+const PROT_READ_WRITE: i32 = 0x3;
+
+/// `MAP_PRIVATE | MAP_ANON`
+const FLAGS: i32 = 0x1002;
+
+const NO_FILE: i32 = -1;
+
+/// Where the settings have the lowest mapping so far, or 0. Linux's start uses the word for an answer of its own.
+const LOWEST_MAPPING: i32 = 32;
+
+/// `fn(size: u64) -> *mut u8`, which is null if macOS refuses. A program can't ask for pages larger than macOS's own,
+/// so no size is special.
+pub fn map(reserve: i32) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+
+    asm.emit(Mov(Rsi, Reg(Rdi)));
+    at_least_one_byte(&mut asm);
+    call_mmap(&mut asm);
+    linux::jump_if_failed(&mut asm, to_failed);
+    asm.emit(Ret);
+
+    asm.bind(failed);
+    make_room(&mut asm, reserve);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `fn(start: *mut u8, size: u64)`. If macOS refuses, the pages leak. A size of 0 does nothing, so an empty mapping's
+/// page leaks too.
+pub fn unmap() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let done = asm.new_label();
+    let to_done = done.label();
+
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));
+    asm.jump(RelativeOp::JumpIf(Condition::Equal), to_done);
+    host::call(&mut asm, Host::Unmap);
+    asm.bind(done);
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `fn(start: *mut u8, size: u64, new_size: u64) -> *mut u8`, which is always null: macOS can't move pages, so the
+/// caller copies them.
+pub fn remap() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// Asks for `rsi` bytes of zeros.
+///
+/// Linux puts each mapping below the last one, and the heap counts on that to align one cheaply: when a mapping isn't
+/// aligned, the same request made longer by the excess is. macOS would put it above, so this asks for the place just
+/// below the lowest mapping so far, from `TOP` down. That is only a hint: macOS never puts a mapping over another,
+/// and goes elsewhere if the place is taken. Threads may race to note the lowest, which only changes the hint.
+pub fn call_mmap(asm: &mut Assembler) {
+    let anywhere = asm.new_label();
+    let to_anywhere = anywhere.label();
+    let asked = asm.new_label();
+    let to_asked = asked.label();
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+
+    thread::load_settings(asm, Rdi);
+    asm.emit(Mov(Rdi, Mem(at(Rdi, LOWEST_MAPPING))));
+    asm.emit(MovAbs(Rax, TOP));
+    asm.emit(Alu(AluOp::Cmp, Rdi, Imm(0)));
+    asm.emit(Cmov(Condition::Equal, Rdi, Rax));
+    asm.emit(Lea(Rax, at(Rsi, PAGE_BYTES - 1)));
+    asm.emit(Alu(AluOp::And, Rax, Imm(-PAGE_BYTES)));
+    asm.emit(Alu(AluOp::Cmp, Rdi, Reg(Rax)));
+    asm.jump(RelativeOp::JumpIf(Condition::Below), to_anywhere);
+    asm.emit(Alu(AluOp::Sub, Rdi, Reg(Rax)));
+    asm.jump(RelativeOp::Jump, to_asked);
+
+    asm.bind(anywhere);
+    asm.emit(Mov(Rdi, Imm(0)));
+
+    asm.bind(asked);
+    asm.emit(Mov(Rdx, Imm(PROT_READ_WRITE)));
+    asm.emit(Mov(R10, Imm(FLAGS)));
+    asm.emit(Mov(R8, Imm(NO_FILE)));
+    asm.emit(Mov(R9, Imm(0)));
+    host::call(asm, Host::Map);
+
+    asm.emit(Alu(AluOp::Cmp, Rax, Imm(0)));
+    asm.jump(RelativeOp::JumpIf(Condition::Less), to_failed);
+    thread::load_settings(asm, Rcx);
+    asm.emit(Store(Width::Bits64, at(Rcx, LOWEST_MAPPING), Rax));
+    asm.bind(failed);
+}

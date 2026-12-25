@@ -28,7 +28,7 @@ pub fn executable(program: &Program, zeros: u64, gap: usize) -> Vec<u8> {
             RuntimeConfig::new(reserve as u64),
             reserve
         ),
-        tables::object(limits),
+        tables::object(Processor::X86_64, limits),
         compile(program, zeros, gap),
     ];
     let file = link::link(&objects, &Pool::new(1)).expect("the program links");

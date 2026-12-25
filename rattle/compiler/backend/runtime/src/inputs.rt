@@ -49,6 +49,15 @@ pub fn record_bounds(asm: &mut Assembler)
 pub fn copy_strings(asm: &mut Assembler)
     ensures { SettlesWithin asm.old asm.new 2048 }
 {
+    measure_strings(asm);
+    pages::call_mmap(asm, pages::MAP_PRIVATE_ANONYMOUS);
+    copy_measured_strings(asm);
+}
+
+/// Puts in `rsi` the size of the mapping that they need, and in `r12` that of the list.
+pub fn measure_strings(asm: &mut Assembler)
+    ensures { SettlesWithin asm.old asm.new 768 }
+{
     asm.emit(Mov(Rsi, Imm(0)));
     asm.emit(Mov(R11, Imm(0)));
     asm.emit(Mov(Rdi, Reg(Rbx)));
@@ -61,8 +70,12 @@ pub fn copy_strings(asm: &mut Assembler)
     pass_list(asm, false);
     asm.emit(Mov(R12, Reg(R11)));
     asm.emit(Alu(Add, Rsi, Reg(R12)));
+}
 
-    pages::call_mmap(asm, pages::MAP_PRIVATE_ANONYMOUS);
+/// Copies them into the mapping at `rax`, which may be an error.
+pub fn copy_measured_strings(asm: &mut Assembler)
+    ensures { SettlesWithin asm.old asm.new 1024 }
+{
     asm.emit(Alu(Cmp, Rax, Imm(0)));
     asm.refer(JumpIf(Condition::Less), Symbol::Runtime(Runtime::Overflow));
 

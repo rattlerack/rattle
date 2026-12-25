@@ -4,12 +4,13 @@
 -- What the runtime's object defines.
 
 from Prim.Native.Nat use ℕ, ◌*◌
-from Rattle.assembler.specs.Assembler use Meets
+from Rattle.assembler.specs.Assembler use MeetsOn
 use Rattle.object.specs.Code as object
 from Rattle.object.specs.Object use Definition, symbol_of
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    contents-Contents as Contents-variants, symbol-Runtime as Runtime, symbol-Symbol as Symbol
+    contents-Contents as Contents-variants, processor-Processor as Processor,
+    symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.table_listings.types use Line
 from Rattle.tables.specs.Listings use IsListing, listed
 from Rattle.tables.specs.Stubs use read_variant_lines, write_tag_lines
@@ -38,16 +39,16 @@ IsBuiltIn it =
     × (it.contents ≡ Contents-variants.Constant
           (record { bytes = built_in_bytes; pointers = []; align = 8 }))
 
-pub record IsRoutine (limits : CompilationConfig) (definition : Definition) (index : ℕ)
+pub record IsRoutine (processor : Processor) (limits : CompilationConfig) (definition : Definition) (index : ℕ)
     (lines : List Line) : Type 0 where
   pub symbol : symbol_of definition ≡ Symbol.Runtime (Runtime.Table index)
   pub code : object.Code
   pub contents : definition.contents ≡ Contents-variants.Code code
-  pub meets : Meets code (IsListing limits lines)
+  pub meets : MeetsOn processor code (IsListing limits lines)
 
-mod _ (limits : CompilationConfig) (definitions : List Definition) where
+mod _ (processor : Processor) (limits : CompilationConfig) (definitions : List Definition) where
   abbrev pub HasRoutine : (index : ℕ) → List Line → Type 0
-  HasRoutine index lines = (it : Definition) × IsIn it definitions × IsRoutine limits it index lines
+  HasRoutine index lines = (it : Definition) × IsIn it definitions × IsRoutine processor limits it index lines
 
   pub record HasProcedures : Type 0 where
     pub each : (index : ℕ) (code : Code)

@@ -28,7 +28,7 @@ mod types;
 mod values;
 mod vectors;
 
-pub use build::{Backend, Unbuilt, executable};
+pub use build::{Backend, Unbuilt, executable, macos_executable};
 pub use check::{Sample, descent, interpret, is_tested, orderings, samples, save};
 pub use deep::Descent;
 pub use dense::FIRST_DENSE_SEED;

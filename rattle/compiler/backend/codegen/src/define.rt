@@ -31,6 +31,8 @@ pub const ALL_OF_MIR: bool = false;
 /// Buffers that are reused from one item to the next.
 #[derive(Drop)]
 pub struct Scratch {
+    /// Whose code `define_function` and its like write.
+    pub(crate) processor: Processor,
     pub(crate) x64: x64_backend::Scratch,
     pub(crate) recipes: recipes::Scratch,
     /// What the functions' recipes may use.
@@ -46,10 +48,19 @@ impl Scratch {
     #[never_panics]
     pub fn with_copies(copies: Arc<Usable>) -> Self {
         Scratch {
+            processor: Processor::X86_64,
             copies,
             x64: x64_backend::Scratch::new(),
             recipes: recipes::Scratch::new(),
         }
+    }
+
+    /// For code of this processor's, which no theorem covers but x86-64's.
+    #[never_panics]
+    pub fn for_processor(processor: Processor) -> Self {
+        let mut scratch = Scratch::new();
+        scratch.processor = processor;
+        scratch
     }
 }
 
@@ -88,7 +99,7 @@ pub fn define_function<'a>(
         layouts,
         signatures,
         ALL_OF_MIR,
-        Processor::X86_64,
+        scratch.processor,
         &mut scratch.x64,
     )?;
     define_compiled(declared, id, function, layouts, compiled, scratch, out)
@@ -106,7 +117,7 @@ pub fn define_compiled(
     out: &mut Vec<Definition>,
 ) -> Result<(), Refusal> {
     let Compiled { code, slots } = compiled;
-    let thunk = x64_backend::thunk(id, function, layouts, &slots, Processor::X86_64, &mut scratch.x64)?;
+    let thunk = x64_backend::thunk(id, function, layouts, &slots, scratch.processor, &mut scratch.x64)?;
 
     let generics = &function.generics;
     define_tables(

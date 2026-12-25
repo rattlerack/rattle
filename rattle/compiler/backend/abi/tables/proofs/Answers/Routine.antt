@@ -7,6 +7,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 use Rattle.goal_lemmas.specs.Loops as loops
 from Rattle.object.specs.Object use Definition
+from Rattle.object.types use processor-Processor as Processor
 from Rattle.table_listings.types use Line
 use Rattle.tables.crate.needs {𝓁} as goal
 from Rattle.tables.specs.Lemmas.Labels use listing_is_labeled
@@ -100,13 +101,13 @@ routine-listing-returns known =
     })
 
 defines_runtime :
-    {limits : CompilationConfig} (procedures : List Definition)
+    {processor : Processor} {limits : CompilationConfig} (procedures : List Definition)
     (built_in reader writer : Definition)
-    → HasProcedures limits procedures
+    → HasProcedures processor limits procedures
     → IsBuiltIn built_in
-    → IsRoutine limits reader 254 read_variant_lines
-    → IsRoutine limits writer 255 write_tag_lines
-    → DefinesRuntime limits (procedures ++ [ built_in, reader, writer ])
+    → IsRoutine processor limits reader 254 read_variant_lines
+    → IsRoutine processor limits writer 255 write_tag_lines
+    → DefinesRuntime processor limits (procedures ++ [ built_in, reader, writer ])
 defines_runtime procedures built_in reader writer has is_built_in is_reader is_writer =
     let rest = [ built_in, reader, writer ] in
     record {

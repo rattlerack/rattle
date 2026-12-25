@@ -13,7 +13,7 @@ from Rattle.object.specs.Code use Code
 from Rattle.object.specs.Object use Definition, symbol_of
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    contents-Contents as Kinds, symbol-Runtime as Runtime, symbol-Symbol as Symbol,
+    X86_64, contents-Contents as Kinds, symbol-Runtime as Runtime, symbol-Symbol as Symbol,
     symbol-Symbol as Symbols
 use Rattle.table_linking.specs.Objects as Tables
 pub from Rattle.table_linking.specs.Objects use Defines
@@ -172,7 +172,7 @@ mod _ (program : Program) (choices : Choices) (definitions : List Definition) wh
     pub compare_routine : DefinesRoutine definitions Runtime.Compare CompareRoutine
     pub remainder_routine : DefinesRoutine definitions Runtime.Remainder RemainderRoutine
     pub table_runtime :
-        (own : List Definition) × DefinesRuntime program.declarations.limits own
+        (own : List Definition) × DefinesRuntime X86_64 program.declarations.limits own
         × ((it : Definition) → IsIn it own → IsIn it definitions)
     pub has_named : (caller id : FunctionId) (f : Function) (local : Local)
         → program.functions caller ≡ some f

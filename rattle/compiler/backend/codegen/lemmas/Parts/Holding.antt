@@ -38,6 +38,7 @@ from Rattle.mir.specs.Types.Items.ItemDeclaration use Declaration
 from Rattle.mir.types use item-Declaration as Kinds
 from Rattle.object.specs.Contents use pointers_of
 from Rattle.object.specs.Object use Definition, Object
+from Rattle.object.types use X86_64
 from Rattle.recipes.specs.Recipes use targets_of
 from Rattle.recipes.specs.Slots use is_plain
 from Rattle.runtime.specs.Routines use Hole
@@ -690,7 +691,7 @@ mod _ (program : Program) (declared : ℕ → Signature) (declarations : List (N
 
   pub holds_all :
       HasByteRoutines whole
-      → ((own : List Definition) × DefinesRuntime program.declarations.limits own
+      → ((own : List Definition) × DefinesRuntime X86_64 program.declarations.limits own
           × ((it : Definition) → IsIn it own → IsIn it whole))
       → HoldsCode program choices whole
         × (statics : HoldsStatics program whole) × Fills program declarations choices
