@@ -3,6 +3,7 @@
 
 //! The step that runs a program's MIR.
 
+use crate::calls::system_call_names;
 use base::ItemId;
 use cli::arguments::Arguments;
 use cli::header::Kind;
@@ -74,15 +75,4 @@ fn can_be_main(function: &mir::Function<'_>) -> bool {
     function.generics.parameter_count == 0
         && function.parameters.len() == 0
         && matches!(function.result, mir::Ty::Int(mir::IntTy::U8))
-}
-
-/// Those that a program for this system may make.
-#[cfg(target_os = "linux")]
-fn system_call_names() -> Vec<String> {
-    runtime::system_call_names()
-}
-
-#[cfg(target_os = "macos")]
-fn system_call_names() -> Vec<String> {
-    arm64_runtime::system_call_names()
 }

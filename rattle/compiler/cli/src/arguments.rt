@@ -5,7 +5,7 @@
 
 use driver::Tests;
 use limits::{CompilationConfig, EffortConfig};
-use resolve::BuildTarget;
+use resolve::{BuildTarget, THIS_TARGET};
 use runtime::RuntimeConfig;
 
 pub const USAGE: &str = "\
@@ -243,7 +243,7 @@ impl<'a> Arguments<'a> {
         let mut words = words.iter();
         let mut arguments = Arguments {
             step: parse_step(words.next().map_or("", |word| word.as_str()))?,
-            target: BuildTarget::HERE,
+            target: THIS_TARGET,
             crate_name: "",
             library_crates: Vec::new(),
             features: Vec::new(),

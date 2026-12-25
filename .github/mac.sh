@@ -4,10 +4,8 @@
 set -euo pipefail
 compiler=$1 output=$2; shift 2
 cp -a . ../for-mac; cd ../for-mac
-(cd library/std/macos && find . -type f ! -name absent) | while read -r file; do
-  mkdir -p "library/std/$(dirname "$file")"; cp --remove-destination "library/std/macos/$file" "library/std/$file"
-done
-while read -r file; do rm "library/std/$file"; done < library/std/macos/absent
+source bootstrap/steps.sh
+lay_over macos
 # The compiler that builds the new one doesn't know the second target yet, so the sources can't name it.
 python3 - <<'P'
 import os
@@ -23,7 +21,6 @@ import struct
 name = b'@executable_path/libantt.dylib\0'; name += b'\0' * (-len(name) % 8); size = 24 + len(name)
 open('build/libantt.dylib', 'wb').write(struct.pack('<8I', 0xFEEDFACF, 0x100000C, 0, 6, 1, size, 0, 0) + struct.pack('<6I', 0xD, size, 24, 0, 0, 0) + name)
 P
-source bootstrap/steps.sh
 export TARGET=aarch64-macos
 hash_logic | compiler/proving/logic-hashes/quote.sh > build/compiler/proving/logic-hashes/src/lib.rt
 mkdir -p "$output" build/mac/std; status=0

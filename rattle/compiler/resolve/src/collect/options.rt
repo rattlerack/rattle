@@ -170,13 +170,6 @@ pub enum BuildTarget {
 }
 
 impl BuildTarget {
-    /// The one that this compiler runs on, which a build is for if nothing says otherwise.
-    #[cfg(target_os = "linux")]
-    pub const HERE: BuildTarget = BuildTarget::X64Linux;
-
-    #[cfg(target_os = "macos")]
-    pub const HERE: BuildTarget = BuildTarget::Arm64Macos;
-
     pub fn named(name: &str) -> Option<BuildTarget> {
         match name {
             "x86_64-linux" => Some(BuildTarget::X64Linux),

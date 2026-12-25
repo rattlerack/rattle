@@ -30,6 +30,22 @@ dependencies() {
   sed -En 's|^ *(deps = \[)?"//([^"]*).*|\2|p' "${1%:*}/BUILD.bazel"
 }
 
+# lay_over SYSTEM: puts each crate's own files for that system, which its folder of that name has, in the place of its
+# usual ones. The file `absent` there names those that the system has none of. This changes the sources, so it is for a
+# copy of them.
+lay_over() {
+  local folder file
+  find library compiler -type d -name "$1" | while read -r folder; do
+    [ -e "$folder/../BUILD.bazel" ] || continue
+    (cd "$folder" && find . -type f ! -name absent) | while read -r file; do
+      mkdir -p "$(dirname "$folder/../$file")"
+      rm -f "$folder/../$file"
+      cp "$folder/$file" "$folder/../$file"
+    done
+    [ ! -e "$folder/absent" ] || while read -r file; do rm "$folder/../$file"; done < "$folder/absent"
+  done
+}
+
 # Lists a crate and all those below it, each after its dependencies.
 crates() (
   declare -A seen

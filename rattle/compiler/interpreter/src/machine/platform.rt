@@ -10,16 +10,10 @@ ghost { from RattleLemmas.Options use IfSome };
 use crate::language::bytes::{Byte, numbers};
 use crate::language::integer::Integer;
 use crate::language::value::{Pointer, Value};
+use crate::machine::system::EXIT;
 use crate::machine::world::World;
 use crate::outcome::{Fault, Outcome};
 use std::collections::VecDeque;
-
-/// What ends a process: Linux's `exit_group`, and macOS's `_exit`.
-#[cfg(target_os = "linux")]
-const EXIT: &[u8] = b"exit_group";
-
-#[cfg(target_os = "macos")]
-const EXIT: &[u8] = b"exit";
 
 const STDIN: u64 = 0;
 
@@ -149,10 +143,11 @@ impl World {
             (b"nanosleep", [asked, left]) => {
                 Ok(self.sleep(asked.as_pointer()?, left.as_pointer()?)?)
             }
-            (EXIT, [status]) => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),
-            (b"read" | b"write" | b"clock_gettime" | b"nanosleep" | EXIT, _) => {
+            (name, [status]) if name == EXIT => Err(Outcome::Exited((as_natural(status)? % 256) as u8)),
+            (b"read" | b"write" | b"clock_gettime" | b"nanosleep", _) => {
                 Err(Outcome::Faulted(Fault::InvalidSystemCall))
             }
+            _ if name == EXIT => Err(Outcome::Faulted(Fault::InvalidSystemCall)),
             _ if self.may_call(name) => Err(Outcome::LacksSystemCall),
             _ => Err(Outcome::Faulted(Fault::InvalidSystemCall)),
         }
