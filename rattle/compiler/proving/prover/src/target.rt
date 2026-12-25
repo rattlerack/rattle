@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Contracts and goals take the target as an instance. What is checked for just the build's target gives that one.
 
 ghost { from Rattle.antt.specs.Term use term_of };

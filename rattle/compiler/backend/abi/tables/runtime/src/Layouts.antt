@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Laying out a type. Each kind of type drafts its layout in scratch, once the types in it are laid out.
 --
 -- `lay_out` goes down to a type that is ready for that, and back up, as `resolve` does for parts.

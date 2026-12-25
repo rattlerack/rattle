@@ -78,3 +78,5 @@ int main(void) {
     printf(" %ld\n", outside);
   }
 }
+
+// Modified by RattleRack contributors, 2026.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What each function of macOS's table is to a crate that calls it: its signature, with a proof that the table has the
 -- call as the signature says. Linux's `RattleLinuxHost.Proofs` does the same for its table, and its lemmas do the work.
 

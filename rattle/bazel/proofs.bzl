@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """The actions that prove a crate, which run beside those that compile it.
 
 Only contracts pass from crate to crate. They don't depend on any body or proof, so editing one of

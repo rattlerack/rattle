@@ -1,5 +1,5 @@
 -- Modified by Anthropic, 2026-12-14
-
+-- Modified by RattleRack contributors, 2026.
 -- Facts about a type's variants, once its fields' types are laid out. These change nothing.
 
 from Prim.Native.Nat use suc, ℕ, ◌^◌

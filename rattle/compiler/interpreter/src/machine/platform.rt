@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! A platform with `report` and the system's `read`, `write` and exit, on standard streams that
 //! are buffers, and with the calls of `clock.rt`.
 //! See `Linux.antt` in the machine's tests.

@@ -159,3 +159,5 @@ never_panics = record {
 
 its_claim_is_unchanged : apart_from_reports never_panics ≡ never_panics
 its_claim_is_unchanged = refl
+
+-- Modified by RattleRack contributors, 2026.

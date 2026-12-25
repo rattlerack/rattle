@@ -1,5 +1,5 @@
 -- Modified by Anthropic, 2026-12-14
-
+-- Modified by RattleRack contributors, 2026.
 -- Choosing where an enum's tag goes. The layout is drafted in scratch, and these words follow it.
 
 from Prim.Native.Nat use ℕ, ◌^◌

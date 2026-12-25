@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- A whole that is written part by part: each part has the whole's bytes where it goes.
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌

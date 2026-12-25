@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Operators and casts on scalars and on integers of 128 bits alike, for both readers.
 
 from Prim.Native.Nat use ℕ

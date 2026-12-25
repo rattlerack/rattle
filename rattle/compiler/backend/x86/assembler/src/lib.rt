@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Turns instructions and labels into code. The instructions are x86-64's, and each processor has
 //! its bytes for them.
 

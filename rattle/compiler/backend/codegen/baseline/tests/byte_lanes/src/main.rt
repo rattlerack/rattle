@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Compiles programs that try each test on each pair of bytes, eight lanes at a time and lane by lane,
 //! into the folder that the argument names. One aborts if the two ways differ.
 

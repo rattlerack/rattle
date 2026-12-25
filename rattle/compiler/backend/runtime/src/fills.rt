@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Making tables before `main`, and putting them in the statics that hold them.
 
 ghost { from Rattle.assembler.specs.Assembler use Appends };

@@ -106,3 +106,5 @@ seen = {}
 KINDS = """bitwise bitwise constant constant sum sum half sumi sumi carry movw field field field extract shift div madd long high turn turn
     select ccmpi rmif adrp call jump cbz move move move move move order prfm fccmp i2f f2i fmovw lanes lanes lanes lanes lanes shl shl mix mix
     addp tbl ext whole whole alone alone pairs cut cut longs grow shifti shifti dup ins movi flanes flanes fmla flane1 f2ilane i2flane fcvtl fcvtn""".split()
+
+# Modified by RattleRack contributors, 2026.

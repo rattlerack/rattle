@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # run_tests.sh HARNESS IO_HARNESS LIST [SECONDS]: runs each test in a process of its own.
 set -eu
 for file in "$1" "$2"; do

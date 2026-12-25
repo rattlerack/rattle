@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The arm64 code that the compiler writes for this function does what its contract says.
 --
 --     fn add_checked(a: u8, b: u8) -> u8

@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Defines the functions that were compiled directly.
 
 ghost { from Rattle.codegen.specs.Internal.Definitions use Adds, HasEach };

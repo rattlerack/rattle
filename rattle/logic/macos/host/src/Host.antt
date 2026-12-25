@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- macOS on arm64, as the logic sees it. A program's theorem names only its target, limits and table.
 --
 -- The target is `RattlePlatform`'s for macOS, whose layouts are x86-64's and whose pages have 16 KiB. The table is

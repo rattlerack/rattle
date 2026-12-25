@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The instructions that make an atomic access. All but one of their steps leave memory alone.
 
 from Arm64.Decode use Instr, casal, decode, ldaddal, swpal, ubfm

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- `CLZ` and `RBIT` count zeros as the language does.
 
 from Arm64.Execute use reversed, zeros_above

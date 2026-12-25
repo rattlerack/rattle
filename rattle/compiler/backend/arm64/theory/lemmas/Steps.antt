@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Running a sequence of words, and what is known between two of them.
 
 from Arm64.Decode use Instr, decode

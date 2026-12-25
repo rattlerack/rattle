@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The functions of macOS's library that a program may call. The logic's `RattleMacos.Calls.rows` has the same.
 
 use crate::host::Answer;

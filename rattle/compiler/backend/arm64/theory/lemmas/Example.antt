@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- `add_checked_returns` isn't empty: here is a processor that meets all that it assumes, about to call
 -- `add_checked(19, 23)`. The code is at 65536, and the stack's top is 1048576.
 

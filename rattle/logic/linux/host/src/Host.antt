@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- x86-64 Linux, as the logic sees it. A program's theorem names only its target, limits and table.
 
 mod Host {𝓁} where

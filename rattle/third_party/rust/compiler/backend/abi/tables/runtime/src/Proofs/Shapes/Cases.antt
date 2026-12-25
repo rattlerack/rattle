@@ -1,5 +1,5 @@
 -- Modified by Anthropic, 2026-12-14
-
+-- Modified by RattleRack contributors, 2026.
 -- What the rules say of one variant, in terms of its fields' positions.
 
 from Prim.Native.Nat use max, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌

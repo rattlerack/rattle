@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The third step for a crate, which has MIR's type checker run on it.
 //!
 //! That takes the layout of every type that the crate names, with private fields and futures' frames. It is

@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The passes' buffers, which a thread reuses from one item to the next.
 
 use crate::passes::Claim;

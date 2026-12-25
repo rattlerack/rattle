@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The executable that adequacy speaks of, and how its guarantee gives `main`'s claim.
 
 mod Executable {κ μ (𝓁 ≥ κ ⊔ μ)} where

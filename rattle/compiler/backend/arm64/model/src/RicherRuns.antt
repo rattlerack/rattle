@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What the instructions of `Richer` do, after the Arm Architecture Reference Manual.
 
 from Arm64.Floats use binary_result, converted, fused_result, lane, unary_result, width_of

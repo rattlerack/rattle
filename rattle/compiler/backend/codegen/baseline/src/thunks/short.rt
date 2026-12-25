@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! A thunk that moves the words from register to register. It jumps to its function, or calls it if
 //! the result has to be converted.
 

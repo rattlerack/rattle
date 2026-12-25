@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The code for an intrinsic loads its operands, operates on them, and assigns the answer.
 
 from Prim.Native.Nat use ℕ

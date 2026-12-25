@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Constants, and arithmetic with the flags that it leaves.
 
 from Arm64.Decode use Instr, adds, ands, decode, orr, subs, sum

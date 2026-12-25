@@ -324,3 +324,5 @@ exiting it =
       λ claimed.
         not_before_exit claimed.0 claimed.1 _ claimed.3
           (subst ReadsOnce (claimed.5).2 ((claimed.5).1).1)
+
+-- Modified by RattleRack contributors, 2026.

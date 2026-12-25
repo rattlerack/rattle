@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Mapping, unmapping and remapping memory. What follows from macOS's ways is as in roscopeco's port of Rattle to it.
 
 ghost { from Rattle.assembler.specs.Labels use SettlesWithin };

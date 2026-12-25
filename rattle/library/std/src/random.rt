@@ -1,4 +1,4 @@
-// Copyright 2026 Anthropic PBC
+// Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
 //! Random bytes from Linux's entropy source. Asking for them is a system call, so it needs an unconfined function

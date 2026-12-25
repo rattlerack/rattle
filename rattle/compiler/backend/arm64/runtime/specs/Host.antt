@@ -1,5 +1,5 @@
--- Copyright 2026 RattleRack contributors
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The words with which the runtime calls a function of macOS's library. `src/host.rt` explains each of them. They are those
 -- of roscopeco's port of Rattle to macOS.

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- One rule for every wrapper: a system call on any number of borrowed slices.
 from RattleGenerated.Prelude use ThisTarget
 mod Rule {𝓁} ⦃this_target : ThisTarget⦄ where

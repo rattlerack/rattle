@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Starting the process, and starting a thread.
 //!
 //! A spawned thread has a region. It begins with `reserve` bytes for code that doesn't check the

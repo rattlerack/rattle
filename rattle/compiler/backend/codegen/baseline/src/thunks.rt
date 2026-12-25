@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Where a call through a descriptor enters a function. It gets one word for each argument, and
 //! passes them on as a direct call would.
 //!

@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Compiles test programs with only proved code for their vectors, into the folder that the argument
 //! names. `runs` says that each has to agree with the interpreter.
 

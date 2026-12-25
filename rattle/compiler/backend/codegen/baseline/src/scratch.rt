@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Buffers that are reused from one function to the next.
 
 ghost { from Rattle.assembler.specs.Assembler use empty_for };

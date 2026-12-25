@@ -37,3 +37,5 @@ The `rattle` executable normally checks proofs itself, so a buggy compiler could
 - The shell scripts that drive the build.
 
 The final `rattle` executable is not verified, since it statically links AnTT (written in Rust) and `bootstrap.sh` builds it without checking proofs. [BACKEND.md](BACKEND.md) has the precise theorem, the full trusted base and the backend's design.
+
+<!-- Modified by RattleRack contributors, 2026. -->

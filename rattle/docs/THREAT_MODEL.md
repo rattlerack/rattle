@@ -76,3 +76,5 @@ The front end's correctness is best effort, and it [silently miscompiles some pr
 ## Testing
 
 We have compared the front end against an independent compiler, fuzzed the backend against the MIR interpreter, and had AI agents [attack and audit](THREAT_MODEL_DETAILS.md#how-it-has-been-tested) nearly all of this folder. The audit, which didn't cover AnTT or the machine model, found no miscompilations in the verified backend for programs without foreign code, but it found dozens of bugs in the front end, foreign code support and contracts. Some are still open and unlisted, and since every search has found something, you should expect more.
+
+<!-- Modified by RattleRack contributors, 2026. -->

@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The process's first instructions, which macOS calls as C's `main`, on a stack of its own at SP. The program's stack
 //! is a mapping of `RLIMIT_STACK` bytes, and SP stays for the calls to macOS's library. This follows roscopeco's port of
 //! Rattle to macOS.

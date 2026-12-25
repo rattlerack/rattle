@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Keeps the crate's resolved items up to date.
 //!
 //! The passes read them directly, so the engine doesn't see those reads. Each batch instead records the

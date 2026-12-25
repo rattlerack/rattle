@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Every table of terms has a context, which is that of a function with those terms.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌

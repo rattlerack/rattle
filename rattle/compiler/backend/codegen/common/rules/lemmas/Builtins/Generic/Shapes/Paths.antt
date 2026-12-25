@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The path of fields that the code for a place gathers, and the offsets in a type's own table.
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # Checks the logic and the library with build/rattle, and packs the results as build/checked.tar.gz.
 # BAZEL_TEST replaces the command "bazel test".
 

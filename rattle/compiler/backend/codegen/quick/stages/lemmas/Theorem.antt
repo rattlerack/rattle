@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The stages add up to the theorems about one function.
 
 from Rattle.assembler.specs.Lemmas.Units use nothing_is_whole

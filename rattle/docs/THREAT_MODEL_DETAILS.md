@@ -390,3 +390,5 @@ A match guard that writes through a raw pointer can also change which arm runs.
 Every search has found something, so expect more. The earlier ones ran before the compiler's source took its present form. The compiler built from this source rebuilds its Rattle part byte for byte.
 
 In December 2026, AI agents then read nearly all of this tree, though not AnTT or the model of x86-64. Without foreign code, they found no verdict that is false of its MIR, and no miscompilation in a proved build's backend. They did find about 40 bugs in the front end, about ten in our support for foreign code, and over a dozen more ways for a contract to mislead. Some of those are still open, and this page doesn't list them all. Names that were crafted to share a hash also got verdicts for another claim than the source's, and a verdict now refuses such names.
+
+<!-- Modified by RattleRack contributors, 2026. -->

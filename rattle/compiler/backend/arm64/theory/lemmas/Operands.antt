@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Constants, addresses and operands.
 
 from Arm64.Decode use Size, bits16, bits32, bits64, bits8, decode, ldr, unscaled

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- A program's theorem, from its crates'.
 
 mod Closing {κ μ (𝓁 ≥ κ ⊔ μ)} where

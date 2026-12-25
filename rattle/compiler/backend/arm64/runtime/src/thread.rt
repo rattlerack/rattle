@@ -1,6 +1,6 @@
-// Copyright 2026 RattleRack contributors
+// Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Threads, which macOS starts as C code, each on a stack of its own at SP. A thread's region is as on Linux: the
 //! program's stack and the thread locals. This follows roscopeco's port of Rattle to macOS.
 

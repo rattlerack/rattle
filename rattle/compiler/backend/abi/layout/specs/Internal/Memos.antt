@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What is true of the layouts that have been worked out.
 
 from Prim.Native.Nat use suc, ℕ, ◌<◌, ◌≤◌

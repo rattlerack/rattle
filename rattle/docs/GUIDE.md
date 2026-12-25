@@ -283,3 +283,5 @@ See the READMEs for [`core`](../library/core/README.md) and [`std`](../library/s
 - **Debug information**: Executables have function names but no line or unwind tables, and an inlined function shows up under its caller's name in profiles and debuggers.
 
 [The reference](REFERENCE.md#other-rules) lists the smaller restrictions.
+
+<!-- Modified by RattleRack contributors, 2026. -->

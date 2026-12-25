@@ -4,6 +4,9 @@ and notices are in the folder that its entry names.
 
 "The earlier Rattle" is a toolchain of ours that isn't released.
 
+RattleRack contributors have changed this folder since Anthropic released it. Each file that they changed says so, but for
+this one and those that can't hold a comment, which are the JSON files and the lock files.
+
 
 Ported or copied
 

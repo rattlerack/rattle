@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- A type with a variant has a shape, and a value's variant can be told from the others.
 
 from Prim.Native.Nat use ℕ, ◌<◌
