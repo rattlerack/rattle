@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 load("//bazel:rules.bzl", "rattle_library")
+load("//tests:defs.bzl", "theorem_test")
 
 rattle_library(
     name = "arm64_adapters",
@@ -18,4 +19,11 @@ rattle_library(
         "//compiler/mir",
         "//library/std",
     ],
+)
+
+theorem_test(
+    name = "arm64_adapters_test",
+    tags = ["manual"],
+    size = "small",
+    crate = ":arm64_adapters",
 )

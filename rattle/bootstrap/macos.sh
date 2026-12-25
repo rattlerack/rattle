@@ -17,7 +17,7 @@ usage() { echo "usage: $0 compiler | antt START FOLDER" >&2; exit 2; }
 [ $# = 3 ] || usage
 # In MiB, what one folder takes at the most.
 case $1 in
-  compiler) needs=1500 ;;
+  compiler) needs=800 ;;
   antt) needs=5000 ;;
   *) usage ;;
 esac
