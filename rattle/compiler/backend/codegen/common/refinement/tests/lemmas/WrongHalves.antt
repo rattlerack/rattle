@@ -149,5 +149,5 @@ back_end_never_returns floats constants it emitted = never_returns it (
 
 pub lowering_returns_no_word : IsNotLowered names returning_nothing spinning_code
 lowering_returns_no_word floats it lowered = Trapped.returns_a_word it floats (
-    lowered it.linked (host_of it.x86) 0 it.is_linked (has_no_wrapper it) it.site it.start
+    lowered it.linked (host_of it.x86) 0 it.x86.is_x86 it.is_linked (has_no_wrapper it) it.site it.start
       it.is_direct.0 it.is_direct.2 it.starts)
