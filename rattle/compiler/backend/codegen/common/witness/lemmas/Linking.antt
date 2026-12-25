@@ -194,6 +194,7 @@ mod _ (program : Program) (id : FunctionId) (code : Code) where
             ids_differ = λ _ _ never _ _ _. absurd (cc only never);
           })
           (record {
+            is_x86 = refl;
             is_placed = record {
               is_x86_64 = is_plain.is_for_x86;
               cache_fits = omega only;

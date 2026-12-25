@@ -5,7 +5,7 @@
 
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
 use Rattle.assembler.specs.Arm64 as Words
-from Rattle.assembler.specs.Assembler use Is, Placement
+from Rattle.assembler.specs.Assembler use Is, Placement, units_in
 from Rattle.assembler.specs.Bytes use encode_for, jump_size, opcode_for
 from Rattle.assembler.specs.Encoding use encode, head, opcode_bytes, relative_opcode, rex_prefix
 from Rattle.assembler.specs.Instructions use Instruction, Jump, Relative, RelativeOp
@@ -17,8 +17,12 @@ from Rattle.object.specs.Lemmas.Relocate use length-little_endian
 from Rattle.object.specs.Processor use IsWhole, unit
 from Rattle.object.types use Aarch64, X86_64, processor-Processor as Processor
 from native.List use length, length-append
-from std.List use List, ◌++◌
+from std.List use List, [], ◌++◌
 from std.Path use refl, subst, ◌≡◌
+
+pub opcode_is_short : (p : Processor) (op : RelativeOp) → length (opcode_for p op) ≤ 20
+opcode_is_short X86_64 op = omega only (Lengths.opcode_is_brief op)
+opcode_is_short Aarch64 op = Arm64.opcode_is_brief op
 
 pub both_whole :
     (p : Processor) (a b : ℕ) → IsWhole p a → IsWhole p b → IsWhole p (a + b)
@@ -72,13 +76,15 @@ on_x86 {i} {at} {from} {to} is_x86 code =
       is_x86 (code.has_text, code.ends)
 
 pub adds_instruction : (p : Processor) (bytes : List ℕ) (i : Instruction)
-    → length (bytes ++ encode_for p i) / unit p ≤ length bytes / unit p + 15
+    → units_in p (bytes ++ encode_for p i) ≤ units_in p bytes + 15
+unfolding units_in
 adds_instruction p bytes i =
     rw (length-append bytes (encode_for p i))
       (adds_units p (length bytes) _ 15 (instruction_is_whole p i) (is_brief p i))
 
 pub adds_reference : (p : Processor) (bytes : List ℕ) (op : RelativeOp) (n : ℕ)
-    → length ((bytes ++ opcode_for p op) ++ little_endian 4 n) / unit p ≤ length bytes / unit p + 15
+    → units_in p ((bytes ++ opcode_for p op) ++ little_endian 4 n) ≤ units_in p bytes + 15
+unfolding units_in
 adds_reference p bytes op n =
     let size : length ((bytes ++ opcode_for p op) ++ little_endian 4 n)
         ≡ length bytes + (length (opcode_for p op) + 4) =
@@ -88,9 +94,22 @@ adds_reference p bytes op n =
       (adds_units p (length bytes) _ 15 (both_whole p _ _ (opcode_is_whole p op) (word_is_whole p))
         (reference_is_brief p op))
 
-pub few_units : (p : Processor) (n units : ℕ) → IsWhole p n → n / unit p ≤ units → n ≤ 4 * units
+pub few_units : (p : Processor) (bytes : List ℕ) (units : ℕ)
+    → IsWhole p (length bytes)
+    → units_in p bytes ≤ units
+    → length bytes ≤ 4 * units
+unfolding units_in
 few_units X86_64 _ _ _ few = omega only few
 few_units Aarch64 _ _ whole few = omega only (whole, few)
+
+pub units_are_bytes : (bytes : List ℕ) → units_in X86_64 bytes ≡ length bytes
+unfolding units_in
+units_are_bytes _ = omega only
+
+pub no_units : (p : Processor) → units_in p [] ≡ 0
+unfolding units_in
+no_units X86_64 = refl
+no_units Aarch64 = refl
 
 pub nothing_is_whole : (p : Processor) → IsWhole p 0
 nothing_is_whole X86_64 = refl

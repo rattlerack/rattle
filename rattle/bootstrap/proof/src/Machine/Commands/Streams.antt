@@ -19,7 +19,8 @@ from RattleMiniProof.Machine.Commands.Steps use
     CanTouch, byte_count-range, effective-below, go, go_load, go_store, may_write, saved
 from RattleMiniProof.Machine.Commands.Written use Joins, Written, nothing_written, written_more
 from RattleMiniProof.Machine.Placed use
-    At, ends_low, first_of, jumps_back, jumps_if, past, past-join, rest_of, size_of-join, unlabeled
+    At, IsX86, ends_low, first_of, jumps_back, jumps_if, past, past-join, rest_of, size_of-join,
+    unlabeled
 from native.Bool use ltb-eq-false_iff, ltb-eq-true_iff
 from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
@@ -62,8 +63,8 @@ starts_empty down _ = omega only
 starts_empty fill _ = omega only
 
 -- The source is an address for a copy, and the word for a fill.
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) (w : World runner)
-    (first : Core) (target size source : ℕ) (wanted : (i : ℕ) → ℕ) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    (w : World runner) (first : Core) (target size source : ℕ) (wanted : (i : ℕ) → ℕ) where
   abbrev pub WrittenBy : Way → (count : ℕ) (now : ℕ → ℕ) → Type 0
   WrittenBy way count =
       Written target (low_end way size count) (high_end way size count) wanted first.bytes

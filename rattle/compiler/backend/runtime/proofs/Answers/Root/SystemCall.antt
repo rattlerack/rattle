@@ -1,12 +1,12 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
-from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod SystemCall {𝓁 ≥ 1} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌
 from Rattle.assembler.specs.Assembler use Appends, When
 from Rattle.assembler.specs.Lemmas.Appends use appends_nothing, ◌▸◌
+from Rattle.object.types use X86_64
 use Rattle.runtime.crate.needs {𝓁} as goal
 from Rattle.runtime.specs.Vdso use CallCode, TriesClock
 from native.Bool use eqb

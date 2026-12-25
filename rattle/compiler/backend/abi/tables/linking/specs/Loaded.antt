@@ -10,7 +10,8 @@ from Rattle.object.specs.Contents use size_of
 from Rattle.object.specs.Object use Definition, symbol_of
 from Rattle.object.specs.Types.Contents use Contents
 from Rattle.object.types use
-    contents-Contents as Contents-variants, symbol-Runtime as Runtime, symbol-Symbol as Symbol
+    X86_64, contents-Contents as Contents-variants, symbol-Runtime as Runtime,
+    symbol-Symbol as Symbol
 from Rattle.table_linking.specs.Codes use id_of
 from Rattle.table_linking.specs.Objects use Choices, Defines, HoldsTables
 from RattleDenotation.Program use Program
@@ -168,6 +169,7 @@ mod _ (it : Loaded) (choices : Choices) (definitions : List Definition) where
 
   -- What the linker's and the loader's theorems give.
   pub record Loads : Type 0 where
+    pub is_x86 : it.linked.processor ≡ X86_64
     pub is_placed : IsPlaced (executable_of it choices definitions)
     pub cache_fits : (it.cache.start % 8 ≡ 0) × build_target.page_size ≤ it.cache.size
     pub depth_fits : it.program.declarations.limits.max_type_depth < 2 ^ 32

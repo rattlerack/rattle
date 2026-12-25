@@ -46,8 +46,8 @@ halves_are_right names floats input needs wrapper body whole f lowered is_monoto
     halves_compose (scene_with optimized.last.area) f optimized.last optimized.Given start _
       optimized.refines.area
       (subst (λ area. Lowered (scene_with area) f start _) (sym optimized.refines.area)
-        (lowered linked (host_of x86) constants x86.is_x86 is_linked has_wrapper site start is_callee is_direct
-          starts))
+        (lowered linked (host_of x86) constants x86.is_x86 is_linked has_wrapper site start
+          is_callee is_direct starts))
       optimized.refines is_monotone optimized.is_monotone
       (optimized.is_provided linked x86 entry has_body).given
       (optimized.is_emitted linked x86 entry has_body)

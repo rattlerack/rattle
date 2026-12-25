@@ -25,11 +25,12 @@ from RattleMiniProof.Activation.Accesses use IsHidden, afresh, is_hidden, synchr
 from RattleMiniProof.Activation.Trees use world_on
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, Described, Heap, IsFrame, Scope
-from RattleMiniProof.Machine.Placed use At, emitted, past, unlabeled
+from RattleMiniProof.Machine.Placed use At, IsX86, emitted, past, unlabeled
 from std.Path use subst, subst⁻¹, ◌≡◌
 
-mod _ {linked : Linked} {this : Activation linked} (goal : Goal (runner_of this.host))
-    (scope : Scope this) (locals : Locals) (i : Instruction) (to : ℕ) (access : Access) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    (goal : Goal (runner_of this.host)) (scope : Scope this) (locals : Locals) (i : Instruction)
+    (to : ℕ) (access : Access) where
   -- The instruction, run from `s`, matches an atomic operation that gives this thread and memory.
   pub record MatchesAtomic (s : Core) (thread : Thread) (changed : Memory) : Type 0 where
     pub can_execute : CanExecute i to s
@@ -45,9 +46,10 @@ mod _ {linked : Linked} {this : Activation linked} (goal : Goal (runner_of this.
             (destination i to s)
             (record (execute i to result s) { bytes = bytes })
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)} (h : Heap)
-    {from : ℕ} {s : Core} {scope : Scope this} {locals : Locals} {i : Instruction}
-    (frame : IsFrame this scope locals h.memory s.bytes) (code : At linked.text (emit i) from) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} (h : Heap) {from : ℕ} {s : Core} {scope : Scope this}
+    {locals : Locals} {i : Instruction} (frame : IsFrame this scope locals h.memory s.bytes)
+    (code : At linked.text (emit i) from) where
   pub go_atomic : (thread : Thread) (access : Access)
       → Suits (atomic access) i
       → IsAtomic this.host.setting h.memory thread access

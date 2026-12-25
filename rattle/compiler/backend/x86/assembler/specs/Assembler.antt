@@ -95,9 +95,12 @@ pub record Appends (old new : Draft) (fragment : Fragment) : Type 0 where
       → IsPlaced at new
       → fragment at (at.base + length old.code.bytes) (at.base + length new.code.bytes)
 
--- How much code there is, in the processor's units: bytes for x86-64.
+-- How many of the processor's units these are: x86-64's are bytes.
+unfoldable pub units_in : Processor → Bytes → ℕ
+units_in processor bytes = length bytes / unit processor
+
 abbrev pub size_of : Draft → ℕ
-size_of draft = length draft.code.bytes / unit draft.processor
+size_of draft = units_in draft.processor draft.code.bytes
 
 abbrev pub AddsAtMost : (old new : Draft) (units : ℕ) → Type 0
 AddsAtMost old new units =

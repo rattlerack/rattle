@@ -56,7 +56,7 @@ from RattleMiniProof.Host use Host, runner_of
 from RattleMiniProof.Invariant use Activation, At, Heap, Ready, is_temporary
 use RattleMiniProof.Machine.Placed as Placed
 from RattleMiniProof.Machine.Placed use
-    first_of, not_invalid, past, past-join, rest_of, size_of-join, size_of-nothing
+    IsX86, first_of, not_invalid, past, past-join, rest_of, size_of-join, size_of-nothing
 from RattleMiniProof.Machine.X64.Steps use step
 from RattleTrees.Node use fault, op
 from RattleTrees.Proofs.Tree use fault-bind, pure-bind, root-node
@@ -87,7 +87,7 @@ lowers size s = by_offset (size + 8) omega
     by_offset zero never = absurd (omega only never)
     by_offset (suc _) _ = omega only
 
-mod _ {linked : Linked} (host : Host linked) (site : CallSite)
+mod _ {linked : Linked} (host : Host linked) ⦃is_x86 : IsX86 linked⦄ (site : CallSite)
     (start : State (the_processor (runner_of host)))
     (is_entry : IsOwnEntry (the_processor (runner_of host)) host.setting site start)
     (goal : Goal (runner_of host))

@@ -16,7 +16,7 @@ from RattleMini.X64 use
     compare_long, division_step, double, is_working, long_division, small, take_divisor, until_zero
 from RattleMiniProof.Machine.Meaning use joined
 from RattleMiniProof.Machine.Placed use
-    At, ends_low, first_of, jumps_back, jumps_if, past, past-join, rest_of, unlabeled
+    At, IsX86, ends_low, first_of, jumps_back, jumps_if, past, past-join, rest_of, unlabeled
 from RattleMiniProof.Machine.Processor use SameBut
 from RattleMiniProof.Machine.X64.Runs use Runs
 from RattleMiniProof.Machine.X64.Steps use step, step_back, step_branch
@@ -247,7 +247,8 @@ past_four : (a b c d : Code) (from : ℕ)
     → past (a ++ b ++ c ++ d ++ nothing) from ≡ past d (past c (past b (past a from)))
 past_four a b c d from = past-join a _ from ∙ past_three b c d (past a from)
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner} where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} where
   runs_double : (from : ℕ) (s : Core)
       → At linked.text double from
       → remainder_in s < 2 ^ 127
@@ -471,8 +472,8 @@ mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World
                       divisor = more.divisor;
                     })))
 
-mod _ {linked : Linked} {runner : Runner linked} (goal : Goal runner) {w : World runner} {from : ℕ}
-    (s : Core) where
+mod _ {linked : Linked} {runner : Runner linked} ⦃is_x86 : IsX86 linked⦄ (goal : Goal runner)
+    {w : World runner} {from : ℕ} (s : Core) where
   pub divides :
       At linked.text long_division from
       → let a = joined (s.register Rax) (s.register Rdx) in

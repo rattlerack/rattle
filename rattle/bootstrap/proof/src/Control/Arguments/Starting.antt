@@ -25,6 +25,7 @@ from RattleMiniProof.Control.Passing use passing_of
 from RattleMiniProof.Host use any_view
 from RattleMiniProof.Invariant use
     Activation, HasRegisters, IsFrame, Scope, encoding_in, entry_core, frame_pointer, stack_pointer
+from RattleMiniProof.Machine.Placed use IsX86
 from RattleMiniProof.Objects.Layouts use is_type_size
 from native.Bool use ltb
 from native.List use length
@@ -70,7 +71,7 @@ taken_after (value ∷ rest) index taken counts =
     omega only
       (taken_after rest (suc index) _ (takes_one value index taken counts), length-cons value rest)
 
-mod _ {linked : Linked} (this : Activation linked) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ where
   abbrev pub slot : Core → (index : ℕ) → ℕ
   slot s index =
       cond (ltb index 6) (s.register (word_register index))
@@ -92,8 +93,8 @@ mod _ {linked : Linked} (this : Activation linked) where
       pub has_room : this.plan.limit + 8 * (length values - 6) ≤ this.plan.size
       pub arguments : HaveArrived s 0 values
 
-mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {locals : Locals}
-    {memory : Memory} (s t : Core) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this}
+    {locals : Locals} {memory : Memory} (s t : Core) where
   pub still_arrived : (values : List Value) (first : ℕ)
       → ((index : ℕ) → index < first + length values → slot this t index ≡ slot this s index)
       → SameAbove this t.bytes s.bytes
@@ -106,8 +107,8 @@ mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {locals 
         still_arrived rest (suc first)
           (λ index inside. same index (omega only (inside, length-cons value rest))) above others)
 
-mod _ {linked : Linked} {this : Activation linked} {scope : Scope this} {locals : Locals}
-    {memory : Memory} {values : List Value} {result : Home} {back : ℕ} {s : Core}
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄ {scope : Scope this}
+    {locals : Locals} {memory : Memory} {values : List Value} {result : Home} {back : ℕ} {s : Core}
     (called : HasCalled this scope locals memory values result back s) where
   -- The flags and the float registers don't matter.
   pub called_as : (t : Core)

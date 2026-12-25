@@ -1,15 +1,12 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
 
-from Rattle.limits.specs.TheConstants use MAX_OFFSET
-from Rattle.object.specs.Processor use unit
-from Rattle.object.types use X86_64
 from RattleGenerated.Prelude use ThisTarget
 mod Assembler {𝓁} ⦃this_target : ThisTarget⦄ where
 pub mod ImplAssemblerFinishBefore
-from Prim.Native.Nat use ◌-◌, ◌/◌, ◌≤◌
+from Prim.Native.Nat use ◌-◌, ◌≤◌
 use Rattle.assembler.crate.needs {𝓁} as goal
-from Rattle.assembler.specs.Assembler use label_offset, offset_or_zero
+from Rattle.assembler.specs.Assembler use label_offset, offset_or_zero, units_in
 from Rattle.assembler.specs.Labels use AreAimed
 from Rattle.assembler.specs.Lemmas.Appends use
     appends_instruction, appends_jump, appends_label, appends_label_at, appends_nearest,
@@ -24,7 +21,9 @@ use Rattle.assembler.specs.Lemmas.Units
 use Rattle.goal_lemmas.specs.Bridge {𝓁} as bridge
 from Rattle.goal_lemmas.specs.Bridge {𝓁} use usual
 use Rattle.goal_lemmas.specs.Loops as loops
+from Rattle.limits.specs.TheConstants use MAX_OFFSET
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian, relocate-next
+from Rattle.object.types use X86_64
 from RattleLemmas.Proofs.Rules use bounds, common_steps, elements
 from native.List use length, length-append
 from native.Numerals use add-one
@@ -174,6 +173,11 @@ assembler-impl-Assembler-label_here-returns-clause-labels known =
 pub assembler-impl-Assembler-for_processor-returns-clause-complete :
     goal.assembler-impl-Assembler-for_processor-returns-clause-complete-goal
 assembler-impl-Assembler-for_processor-returns-clause-complete known = grind_qf empty_is_complete
+
+pub assembler-impl-Assembler-for_processor-returns-clause-size :
+    goal.assembler-impl-Assembler-for_processor-returns-clause-size-goal
+assembler-impl-Assembler-for_processor-returns-clause-size known =
+    grind_qf (Units.no_units known.args.processor)
 
 pub assembler-impl-Assembler-new-returns-clause-complete :
     goal.assembler-impl-Assembler-new-returns-clause-complete-goal
@@ -380,8 +384,9 @@ pub assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short :
     goal.assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short-goal
 assembler-impl-Assembler-finish_x86-copy_out-requires-clause-short known =
     omega
-      (subst (λ p. length known.args.self.now.code.bytes / unit p ≤ MAX_OFFSET)
-        known.requires.is_x86 known.requires.short)
+      (Units.units_are_bytes known.args.self.now.code.bytes,
+        subst (λ p. units_in p known.args.self.now.code.bytes ≤ MAX_OFFSET) known.requires.is_x86
+          known.requires.short)
 
 pub assembler-impl-Assembler-finish_x86-returns-clause-meets :
     goal.assembler-impl-Assembler-finish_x86-returns-clause-meets-goal

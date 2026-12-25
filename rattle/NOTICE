@@ -81,6 +81,15 @@ Apache-2.0, as Rattle itself, from which it is made. Its text is in LICENSE.
 - logic/macos is its table of macOS's functions, with the proofs about it.
 - compiler/backend/arm64/macho is its writer of Mach-O files, with its specs and proofs. We modified src/lib.rt: its
   target, and what it says of itself.
+- compiler/backend/arm64/theory is its proof that such a processor runs the assembler's words. We modified it for an
+  assembler that writes for two processors, and lemmas/Decoding, Memory, Operands and Vectors for the stack pointer.
+- compiler/backend/x86/assembler/{src/arm64,specs/Arm64.antt,lemmas/Arm64.antt,proofs/Answers/Arm64.antt} are its
+  words of each instruction, which it has in place of x86-64's bytes. We put them beside those.
+- What specs/Follows.antt and specs/Lemmas/Running.antt there say of an instruction that takes several steps is its
+  own, and so are the proofs that use that in compiler/backend/codegen/baseline/refinement, in
+  lemmas/Intrinsics/Synchronizing.antt, and in compiler/backend/abi/tables, in lemmas/Running/Shared.antt.
+- compiler/backend/object has its six fields for arm64's code and its stubs, in src/relocation.rt, src/stubs.rt,
+  and their specs and proofs.
 
 
 Followed

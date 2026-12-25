@@ -25,7 +25,7 @@ from RattleMiniProof.Control.Passing use
     FitsWord, IsInWord, IsInside, put_runs, word_for, word_found
 from RattleMiniProof.Host use runner_of
 from RattleMiniProof.Invariant use Activation, Heap, IsFrame, IsLaidOut, Scope, frame_pointer
-from RattleMiniProof.Machine.Placed use first_of, past, past-join, rest_of, size_of-nothing
+from RattleMiniProof.Machine.Placed use IsX86, first_of, past, past-join, rest_of, size_of-nothing
 from RattleMiniProof.Machine.Processor use KeepsSaved
 from native.Bool use eqb, ltb
 from native.List use length, take
@@ -75,7 +75,7 @@ pub record SetFrom (index : ℕ) (s t : Core) : Type 0 where
   pub bytes : t.bytes ≡ s.bytes
   pub earlier : (j : ℕ) → j < index → t.register (word_register j) ≡ s.register (word_register j)
 
-mod _ {linked : Linked} (this : Activation linked) (memory : Memory) where
+mod _ {linked : Linked} (this : Activation linked) ⦃is_x86 : IsX86 linked⦄ (memory : Memory) where
   abbrev pub AreWords : (bytes : ℕ → ℕ) → List Passed → List Value → Type 0
   AreWords _ [] [] = Unit
   AreWords bytes (it ∷ others) (value ∷ rest) =
@@ -119,9 +119,9 @@ mod _ {linked : Linked} (this : Activation linked) (memory : Memory) where
   with_more [] _ (_ ∷ _) _ never _ = absurd never
   with_more (_ ∷ _) _ [] _ never _ = absurd never
 
-mod _ {linked : Linked} {this : Activation linked} {goal : Goal (runner_of this.host)}
-    {scope : Scope this} {h : Heap} {frames : List Stack.Frame} {thread : Thread} {bytes : ℕ → ℕ}
-    (frame : IsLaidOut this scope h.memory bytes) where
+mod _ {linked : Linked} {this : Activation linked} ⦃is_x86 : IsX86 linked⦄
+    {goal : Goal (runner_of this.host)} {scope : Scope this} {h : Heap} {frames : List Stack.Frame}
+    {thread : Thread} {bytes : ℕ → ℕ} (frame : IsLaidOut this scope h.memory bytes) where
   pub passes_all : (passed : List Passed) (values : List Value) (index from : ℕ) (s : Core)
       → index + length values ≤ 6
       → AreWords this h.memory s.bytes passed values
