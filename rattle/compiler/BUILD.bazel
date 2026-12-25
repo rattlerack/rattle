@@ -144,6 +144,7 @@ test_suite(
         "//compiler/backend/abi/tables/recipes:recipes_test",
         "//compiler/backend/abi/tables/tests/errors:tables_errors_test",
         "//compiler/backend/abi/tables:tables_test",
+        "//compiler/backend/arm64/adapters:arm64_adapters_test",
         "//compiler/backend/arm64/link:arm64_link_test",
         "//compiler/backend/arm64/macho:arm64_macho_test",
         "//compiler/backend/arm64/runtime:arm64_runtime_test",
