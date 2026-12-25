@@ -19,6 +19,12 @@ The stages can be shared between two machines. `./bootstrap.sh --first FOLDER` r
 
 For stage 1, AnTT runs a small Rattle compiler that is itself written in AnTT. [The reference front end](../reference/README.md) lowers source to MIR, and a simple backend in `backend/` turns that MIR into an executable. This backend is verified against [the same theorem](../compiler/backend/refinement/README.md) as the main compiler, and AnTT checks its proof directly. That theorem assumes that the reference's MIR never faults, which we don't prove.
 
+## On macOS
+
+`bootstrap/macos.sh` builds the compiler, and AnTT, on a Mac with Apple silicon. It can't start from AnTT alone, since the first two stages write code for x86-64 only. Instead it starts from a compiler that one on Linux made for macOS out of the same sources. The Mac's compiler then builds itself in two folders, whose files must match byte for byte, and so do those of AnTT. The script's head says what it needs and how to run it.
+
+A folder `macos` beside a crate's or a library's `src` has the files that differ there. The script lays them over a copy of the sources.
+
 ## Rechecking proofs
 
 The `rattle` executable normally checks proofs itself, so a buggy compiler could accept a bad proof. For a program without `async`, assembly, or foreign code, you can instead [recheck its proofs](recheck/README.md) with AnTT alone and then compile it with the bootstrap backend.

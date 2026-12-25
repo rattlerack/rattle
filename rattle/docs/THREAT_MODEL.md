@@ -41,6 +41,16 @@ We assume an x86-64-v3 processor that our model covers and a kernel that behaves
 
 The model is known to miss some rare executions, and our theorems say nothing about those. We test its Lean version and assume that the AnTT version is equivalent. See [the details](THREAT_MODEL_DETAILS.md#the-machine) and `x86-model/x86-user/docs/CLAIM.md` for the rest.
 
+## On macOS
+
+A verified program for `aarch64-macos` has weaker guarantees, and its verdict says so. Two things are proved: that its MIR meets its contracts on our model of macOS, and that the baseline generator's code for each function does what its MIR says, on our model of arm64. No theorem covers the executable as a whole. So we also trust:
+
+- **The runtime and the link**: how the program starts, its memory and its threads, and how its pieces are put together. These are only tested.
+- **macOS's library**: we trust [our table of its functions](../logic/macos/README.md), whose forms were compared with Apple's headers. Nothing compares what the functions do.
+- **The model of arm64**: [random instructions](../compiler/backend/arm64/model/README.md) had the same effects on an Apple processor. That says nothing about how threads see each other's memory.
+
+A program with foreign code or an `asm fn` gets no verdict there.
+
 ## With foreign code
 
 Each foreign function's contract becomes an axiom, and one false axiom voids every guarantee, including memory safety. Verifying a program prints these axioms and writes them to `NAME.verdict.axioms`, which is where to look after an up-to-date rebuild. You should read them carefully since [a clause can assume more than it appears to](THREAT_MODEL_DETAILS.md#with-foreign-code). These programs are only verified down to MIR, so we also trust the backend's handling of them, the linker, libc and everything else in the executable.
