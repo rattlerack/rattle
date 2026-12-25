@@ -1,58 +1,87 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Writes an executable for macOS on arm64 to its output, with functions that the assembler wrote. On a Mac, that
-//! exits with 42, which is the sum of the numbers to 7, times 3, halved.
+//! Writes an executable for macOS on arm64 to its output, with functions that the simple generator compiled. On a Mac,
+//! that exits with 42, or with 1 if a comparison of bytes went wrong.
+
+mod functions;
 
 use arm64_macho::{PAGE, Image, Segment, write};
-use assembler::Instruction::*;
-use assembler::Register::*;
-use assembler::Source::{Imm, Reg};
-use assembler::{AluOp, Assembler, Condition, RelativeOp};
-use object::Processor;
+use assembler::Instruction::Ud2;
+use assembler::Assembler;
+use base::ItemId;
+use functions::{MAIN, compiled};
+use object::{Code, Processor, Runtime, Symbol};
 use std::io::Write;
+use x64_backend::{compare_routine, copy_routine, fill_routine, remainder_routine};
 
-/// Gives the assembler's code a stack of its own, since the processor's has to stay a multiple of 16. Then it calls
-/// the function after this code, as that expects, and exits with the result.
-const START: [u32; 8] = [
+/// Gives the generator's code a stack of its own, since the processor's has to stay a multiple of 16, and says in x15
+/// where that ends. Then it calls the function after this code, as that expects, and exits with the result.
+const START: [u32; 9] = [
     0xD140_43FF, // sub sp, sp, #65536
     0x9140_23E4, // add x4, sp, #32768
-    0x1000_0070, // adr x16, 5f
+    0x9140_07EF, // add x15, sp, #4096
+    0x1000_0070, // adr x16, 6f
     0xF81F_8C90, // str x16, [x4, #-8]!
     0x1400_0004, // b function
-    0x9000_0050, // 5: adrp x16, table
+    0x9000_0050, // 6: adrp x16, table, which is 32 KiB on
     0xF940_0210, // ldr x16, [x16]
     0xD63F_0200, // blr x16, which is `exit`
 ];
 
-fn functions() -> Vec<u8> {
+const START_BYTES: u64 = 4 * START.len() as u64;
+
+/// What the functions call when they run out of stack or panic: an instruction that no processor has.
+fn stop() -> Code {
     let mut asm = Assembler::for_processor(Processor::Aarch64);
-    let scale = asm.new_label();
-    let to_scale = scale.label();
-    asm.emit(Mov(Rax, Imm(0)));
-    asm.emit(Mov(Rcx, Imm(7)));
-    let again = asm.label_here();
-    asm.emit(Alu(AluOp::Add, Rax, Reg(Rcx)));
-    asm.emit(Alu(AluOp::Sub, Rcx, Imm(1)));
-    asm.jump(RelativeOp::JumpIf(Condition::NotEqual), again);
-    asm.jump(RelativeOp::Call, to_scale);
-    asm.emit(Ret);
-    asm.bind(scale);
-    asm.emit(Imul(Rax, Imm(3)));
-    asm.emit(Mov(Rdx, Imm(0)));
-    asm.emit(Mov(R8, Imm(2)));
-    asm.emit(Div(R8));
-    asm.emit(Ret);
-    asm.finish().unwrap().bytes().to_vec()
+    asm.emit(Ud2);
+    asm.finish().unwrap()
+}
+
+fn all_code() -> Vec<(Symbol, Code)> {
+    let mut all = Vec::new();
+    for (id, code) in compiled() {
+        all.push((Symbol::Function(id), code));
+    }
+    let processor = Processor::Aarch64;
+    all.push((Symbol::Runtime(Runtime::Copy), copy_routine(processor)));
+    all.push((Symbol::Runtime(Runtime::Fill), fill_routine(processor)));
+    all.push((Symbol::Runtime(Runtime::Compare), compare_routine(processor)));
+    all.push((Symbol::Runtime(Runtime::Remainder), remainder_routine(processor)));
+    all.push((Symbol::Runtime(Runtime::Overflow), stop()));
+    all.push((Symbol::Runtime(Runtime::Panic), stop()));
+    all
+}
+
+/// Puts the functions one after the other, `main` first, and fills in the distances between them.
+fn linked(all: &[(Symbol, Code)]) -> Vec<u8> {
+    assert!(all[0].0 == Symbol::Function(ItemId::root(MAIN)));
+    let mut starts = Vec::new();
+    let mut end = START_BYTES;
+    for (symbol, code) in all {
+        starts.push((*symbol, end));
+        end += code.bytes().len() as u64;
+    }
+
+    let mut out = Vec::new();
+    for word in START {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+    for (index, (_, code)) in all.iter().enumerate() {
+        let mut bytes = code.bytes().to_vec();
+        for relocation in code.relocations() {
+            let target = starts.iter().find(|it| it.0 == relocation.target()).unwrap().1;
+            relocation.apply(&mut bytes, starts[index].1, target);
+        }
+        out.extend_from_slice(&bytes);
+    }
+    // The start counts on one page of code, and one of variables.
+    assert!(out.len() as u64 <= PAGE);
+    out
 }
 
 fn main() {
-    let mut code = Vec::new();
-    for word in START {
-        code.extend_from_slice(&word.to_le_bytes());
-    }
-    code.extend_from_slice(&functions());
-
+    let code = linked(&all_code());
     let image = Image {
         constants: Segment { bytes: &[0], size: 1 },
         code: Segment { bytes: &code, size: code.len() as u64 },
