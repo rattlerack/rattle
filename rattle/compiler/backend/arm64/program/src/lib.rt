@@ -15,7 +15,7 @@ use codegen::{BuildError, Context, Definitions, Header, Named, Part, Scratch, Un
 use layout::{Item, ItemMap, Items, Missing};
 use limits::CompilationConfig;
 use mir::PackedFunction;
-use object::{Batch, Object, Processor};
+use object::{Batch, Declaration, Object, Processor, Symbol};
 use pool::Pool;
 use runtime::RuntimeConfig;
 use std::collections::{HashMap, HashSet};
@@ -27,7 +27,6 @@ const ITEMS_PER_BATCH: usize = 64;
 #[derive(Drop)]
 struct Whole {
     items: ItemMap,
-    functions: HashMap<ItemId, PackedFunction>,
     headers: HashMap<ItemId, Header>,
 }
 
@@ -52,8 +51,8 @@ impl<'a> Context<'a> for Known<'a> {
         self.whole.headers.get(&id).ok_or(Missing(id))
     }
 
-    fn own_header(&self, id: ItemId) -> Option<&'a PackedFunction> {
-        self.whole.functions.get(&id)
+    fn own_header(&self, _id: ItemId) -> Option<&'a PackedFunction> {
+        None
     }
 }
 
@@ -66,7 +65,7 @@ struct Task<'a> {
     end: usize,
 }
 
-/// Makes the executable of the program whose `main` is this crate's. The crates have all of its MIR.
+/// Makes the executable of this crate's program, which starts at `main`. The crates have all of its MIR.
 pub fn executable(
     crates: &[Unit],
     main_crate: &str,
@@ -75,9 +74,7 @@ pub fn executable(
     config: RuntimeConfig,
     pool: &Pool,
 ) -> Result<Vec<u8>, BuildError> {
-    if ItemId::root(main_crate).child("main") != main {
-        return Err(BuildError::NoMain);
-    }
+    let main = declaration_of(crates, main).ok_or(BuildError::NoMain)?;
     let whole = gather(crates, limits)?;
     let known = Known { whole: &whole };
 
@@ -87,11 +84,23 @@ pub fn executable(
         batches.push(compiled?);
     }
     let program = Object::from_batches(batches, Vec::new());
-    codegen::link_for_macos(vec![program], main_crate, main_crate, None, limits, config, pool)
+    codegen::link_for_macos(vec![program], main, main_crate, None, limits, config, pool)
+}
+
+/// The program's proofs are about its functions' types, so no declaration here holds one for the linker to compare.
+fn declaration_of(crates: &[Unit], id: ItemId) -> Option<Declaration> {
+    for unit in crates {
+        for it in unit.functions() {
+            if it.id() == id {
+                return Some(Declaration::new(Symbol::Function(id), it.name().clone(), Vec::new()));
+            }
+        }
+    }
+    None
 }
 
 fn gather(crates: &[Unit], limits: CompilationConfig) -> Result<Whole, BuildError> {
-    let (mut items, mut functions, mut ids) = (ItemMap::new(limits), HashMap::new(), HashSet::new());
+    let (mut items, mut ids) = (ItemMap::new(limits), HashSet::new());
     for unit in crates {
         for it in unit.declarations() {
             if !ids.insert(it.id()) {
@@ -103,7 +112,6 @@ fn gather(crates: &[Unit], limits: CompilationConfig) -> Result<Whole, BuildErro
             if !ids.insert(it.id()) {
                 return Err(BuildError::SameId(it.id()));
             }
-            functions.insert(it.id(), codegen::without_body(it.item()));
         }
     }
 
@@ -115,11 +123,7 @@ fn gather(crates: &[Unit], limits: CompilationConfig) -> Result<Whole, BuildErro
             headers.insert(it.id(), header);
         }
     }
-    Ok(Whole {
-        items,
-        functions,
-        headers,
-    })
+    Ok(Whole { items, headers })
 }
 
 fn tasks(crates: &[Unit]) -> Vec<Task<'_>> {

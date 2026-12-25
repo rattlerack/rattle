@@ -116,12 +116,12 @@ pub(crate) fn link_calling(
     linked.map_err(|error| BuildError::Link(error))
 }
 
-/// Like [`link_program`], for macOS on arm64, which may call these foreign functions. `name` is the
-/// program's, for its signature.
+/// Like [`link_program`], for macOS on arm64, which may call these foreign functions. `main` is declared as the
+/// objects do, and `name` is the program's, for its signature.
 #[never_panics]
 pub fn link_for_macos(
     mut objects: Vec<Object>,
-    main_crate: &str,
+    main: Declaration,
     name: &str,
     foreign: Option<&arm64_link::Foreign<'_>>,
     limits: CompilationConfig,
@@ -131,7 +131,6 @@ pub fn link_for_macos(
     let fills = fills::unproved(&[fills::holders(&objects, pool)])?;
     let reserve = tables::stack_reserve();
     let calls = system_calls::in_objects(&objects, pool);
-    let main = declare_main(main_crate);
     let Some(runtime) = arm64_runtime::object(main, &calls, &fills, config, reserve) else {
         return Err(BuildError::MacosLink(arm64_link::Error::TooLarge));
     };
@@ -343,8 +342,9 @@ fn unproved_runtime(
 }
 
 /// The link fails unless `main` is a `fn() -> u8`.
+/// This crate's `main`, as a crate's own object declares it.
 #[never_panics]
-fn declare_main(main_crate: &str) -> Declaration {
+pub fn declare_main(main_crate: &str) -> Declaration {
     let symbol = Symbol::Function(ItemId::root(main_crate).child("main"));
     Declaration::new(
         symbol,

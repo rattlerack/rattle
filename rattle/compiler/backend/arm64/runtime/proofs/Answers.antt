@@ -56,7 +56,8 @@ host-raw-append-requires known =
 
 pub host-raw-returns-clause-settles : goal.host-raw-returns-clause-settles-goal
 host-raw-returns-clause-settles known =
-    settles_words {known.args.asm.old} {known.args.asm.new} known.args.words.now known.requires.1 known.append.ensures.appends.same_processor
+    settles_words {old = known.args.asm.old} {new = known.args.asm.new} known.args.words.now
+      known.requires.1 known.append.ensures.appends.same_processor
       known.append.ensures.labels
       (rw (known.new-2.ensures.value, known.bytes_of.ensures.value) at known.append.ensures.size)
 
@@ -73,7 +74,7 @@ host-call_slot-append-requires known =
 
 pub host-call_slot-returns-clause-settles : goal.host-call_slot-returns-clause-settles-goal
 host-call_slot-returns-clause-settles known =
-    settles_words {known.args.asm.old} {known.args.asm.new}
+    settles_words {old = known.args.asm.old} {new = known.args.asm.new}
       [ 0x9000_0010, 0x9100_0210, 0xF940_0210 + known.args.slot * 1024, 0xD63F_0200 ]
       known.requires.1 known.append.ensures.appends.same_processor known.append.ensures.labels
       (rw known.through_table.ensures.value at known.append.ensures.size)

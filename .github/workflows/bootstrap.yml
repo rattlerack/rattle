@@ -30,6 +30,8 @@ on:
         default: '[]'
       prover_run:
         description: The run whose prover for macOS to use, or nothing to build one
+      image_run:
+        description: The run whose image to use in a new prover, if it would be the same
 
 permissions:
   contents: read
@@ -98,6 +100,8 @@ jobs:
         with:
           source: src
           logs: logs
+      - if: inputs.image_run != ''
+        run: gh run download "${{ inputs.image_run }}" -R "$GITHUB_REPOSITORY" -n mac-image -D earlier
       - name: Build it
         working-directory: src/rattle
         run: |
@@ -112,7 +116,18 @@ jobs:
             date -u
             source_step "$PWD/../../built/rattle" build/stage2 compiler/antt shims
             step "$PWD/../../built/rattle" build/stage2 rattle imports build/stage2/*.object
-            build_image
+            mkdir -p ../../image
+            # What the image is made of: antt with its facade and the bootstrap's part, and what the compiler asks of it.
+            cat build/stage2/antt.shims build/stage2/rattle.imports > ../../image/asked
+            (cd .. && git ls-files -s antt rattle/bootstrap/image rattle/compiler/antt-facade) > ../../image/made-of
+            if [ -e ../../earlier/image ] && cmp ../../earlier/asked ../../image/asked && cmp ../../earlier/made-of ../../image/made-of; then
+              echo "the image is the earlier run's"
+              mkdir -p "$(dirname $image)"
+              install ../../earlier/image $image
+            else
+              build_image
+            fi
+            install $image ../../image/image
             date -u
             link "$PWD/../../built/rattle" build/stage2 rattle --image $image
             install build/stage2/rattle ../../built/antt ../../prover
@@ -127,6 +142,11 @@ jobs:
         with:
           name: mac-prover
           path: prover
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-image
+          path: image
           if-no-files-found: error
 
   mac-proofs:

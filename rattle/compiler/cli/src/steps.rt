@@ -240,7 +240,7 @@ fn link_for_macos(
     pool: &Pool,
 ) -> Result<(), String> {
     let (name, limits, config) = (arguments.crate_name, arguments.limits, arguments.runtime());
-    let program = codegen::link_for_macos(needed, name, name, foreign, limits, config, pool).map_err(
+    let program = codegen::link_for_macos(needed, codegen::declare_main(name), name, foreign, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
     )?;
     disk::write_executable(arguments.output, &Rope::from_vec(program))
