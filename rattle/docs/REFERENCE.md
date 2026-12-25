@@ -41,7 +41,7 @@ Such a library can't share a name with one that our logic uses, which [`bazel/BU
 
 A build proves a crate afresh after any edit. While you work on a large one, `bazel run //PACKAGE:NAME.dev` rechecks only what changed. It gives no verdict. Add `-- --only PREFIX` to check just some functions, and run `NAME.tests.dev` for its tests.
 
-A crate's root may list the targets that it supports, as in `#![targets("x86_64-linux")]`, and each of its dependencies has to support those too. That is the only target so far. Without the line a crate still builds for it, but its goals have to hold for a 32-bit `usize` too.
+A crate's root may list the targets that it supports, as in `#![targets("x86_64-linux")]`, and each of its dependencies has to support those too. The targets are `x86_64-linux` and `aarch64-macos`. Without the line a crate builds for either, but its goals have to hold for a 32-bit `usize` too. It is proved only for a target where its proofs have passed. So far the prover states theorems for `x86_64-linux` alone, and a program for `aarch64-macos` has none.
 
 A constant or a static that calls the library, such as `AtomicUsize::new(0)` or `size_of`, needs `const_eval = True` in its crate's rule. So does a `thread_local!`.
 
