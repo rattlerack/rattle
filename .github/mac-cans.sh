@@ -36,7 +36,7 @@ cd demo
     echo "local_path_override(module_name = \"can.$name\", path = \"../$name\")"
   done
 } > MODULE.bazel
-grep -vE '^(try-)?import' "$rattle/.bazelrc" > .bazelrc
+grep -vE '^(try-)?import|@rules_rust' "$rattle/.bazelrc" > .bazelrc
 {
   echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt'
   echo 'common --curses=no --show_progress_rate_limit=60'
