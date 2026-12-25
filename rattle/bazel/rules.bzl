@@ -15,7 +15,8 @@ by its verdict. In an unproved dev build, each object also reads the generic and
 NAME.tests is the same crate as a library, with its tests. Building a proved crate proves that too, and every crate below.
 Building an unproved one proves nothing, and nor does building a library with `--output_groups=code`.
 
-A target with no optimizer gets the baseline generator's code everywhere, and no program for it can have `o3 = True`.
+A target with no optimizer gets the baseline generator's code everywhere, whatever `o3` and `fuel` say, since a build
+file is the same for every target. The verdict's note says that the code isn't optimized.
 
 A crate is identified by its target's name alone, so two crates in one program can't share one.
 TODO(crate-ids): give each crate an id apart from its name.
@@ -176,8 +177,6 @@ def _link(ctx, step, extension, objects, images = []):
 def _check_level(ctx):
     if ctx.attr.o3 and ctx.attr.baseline:
         fail("a program has only one of `o3` and `baseline`")
-    if not HAS_OPTIMIZER and (ctx.attr.o3 or ctx.attr.fuel != _DEFAULT_FUEL):
-        fail("the compiler has no optimizer for this target, so a program for it takes no `o3` and no `fuel`")
     if ctx.attr.fuel != _DEFAULT_FUEL and (ctx.attr.o3 or ctx.attr.baseline):
         fail("only a dev build takes `fuel`")
     if ctx.attr.whole_program and not ctx.attr.o3:
@@ -206,6 +205,8 @@ def _hints(ctx, crate):
 
 def _unproved_objects(ctx, crate):
     _check_level(ctx)
+    if not HAS_OPTIMIZER:
+        return crate.objects
     if ctx.attr.o3:
         return depset([crate.whole_program_object]) if ctx.attr.whole_program else crate.o3_objects
     return crate.objects if ctx.attr.baseline else crate.dev_objects
@@ -263,7 +264,7 @@ def _binary_impl(ctx):
         if ctx.attr.axioms and not is_io_harness(ctx):
             listed.append(ctx.actions.declare_file(ctx.label.name + ".verdict.axioms"))
         executable = _verdict(ctx, proof, _level_options(ctx) + _runtime_options(ctx), _hints(ctx, crate), listed)
-    elif ctx.attr.o3:
+    elif ctx.attr.o3 and HAS_OPTIMIZER:
         executable = _build_whole(ctx, crate)
     else:
         executable = _link(ctx, "link", "unproved", _unproved_objects(ctx, crate))

@@ -30,6 +30,10 @@ on:
         default: '[]'
       prover_run:
         description: The run whose prover for macOS to use, or nothing to build one
+      mac_cans:
+        description: Whether to prove rack's demo and its packages for macOS
+        type: boolean
+        default: false
       image_run:
         description: The run whose image to use in a new prover, if it would be the same
 
@@ -85,7 +89,7 @@ jobs:
   # A compiler that runs here and proves for macOS. It has macOS's files in the compiler and the logic, and Linux's
   # library, since it is a program for Linux.
   mac-prover:
-    if: ${{ inputs.mac_proofs != '[]' && inputs.prover_run == '' }}
+    if: ${{ (inputs.mac_proofs != '[]' || inputs.mac_cans) && inputs.prover_run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -203,6 +207,36 @@ jobs:
         if: always()
         with:
           name: log-mac-${{ strategy.job-index }}
+          path: |
+            tests.log
+            programs
+
+  mac-cans:
+    needs: mac-prover
+    if: ${{ !cancelled() && inputs.mac_cans && (needs.mac-prover.result == 'success' || inputs.prover_run != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PROVER_RUN: ${{ inputs.prover_run || github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "$PROVER_RUN" -R "$GITHUB_REPOSITORY" -n mac-prover -D built && sha256sum built/*
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Prove the demo, its packages and nothing false
+        working-directory: src/rattle
+        run: |
+          (source bootstrap/steps.sh; lay_over macos library logic bazel)
+          ../.github/mac-cans.sh "$GITHUB_WORKSPACE/programs" 2>&1 | tee ../../tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-mac-cans
           path: |
             tests.log
             programs

@@ -74,8 +74,9 @@ fn write_for_macos(
     ))?;
     ids.with_own()?;
     disk::note(
-        "the program's contracts are proved, and so is the generator that wrote each function's code for arm64. No \
-         theorem covers the whole executable: how it starts, its memory and threads, its link, and macOS's library",
+        "the program's contracts are proved, and so is the generator that wrote each function's code for arm64, \
+         without optimizing it. No theorem covers the whole executable: how it starts, its memory and threads, its \
+         link, and macOS's library",
     )?;
     disk::write_executable(arguments.output, &Rope::from_vec(bytes))
 }
