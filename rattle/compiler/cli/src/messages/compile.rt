@@ -7,6 +7,7 @@ use super::refused;
 use base::Name;
 use driver::{Error, Stop};
 use limits::Limit;
+use resolve::BuildTarget;
 use syntax::{Feature, TokenKind};
 
 /// `name` is the one that the error points at, if any.
@@ -111,6 +112,16 @@ pub fn compile_error(error: &Error) -> String {
         Error::Refused(refusal) => format!("this can't be compiled: {}", refused(*refusal)),
         Error::UnsupportedTarget(target) =>
             format!("this crate doesn't support `{}`", target.name()),
+        Error::DependencyLacksTarget {
+            target,
+            krate,
+            supported,
+        } => format!(
+            "this crate's dependency `{}` doesn't support `{}`: {}",
+            krate.as_str(),
+            target.name(),
+            targets_of(supported)
+        ),
         Error::TypeTooLarge => String::from(
             "this uses a type that is too large, nests too deeply or holds too many others",
         ),
@@ -437,4 +448,14 @@ fn lower_error(error: lower::Error) -> String {
             "a static's value must be made of literals and constructors",
         ),
     }
+}
+
+fn targets_of(supported: &[BuildTarget]) -> String {
+    let mut text = String::new();
+    for target in supported {
+        text.push_str(if text.is_empty() { "it supports only `" } else { ", `" });
+        text.push_str(target.name());
+        text.push('`');
+    }
+    if text.is_empty() { String::from("it supports no target") } else { text }
 }

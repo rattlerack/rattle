@@ -69,6 +69,12 @@ pub enum Error {
     Refused(codegen::Refusal),
     /// The crate doesn't list the target that code is being made for.
     UnsupportedTarget(resolve::BuildTarget),
+    /// The first of its dependencies that doesn't support a target that the crate has to, with those that it does.
+    DependencyLacksTarget {
+        target: resolve::BuildTarget,
+        krate: Name,
+        supported: Vec<resolve::BuildTarget>,
+    },
     /// The codegen interfaces lack this item, or one that it holds.
     Undeclared(Name),
     /// This item's MIR is different when the crate is built with its tests.
@@ -116,6 +122,23 @@ pub enum Rule {
 }
 
 impl Error {
+    /// The error of a crate that has to support a target, if one of its dependencies doesn't.
+    pub(crate) fn of_dependencies(
+        dependencies: &[resolve::Interface],
+        target: resolve::BuildTarget,
+    ) -> Option<Self> {
+        for dependency in dependencies {
+            if !dependency.targets().contains(&target) {
+                return Some(Error::DependencyLacksTarget {
+                    target,
+                    krate: Name::new(dependency.krate()),
+                    supported: dependency.targets().to_vec(),
+                });
+            }
+        }
+        None
+    }
+
     pub(crate) fn of_traits(items: &Items, error: traits::Error) -> Self {
         use traits::Error::{MissingMethod, Overlap, SignatureMismatch, SkippedSupertrait};
 

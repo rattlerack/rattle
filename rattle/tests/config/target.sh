@@ -46,4 +46,4 @@ echo 'fn main() -> u8 { below::answer() }' > above.rt
 { echo '#![targets("x86_64-linux", "aarch64-macos")]'; cat above.rt; } > both.rt
 below=linux.rt
 build unnamed above.rt
-refused "this crate supports \`aarch64-macos\`, but one of its dependencies doesn't" both.rt
+refused "this crate's dependency \`below\` doesn't support \`aarch64-macos\`: it supports only \`x86_64-linux\`" both.rt
