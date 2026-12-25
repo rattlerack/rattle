@@ -147,6 +147,7 @@ test_suite(
         "//compiler/backend/arm64/adapters:arm64_adapters_test",
         "//compiler/backend/arm64/link:arm64_link_test",
         "//compiler/backend/arm64/macho:arm64_macho_test",
+        "//compiler/backend/arm64/program:arm64_program_test",
         "//compiler/backend/arm64/runtime:arm64_runtime_test",
         "//compiler/backend/arm64/theory:arm64_theory_test",
         "//compiler/backend/bodies:mir_library_test",

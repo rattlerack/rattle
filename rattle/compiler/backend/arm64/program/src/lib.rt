@@ -1,0 +1,194 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Makes a program for macOS on arm64 out of a verdict's MIR, and of nothing else.
+//!
+//! The baseline generator compiles each function, and it is proved for arm64. No theorem covers what this crate does
+//! with that code, or the program that the link makes of it.
+
+#![targets("x86_64-linux")]
+#![total(derives)]
+#![never_panics]
+
+use base::ItemId;
+use codegen::{BuildError, Context, Definitions, Header, Named, Part, Scratch, Unit};
+use layout::{Item, ItemMap, Items, Missing};
+use limits::CompilationConfig;
+use mir::PackedFunction;
+use object::{Batch, Declaration, Object, Processor, Symbol};
+use pool::Pool;
+use runtime::RuntimeConfig;
+use std::collections::{HashMap, HashSet};
+
+/// One thread compiles this many functions or declarations in a row.
+const ITEMS_PER_BATCH: usize = 64;
+
+/// Every item of the program, by its id.
+#[derive(Drop)]
+struct Whole {
+    items: ItemMap,
+    headers: HashMap<ItemId, Header>,
+}
+
+/// What a function's code depends on, outside its own MIR.
+#[derive(Clone, Copy)]
+struct Known<'a> {
+    whole: &'a Whole,
+}
+
+impl<'a> Items<'a> for Known<'a> {
+    fn get(&mut self, id: ItemId) -> Option<&'a Item> {
+        self.whole.items.find(id)
+    }
+
+    fn limits(&self) -> CompilationConfig {
+        self.whole.items.limits()
+    }
+}
+
+impl<'a> Context<'a> for Known<'a> {
+    fn header(&mut self, id: ItemId) -> Result<&'a Header, Missing> {
+        self.whole.headers.get(&id).ok_or(Missing(id))
+    }
+
+    fn own_header(&self, _id: ItemId) -> Option<&'a PackedFunction> {
+        None
+    }
+}
+
+/// A run of one crate's functions, or of its declarations.
+#[derive(Clone, Copy)]
+struct Task<'a> {
+    unit: &'a Unit,
+    has_functions: bool,
+    start: usize,
+    end: usize,
+}
+
+/// Makes the executable of this crate's program, which starts at `main`. The crates have all of its MIR.
+pub fn executable(
+    crates: &[Unit],
+    main_crate: &str,
+    main: ItemId,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<Vec<u8>, BuildError> {
+    let main = declaration_of(crates, main).ok_or(BuildError::NoMain)?;
+    let whole = gather(crates, limits)?;
+    let known = Known { whole: &whole };
+
+    // An object has to declare what it takes from another, so all of the program's code is in one.
+    let mut batches = Vec::new();
+    for compiled in pool.map(&tasks(crates), |task| compile(*task, known)) {
+        batches.push(compiled?);
+    }
+    let program = Object::from_batches(batches, Vec::new());
+    codegen::link_for_macos(vec![program], main, main_crate, None, limits, config, pool)
+}
+
+/// The program's proofs are about its functions' types, so no declaration here holds one for the linker to compare.
+fn declaration_of(crates: &[Unit], id: ItemId) -> Option<Declaration> {
+    for unit in crates {
+        for it in unit.functions() {
+            if it.id() == id {
+                return Some(Declaration::new(Symbol::Function(id), it.name().clone(), Vec::new()));
+            }
+        }
+    }
+    None
+}
+
+fn gather(crates: &[Unit], limits: CompilationConfig) -> Result<Whole, BuildError> {
+    let (mut items, mut ids) = (ItemMap::new(limits), HashSet::new());
+    for unit in crates {
+        for it in unit.declarations() {
+            if !ids.insert(it.id()) {
+                return Err(BuildError::SameId(it.id()));
+            }
+            items.insert(it.id(), &it.item().get());
+        }
+        for it in unit.functions() {
+            if !ids.insert(it.id()) {
+                return Err(BuildError::SameId(it.id()));
+            }
+        }
+    }
+
+    let mut headers = HashMap::new();
+    for unit in crates {
+        for it in unit.functions() {
+            let function = Named::new(it.id(), it.name().clone(), codegen::without_body(it.item()));
+            let header = Header::new(function, &mut &items).map_err(|missing| BuildError::Missing(missing.0))?;
+            headers.insert(it.id(), header);
+        }
+    }
+    Ok(Whole { items, headers })
+}
+
+fn tasks(crates: &[Unit]) -> Vec<Task<'_>> {
+    let mut tasks = Vec::new();
+    for unit in crates {
+        for (has_functions, count) in [
+            (true, unit.functions().len()),
+            (false, unit.declarations().len()),
+        ] {
+            let mut start = 0usize;
+            while start < count {
+                let end = start.saturating_add(ITEMS_PER_BATCH).min(count);
+                tasks.push(Task {
+                    unit,
+                    has_functions,
+                    start,
+                    end,
+                });
+                start = end;
+            }
+        }
+    }
+    tasks
+}
+
+fn compile(task: Task<'_>, mut known: Known<'_>) -> Result<Batch, BuildError> {
+    let Task {
+        unit,
+        has_functions,
+        start,
+        end,
+    } = task;
+
+    // Each item is a part of its own, so that a refusal tells which it is.
+    let (mut parts, mut names, mut callees) = (Vec::new(), Vec::new(), Vec::new());
+    if has_functions {
+        let mut called = HashSet::new();
+        for it in unit.functions().get(start..end).unwrap_or(&[]) {
+            for callee in x64_backend::generic_callees(&it.item().get()) {
+                if called.insert(callee) {
+                    callees.push(callee);
+                }
+            }
+            parts.push(Part::new(std::slice::from_ref(it), &[]));
+            names.push(it.name());
+        }
+    } else {
+        for it in unit.declarations().get(start..end).unwrap_or(&[]) {
+            parts.push(Part::new(&[], std::slice::from_ref(it)));
+            names.push(it.name());
+        }
+    }
+
+    let (mut scratch, mut out) = (Scratch::for_processor(Processor::Aarch64), Definitions::new());
+    match codegen::compile(&parts, &callees, &mut known, &mut scratch, &mut out) {
+        Err(missing) => return Err(BuildError::Missing(missing.0)),
+        Ok(refused) => {
+            if let Some((position, refusal)) = refused.first()
+                && let Some(name) = names.get(*position)
+            {
+                return Err(BuildError::refused(*name, *refusal));
+            }
+        }
+    }
+    let (mut definitions, mut declarations) = out.into_parts();
+    definitions.append(&mut declarations);
+    Ok(Batch::new(definitions))
+}
