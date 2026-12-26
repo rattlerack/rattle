@@ -8,8 +8,9 @@ from Arm64.Decode use
     cmeq_2d, cnt_8b, csel, csinc, decode, decode_more, dup_2d, eor, extr, fadd, fcmp, fcvt, fcvtzs,
     fdiv, fmadd, fmov_from_d, fmov_from_s, fmov_to_d, fmul, frintm, frintn, frintp, frintz, fsqrt,
     fsub, hint, ldaddal, ldr, ldrsw_literal, ldur_q, logic, lslv, lsrv, madd, movk, movz, mrs_nzcv,
-    msr_nzcv, msub, orr, post, pre, rbit, rorv, sbcs, sbfm, scvtf, sdiv, shift_by, single, str,
+    msr_nzcv, msub, orr, post, pre, rbit, richer, rorv, sbcs, sbfm, scvtf, sdiv, shift_by, single, str,
     stur_q, sub, sub_immediate, subs, sum, swpal, ubfm, udiv, umov_d, umulh, unscaled
+from Arm64.Richer use decode_richer, load_acquire, store_release
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Arm64 use
     atomic_word, condition_code, double_bit, extension_word, float_words, inverted_code, jump_word,
@@ -484,3 +485,21 @@ mod _ (t : ℕ) (is_number : t < 32) where
       (decode (wide_place 0x3C800000 t 0) ≡ some (stur_q t 16 0))
       × (decode (wide_place 0x3C800000 t 16) ≡ some (stur_q t 16 16))
   is_wide_store_there = (grind_qf only is_number, grind_qf only is_number)
+
+-- `LDAR` and `STLR`, from the address in X16.
+mod _ (t : ℕ) (is_number : t < 32) where
+  unfolding decode decode_more decode_richer
+
+  pub is_acquire : (w : Width)
+      → decode (atomic_word 0x08DFFC00 w 0 t) ≡ some (richer (load_acquire (size_code w) t 16))
+  is_acquire Bits8 = grind_qf only is_number
+  is_acquire Bits16 = grind_qf only is_number
+  is_acquire Bits32 = grind_qf only is_number
+  is_acquire Bits64 = grind_qf only is_number
+
+  pub is_release : (w : Width)
+      → decode (atomic_word 0x089FFC00 w 0 t) ≡ some (richer (store_release (size_code w) t 16))
+  is_release Bits8 = grind_qf only is_number
+  is_release Bits16 = grind_qf only is_number
+  is_release Bits32 = grind_qf only is_number
+  is_release Bits64 = grind_qf only is_number
