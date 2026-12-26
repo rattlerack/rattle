@@ -445,3 +445,8 @@ CanExecute Ret _ s = IsUserAddress (load 8 (s.register Rsp) s.bytes)
 CanExecute Ud2 _ _ = ⊥
 CanExecute Syscall _ _ = ⊥
 CanExecute _ _ _ = Unit
+
+-- The instructions that load a word which other threads may write. The second keeps all that follows it behind it.
+pub data LoadsWord : Instruction → Register → Address → Type 0 where
+  plainly : (r : Register) (a : Address) → LoadsWord (Mov r (Mem a)) r a
+  in_order : (r : Register) (a : Address) → LoadsWord (LoadAcquire r Bits64 a) r a
