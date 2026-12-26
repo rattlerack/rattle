@@ -14,3 +14,8 @@ TARGETS_DESCRIPTORS = {}
 
 # The proofs about its platform.
 TARGETS_HOST = {}
+
+# What the compiler's own proofs say about threads, on x86's model of memory.
+TARGETS_THREADS = {
+    "//compiler/backend/refinement/threads": "RattleThreads",
+}
