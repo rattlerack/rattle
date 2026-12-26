@@ -202,6 +202,24 @@ jobs:
               echo "theorem_test(name = \"$it\", crate = \"//library/$it\", size = \"enormous\")"
             done
           } > tests/for_macos/BUILD.bazel
+          if [ "$TESTS" = pack ]; then
+            # The library and its proof results. `cat` can't run here, so its test is only built.
+            before=$(df -m --output=used . | tail -n 1)
+            (while sleep 3; do echo "$(df -m --output=used . | tail -n 1) $(free -m | awk '/^Mem/ { print $3 }')"; done) > ../../watched &
+            watch=$!
+            status=0
+            BAZEL_TEST="bazel build --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60" bootstrap/pack-checked.sh > ../../tests.log 2>&1 || status=$?
+            kill $watch
+            {
+              echo "disk: $(($(awk '{ print $1 }' ../../watched | sort -n | tail -n 1) - before)) MB more at the peak; memory: $(awk '{ print $2 }' ../../watched | sort -n | tail -n 1) MB"
+              ls -l build/checked.tar.gz
+              du -sm ~/.cache/bazel
+              echo "records: $(find -L bazel-bin/bazel bazel-bin/library -path '*.record/*' -name '*.tar' | wc -l), $(find -L bazel-bin/bazel bazel-bin/library -path '*.record/*' -name '*.tar' -printf '%s\n' | awk '{ s += $1 } END { print int(s / 1048576) }') MB"
+            } 2>&1 | tee -a ../../tests.log
+            tail -n 30 ../../tests.log
+            mkdir -p ../../programs
+            exit $status
+          fi
           read -ra tests <<< "$TESTS"
           (while sleep 5; do free -m | awk '/^Mem/ { print $3 }'; done) > ../../memory &
           watch=$!
