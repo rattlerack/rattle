@@ -1,9 +1,11 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # Takes NAME FOLDER PATH.., and prints the line that compiler/proving/known-logic expects.
 set -euo pipefail
+# macOS's sha256sum is in /sbin.
+PATH=$PATH:/sbin
 
 name=$1 folder=$2
 shift 2

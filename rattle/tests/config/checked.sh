@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 # Runs checked.sh on a made-up step, whose output is a folder of two files.
 set -euo pipefail
 
@@ -9,6 +9,8 @@ script=$(realpath bazel/checked.sh)
 cd "$(mktemp -d)"
 mkdir bin checked
 echo compiler > rattle
+echo antt > library
+printf '%s\n' rattle library > compiler
 echo source > lib.rt
 echo lib.rt > inputs
 echo bin/out > outputs
@@ -16,7 +18,7 @@ echo bin/out > outputs
 # run MODE COMMAND ARGUMENT..
 run() {
   rm -rf bin/out
-  bash "$script" "$1" bin "" rattle inputs outputs "$2" checked "${@:3}" 2> errors
+  bash "$script" "$1" bin "" compiler inputs outputs "$2" checked "${@:3}" 2> errors
 }
 
 # refuses MESSAGE MODE COMMAND ARGUMENT..
@@ -31,6 +33,15 @@ entry=$(echo checked/*)
 run take false step
 [ "$(cat bin/out/*)" = $'a\nb' ]
 refuses 'has no' take false another
+
+# A compiler's library has the prover, so with another one the entry doesn't count.
+for part in rattle library; do
+  cp $part kept
+  echo other > $part
+  refuses 'has no' take false step
+  mv kept $part
+done
+run take false step
 refuses "another's hash" take false BIN/x
 
 # planted TAR_OPTION..: the entry has these members too.

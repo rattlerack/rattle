@@ -2,15 +2,16 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
-# Takes MODE BIN REPOSITORY COMPILER INPUTS OUTPUTS COMMAND FOLDER ARGUMENT.., where INPUTS and OUTPUTS
-# list files. REPOSITORY is Bazel's name for this workspace, which is empty unless another module is the root.
+# Takes MODE BIN REPOSITORY COMPILER INPUTS OUTPUTS COMMAND FOLDER ARGUMENT.., where COMPILER,
+# INPUTS and OUTPUTS list files. REPOSITORY is Bazel's name for this workspace, which is empty unless another module is the root.
 #
 # FOLDER holds a step's outputs under a hash of the compiler, the arguments and every input. It leaves
 # out the command and the environment, which the rules fix.
 #
 # It runs on Linux and on macOS, whose bash is 3.2. There a command substitution doesn't inherit `set -e`.
 set -euo pipefail
-export LC_ALL=C
+# macOS's sha256sum is in /sbin.
+export LC_ALL=C PATH=$PATH:/sbin
 
 mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 outputs=$6 command=$7 folder=$8
 shift 8
@@ -44,9 +45,10 @@ if printf '%s\n' "$@" | grep -F BIN/ >&2; then
 fi
 
 listed=$(set -e; tr '\n' '\0' < "$inputs" | xargs -0 sha256sum --)
+compilers=$(set -e; while IFS= read -r file; do sha256sum < "$file"; done < "$compiler")
 sums=()
 while IFS= read -r sum; do sums+=("$sum"); done <<< "$listed"
-key=$(set -e; { sha256sum < "$compiler"; portable $# "$@"; portable "${sums[@]}" | sort -z; } | sha256sum)
+key=$(set -e; { echo "$compilers"; portable $# "$@"; portable "${sums[@]}" | sort -z; } | sha256sum)
 key=${key%% *}
 entry=$folder/$key.tar
 

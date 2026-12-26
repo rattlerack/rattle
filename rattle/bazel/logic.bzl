@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """The antt sources that the compiler reads when it proves a crate."""
 
 load(":antt.bzl", "AnttLibraryInfo")
@@ -79,10 +79,9 @@ def _logic_test_impl(ctx):
         words += [name, root.short_path.rpartition("/")[0]]
 
     script = ctx.actions.declare_file(ctx.label.name + ".sh")
-    tools = [ctx.executable.compiler] if ctx.attr.compiler else []
-    words = ["RATTLE=" + tool.short_path for tool in tools] + words
+    words = (["RATTLE=" + ctx.executable.compiler.short_path] if ctx.attr.compiler else []) + words
     ctx.actions.write(script, "#!/bin/sh\nexec env %s\n" % " ".join(words + ['"$@"']), is_executable = True)
-    return [DefaultInfo(executable = script, runfiles = ctx.runfiles([ctx.executable.program, hashes] + tools + ctx.files.data + ctx.files._logic))]
+    return [DefaultInfo(executable = script, runfiles = ctx.runfiles([ctx.executable.program, hashes] + ctx.files.compiler + ctx.files.data + ctx.files._logic))]
 
 logic_test = rule(
     doc = "Runs a program on a folder for antt's cache, each library's name and folder, and then the test's args. Their list is in $LOGIC_HASHES.",

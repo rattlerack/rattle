@@ -36,6 +36,19 @@ on:
         default: false
       image_run:
         description: The run whose image to use in a new prover, if it would be the same
+      native:
+        description: A JSON list, with Bazel's names of what to build on a Mac in each job, or `cans` for the demo
+        default: '[]'
+      native_from:
+        description: The run whose compiler for macOS the jobs on a Mac take
+        default: '51782667339'
+      native_library:
+        description: The run whose antt library they take, with its artifact's name
+        default: '51726073295 log-mac-antt'
+      native_antt:
+        description: Whether to build AnTT on a Mac, in one folder
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -383,3 +396,107 @@ jobs:
           path: |
             tests.log
             out
+
+  # On a Mac with the Xcode that the releases are built with.
+  native-antt:
+    if: ${{ inputs.native_antt }}
+    runs-on: xcode-27
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      QUICKRUST_ARCHIVE_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-darwin-arm64.tar.gz
+      QUICKRUST_ARCHIVE_SHA256: 856e2f584ddfa42ee8102a4a93ca633639b5634622c36d19c881af57ac98ad66
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - run: gh run download "${{ inputs.native_from }}" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
+      - name: Build AnTT and its library
+        run: |
+          set -o pipefail
+          {
+            sw_vers; xcodebuild -version; sysctl -n hw.memsize hw.ncpu; df -m .
+            curl -fsSL -o qrust.tar.gz "$QUICKRUST_ARCHIVE_URL"
+            echo "$QUICKRUST_ARCHIVE_SHA256  qrust.tar.gz" | shasum -a 256 -c
+            tar -xzf qrust.tar.gz
+            quickrust/qrust setup --no-modify-path --toolchain none
+            export PATH=$HOME/.qrust/bin:$PATH
+            qrust toolchain install nightly-2026-08-15 --profile minimal --component clippy --component rustfmt
+            (cd src/antt && rustc --version)
+            mkdir start
+            install -m 755 mac/mac/compiler-cli-rattle start/rattle
+            cp mac/mac/antt.shims start
+            # The script asks for these two, but only its other half reads them.
+            touch start/antt start/libantt.dylib
+            export CARGO_BUILD_JOBS=3 JOBS=3 QRUST_CACHE_ARTIFACTS=off STEPS=1
+            src/rattle/bootstrap/macos.sh antt "$PWD/start" "$RUNNER_TEMP/antt"
+            cat "$RUNNER_TEMP/antt/digests/antt.1"
+            mkdir out; cp "$RUNNER_TEMP/antt/built/antt.1/"* out
+          } 2>&1 | tee tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-antt
+          path: |
+            tests.log
+            out
+
+  # Bazel's rules on a Mac itself.
+  native:
+    if: ${{ inputs.native != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        targets: ${{ fromJSON(inputs.native) }}
+    runs-on: xcode-27
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGETS: ${{ matrix.targets }}
+      BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-darwin-arm64
+      BAZEL_SHA256: 19c4958626e0e3a564a61c2e85eeaab97b550a30632b82341191aa61ed0ccc1b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Take the compiler and its library
+        run: |
+          gh run download "${{ inputs.native_from }}" -R "$GITHUB_REPOSITORY" -n log-mac -D mac
+          read -r run name <<< "${{ inputs.native_library }}"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D library
+          mkdir -p src/rattle/build bazel
+          install -m 755 mac/mac/compiler-cli-rattle src/rattle/build/rattle
+          install -m 755 library/out/libantt.dylib src/rattle/build
+          [ ! -e library/out/antt ] || install -m 755 library/out/antt src/rattle/build
+          curl -fsSL -o bazel/bazel "$BAZEL_URL"
+          echo "$BAZEL_SHA256  bazel/bazel" | shasum -a 256 -c
+          chmod +x bazel/bazel
+          echo "$PWD/bazel" >> "$GITHUB_PATH"
+          (cd src/rattle && source bootstrap/steps.sh && lay_over macos library logic bazel)
+          echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > src/rattle/user.bazelrc
+      - name: Build
+        working-directory: src/rattle
+        run: |
+          set -o pipefail
+          (sw_vers; sysctl -n hw.memsize hw.ncpu; shasum -a 256 build/*; df -m .) | tee ../../tests.log
+          ../.github/peak.sh > ../../memory &
+          watch=$!
+          status=0
+          if [ "$TARGETS" = cans ]; then
+            PARTS="demo liar" ../.github/mac-cans.sh "$GITHUB_WORKSPACE/programs" 2>&1 | tee -a ../../tests.log || status=$?
+          else
+            read -ra targets <<< "$TARGETS"
+            bazel build --define checked=off --curses=no --show_progress_rate_limit=60 -- "${targets[@]}" 2>&1 | tee -a ../../tests.log || status=$?
+          fi
+          kill $watch
+          sort -rn ../../memory | head -n 3 | tee -a ../../tests.log
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ strategy.job-index }}
+          path: |
+            tests.log
+            memory
+            programs

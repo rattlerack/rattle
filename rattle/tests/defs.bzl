@@ -70,7 +70,7 @@ head -n 1 $TEST_TMPDIR/outcome | grep -qx '{outcome}' && cmp {output} $TEST_TMPD
         outcome = "aborted.*" if ctx.attr.status in (PANICKED, OVERFLOWED) else "returned %d" % ctx.attr.status,
         output = ctx.file.output.short_path if ctx.file.output else "/dev/null",
     )
-    return _script(ctx, text, [rattle] + mir + ctx.files.output)
+    return _script(ctx, text, ctx.files._rattle + mir + ctx.files.output)
 
 interpreter_test = rule(
     implementation = _interpreter_test_impl,
@@ -200,7 +200,7 @@ cd "$(dirname {source})"
 {command} "$(basename {source})" 2> $TEST_TMPDIR/errors
 [ $? = 1 ] && diff -u $root/{expected} $TEST_TMPDIR/errors
 """.format(command = " ".join(words), source = source.short_path, expected = expected.short_path)
-    return _script(ctx, text, [rattle, source, expected] + interfaces + layouts)
+    return _script(ctx, text, ctx.files._rattle + [source, expected] + interfaces + layouts)
 
 _errors_test = rule(
     implementation = _errors_test_impl,
