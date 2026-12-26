@@ -207,7 +207,18 @@ jobs:
           watch=$!
           status=0
           bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --curses=no \
-            --show_progress_rate_limit=60 --keep_going --build_tests_only=false --test_output=errors -- "${tests[@]}" > ../../tests.log 2>&1 || status=$?
+            --show_progress_rate_limit=60 --keep_going --build_tests_only=false --test_output=errors --disk_cache="$RUNNER_TEMP/kept" -- "${tests[@]}" > ../../tests.log 2>&1 || status=$?
+          if [ $status = 0 ] && [[ "$TESTS" = *:reach_test* ]]; then
+            # Taken from kept results, a verdict has its file about its reach too.
+            {
+              echo "== again, from what was kept"
+              bazel clean
+              bazel test --define checked=off --define large_theorem_threads=1 --run_validations=false --curses=no \
+                --disk_cache="$RUNNER_TEMP/kept" --nocache_test_results //tests/macos/threads:reach_test
+              ls -l bazel-bin/tests/macos/threads/*.reach.json
+              cat bazel-bin/tests/macos/threads/{with_std,alone}.verdict.reach.json
+            } >> ../../tests.log 2>&1 || status=$?
+          fi
           kill $watch
           grep -vE '^\(|^Loading|^Analyzing' ../../tests.log | tail -n 400
           echo "most memory in use: $(sort -n ../../memory | tail -n 1) MB"
