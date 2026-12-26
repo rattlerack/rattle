@@ -41,7 +41,7 @@ grep -vE '^(try-)?import|@rules_rust' "$rattle/.bazelrc" > .bazelrc
 {
   echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt'
   echo 'common --curses=no --show_progress_rate_limit=60'
-  echo 'build --define checked=off'
+  echo "build --define checked=${CHECKED:-off}"
 } >> .bazelrc
 
 if [[ $parts == *demo* ]]; then

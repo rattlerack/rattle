@@ -53,6 +53,11 @@ on:
         type: boolean
         default: false
 
+      demo_start:
+        description: The run whose artifact start-macos-arm64 the demo on a Mac takes, or nothing
+      demo_built:
+        description: The run with its antt-macos-arm64 and checked-macos-arm64
+
 permissions:
   contents: read
   actions: read
@@ -524,6 +529,56 @@ jobs:
           path: |
             tests.log
             out
+
+  # The demo and its packages on a Mac, as a person's build does it: with the recorded proof results of the library.
+  native-demo:
+    if: ${{ inputs.demo_start != '' }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHECKED: take
+      PARTS: demo liar
+      BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-darwin-arm64
+      BAZEL_SHA256: 19c4958626e0e3a564a61c2e85eeaab97b550a30632b82341191aa61ed0ccc1b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Lay it out
+        run: |
+          gh run download "${{ inputs.demo_start }}" -R "$GITHUB_REPOSITORY" -n start-macos-arm64 -D start
+          gh run download "${{ inputs.demo_built }}" -R "$GITHUB_REPOSITORY" -n antt-macos-arm64 -D built
+          gh run download "${{ inputs.demo_built }}" -R "$GITHUB_REPOSITORY" -n checked-macos-arm64 -D checked
+          mkdir -p src/rattle/build bazel
+          install -m 755 start/rattle built/antt built/libantt.dylib src/rattle/build
+          tar -xzf checked/checked.tar.gz -C src/rattle/build
+          curl -fsSL -o bazel/bazel "$BAZEL_URL"
+          echo "$BAZEL_SHA256  bazel/bazel" | shasum -a 256 -c
+          chmod +x bazel/bazel
+          echo "$PWD/bazel" >> "$GITHUB_PATH"
+          cd src/rattle
+          source bootstrap/steps.sh
+          lay_over macos library logic bazel
+      - name: Prove it and run it
+        working-directory: src/rattle
+        run: |
+          {
+            sw_vers; shasum -a 256 build/{rattle,antt,libantt.dylib}; ls build/checked | wc -l
+            ../.github/mac-cans.sh "$GITHUB_WORKSPACE/programs"
+            said=$("$GITHUB_WORKSPACE/programs/demo")
+            echo "The demo says: $said"
+            [ "$said" = Rattle ]
+            codesign --verify --verbose "$GITHUB_WORKSPACE/programs/demo"
+            find -L ../../cans/demo/bazel-bin -maxdepth 2 -name '*.reach.json' | while read -r it; do echo "== $it"; cat "$it"; done
+          } 2>&1 | tee ../../tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-demo
+          path: |
+            tests.log
+            programs
 
   # Bazel's rules on a Mac itself.
   native:
