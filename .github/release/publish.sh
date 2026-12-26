@@ -25,7 +25,7 @@ usage() { echo "usage: $0 COMMIT PLATFORM FOLDER | --make-public TAG" >&2; exit 
 
 names_for() {
   {
-    printf '%s\n' LICENSE NOTICE THIRD-PARTY-NOTICES.txt "antt-$1" "checked-$1.tar.gz" "rattle-$1"
+    printf '%s\n' LICENSE NOTICE THIRD-PARTY-NOTICES.txt "antt-$1" "checked-$1.tar.gz" "rattle-$1" "rattle-format-$1"
     # There the compiler loads AnTT from a library.
     [[ $1 != macos-* ]] || echo "libantt-$1.dylib"
   } | LC_ALL=C sort
@@ -112,7 +112,7 @@ done < "$work/SHA256SUMS"
 library=
 [[ $platform != macos-* ]] || library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`."
 cat > "$work/notes" << END
-An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`) and the recorded proof results of its library (\`checked-$platform.tar.gz\`).$library It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
+An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
 
 Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the credits and licences of the work by others in it. \`SHA256SUMS\` covers every file.
 

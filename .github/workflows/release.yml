@@ -50,9 +50,11 @@ jobs:
         run: |
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n built-usual -D built
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n checked -D checked
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n formatter-linux-x86_64 -D formatter
           mkdir files
           install -m 755 built/rattle files/rattle-linux-x86_64
           install -m 755 built/antt files/antt-linux-x86_64
+          install -m 755 formatter/rattle-format files/rattle-format-linux-x86_64
           install -m 644 checked/checked.tar.gz files/checked-linux-x86_64.tar.gz
           install -m 644 src/LICENSE src/NOTICE files
           src/.github/release/notices.sh "$GITHUB_SHA" files/THIRD-PARTY-NOTICES.txt

@@ -358,16 +358,22 @@ pub fn remove_old(path: &str) -> Result<(), String> {
     }
 }
 
-/// Also removes the list of axioms that a verdict left beside it.
+/// Also removes what a verdict left beside it.
 #[unconfined]
 pub fn remove_old_output(path: &str) -> Result<(), String> {
     remove_old(path)?;
-    remove_old(&axioms_beside(path))
+    remove_old(&axioms_beside(path))?;
+    remove_old(&reach_beside(path))
 }
 
 /// The file that lists an executable's axioms.
 pub fn axioms_beside(executable: &str) -> String {
     format!("{executable}.axioms")
+}
+
+/// The file that says how far a verdict for macOS reaches, for another program to read.
+pub fn reach_beside(executable: &str) -> String {
+    format!("{executable}.reach.json")
 }
 
 #[unconfined]

@@ -17,6 +17,7 @@ commit's first 12 hexadecimal digits, and an asset's URL is
 | `rattle-PLATFORM` | The compiler. On Linux, a static executable |
 | `libantt-macos-arm64.dylib` | On macOS alone: AnTT as the library that the compiler loads. It has to lie beside the compiler, as `libantt.dylib` |
 | `antt-PLATFORM` | AnTT, the proof checker. On Linux, a static executable |
+| `rattle-format-PLATFORM` | The formatter for Rattle's sources, which is proved to keep a file's tokens and comments in order, apart from commas |
 | `checked-PLATFORM.tar.gz` | The recorded proof results of the logic and the library, for that compiler alone, with that library on macOS |
 | `SHA256SUMS` | The SHA-256 of every other asset, in `sha256sum` format |
 | `LICENSE`, `NOTICE` | Rattle's licence, Apache-2.0, and its notices |

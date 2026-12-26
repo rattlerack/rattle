@@ -37,7 +37,7 @@ commit=0123456789abcdef0123456789abcdef01234567 tag=rattle-0123456789ab-linux-x8
 fill() {
   rm -rf "$work/files"
   mkdir "$work/files"
-  for name in LICENSE NOTICE THIRD-PARTY-NOTICES.txt {antt,rattle}-linux-x86_64 checked-linux-x86_64.tar.gz; do echo "$name" > "$work/files/$name"; done
+  for name in LICENSE NOTICE THIRD-PARTY-NOTICES.txt {antt,rattle,rattle-format}-linux-x86_64 checked-linux-x86_64.tar.gz; do echo "$name" > "$work/files/$name"; done
 }
 run() { "$script" "$@" < /dev/null > "$work/out" 2>&1; }
 passes() { run "${@:2}" && grep -qF -- "$1" "$work/out" || { echo "this should pass and say: $1"; cat "$work/out"; exit 1; }; }
@@ -64,7 +64,7 @@ rm -r "$RELEASES"/*
 refuses "there is no draft for $tag" --make-public "$tag"
 passes "The draft $tag is complete" "${make[@]}"
 [ -e "$RELEASES/$tag.draft" ] || { echo "it was made public without being asked"; exit 1; }
-[ "$(ls "$RELEASES/$tag" | wc -l | tr -d ' ')" = 7 ]
+[ "$(ls "$RELEASES/$tag" | wc -l | tr -d ' ')" = 8 ]
 (cd "$RELEASES/$tag" && shasum -a 256 -c SHA256SUMS > /dev/null)
 refuses "$tag has a draft already" "${make[@]}"
 
@@ -81,7 +81,7 @@ refuses "$tag is public with other files, and nothing published is ever replaced
 mac=rattle-0123456789ab-macos-arm64
 rm -r "$work/files"
 mkdir "$work/files"
-for name in LICENSE NOTICE THIRD-PARTY-NOTICES.txt {antt,rattle}-macos-arm64 checked-macos-arm64.tar.gz; do echo "$name" > "$work/files/$name"; done
+for name in LICENSE NOTICE THIRD-PARTY-NOTICES.txt {antt,rattle,rattle-format}-macos-arm64 checked-macos-arm64.tar.gz; do echo "$name" > "$work/files/$name"; done
 refuses "$work/files has to hold just the files" "$commit" macos-arm64 "$work/files"
 echo library > "$work/files/libantt-macos-arm64.dylib"
 passes "The draft $mac is complete" "$commit" macos-arm64 "$work/files"

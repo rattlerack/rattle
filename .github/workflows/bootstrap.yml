@@ -13,6 +13,8 @@
 # Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
 # programs that the two compilers write, which have to be the same bytes (same-programs.sh).
 #
+# It also makes the formatter for Linux and for macOS, and the compiler that a build on a Mac starts from.
+#
 # It publishes nothing. It runs only when dispatched, so no push starts one.
 
 name: bootstrap
@@ -238,6 +240,102 @@ jobs:
           path: |
             theorems.log
             profile.gz
+
+  # The formatter for Rattle's sources, with its verdict. Everything below it is proved here too, which takes about ten
+  # minutes, and 10 GB with one thread for each large theorem.
+  formatter:
+    needs: [from, rest]
+    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: built
+      - name: Prove it
+        working-directory: src/rattle
+        run: |
+          bazel build --define checked=off --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60 \
+            //tools/format/cli:rattle_format.proved
+          install -D bazel-bin/tools/format/cli/rattle_format.proved "$GITHUB_WORKSPACE/out/rattle-format"
+          sha256sum "$GITHUB_WORKSPACE/out/rattle-format" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatter-linux-x86_64
+          path: out
+          if-no-files-found: error
+
+  # What rattle/bootstrap/macos.sh starts from, on a Mac.
+  compiler-for-macos:
+    needs: [from, rest]
+    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - name: Make it
+        run: |
+          chmod +x built/*
+          src/.github/bootstrap/for-macos.sh compiler built/rattle built/antt out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: out
+          if-no-files-found: error
+
+  # The formatter for macOS, proved here by a compiler that proves for macOS.
+  formatter-for-macos:
+    needs: [from, rest]
+    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: built
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Make the compiler that proves for macOS
+        run: |
+          chmod +x built/*
+          src/.github/bootstrap/for-macos.sh prover built/rattle built/antt prover
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: prover
+      - name: Prove it
+        working-directory: src/rattle
+        run: |
+          (source bootstrap/steps.sh; lay_over macos library logic bazel; name_macos compiler tools/format)
+          bazel build --define checked=off --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60 \
+            //tools/format/cli:rattle_format.proved
+          install -D bazel-bin/tools/format/cli/rattle_format.proved "$GITHUB_WORKSPACE/out/rattle-format"
+          sha256sum "$GITHUB_WORKSPACE/out/rattle-format" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formatter-macos-arm64
+          path: out
+          if-no-files-found: error
 
   same-programs:
     needs: from
