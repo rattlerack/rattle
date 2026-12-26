@@ -7,7 +7,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌
 from Rattle.assembler.specs.Lemmas.Running use already
 from Rattle.assembler.specs.Assembler use Is, Placement, ◌▹◌
 from Rattle.assembler.specs.Loaded use Linked
-from Rattle.assembler.specs.Machine use Core, set_flags, set_register
+from Rattle.assembler.specs.Machine use Core, plainly, set_flags, set_register
 from Rattle.x64_refinement.specs.Instructions use Mem, Mov, Rax
 from Rattle.x64_refinement.specs.Internal.Codegen use LoadScalar
 from Rattle.x64_refinement.specs.Internal.Frame use above
@@ -160,7 +160,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
                   (same_declarations this)
                 ∙ missing) in
         run_load_shared at code.middle (set_register Rax word s) (can_call_from h ready well_formed)
-          Rax _ address code.first is_running
+          Rax _ address (plainly _ _) code.first is_running
           (λ is_low.
             effective-above Rax (32 + 8 * index) (set_register Rax word s) (omega only is_low)
             ∙ omega only)

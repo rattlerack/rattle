@@ -9,9 +9,9 @@ from Rattle.assembler.specs.Lemmas.Bytes use Writes, load-stored, load_unchanged
 from Rattle.assembler.specs.Lemmas.Running use
     From, call_ends_low, forget_instruction, run_call, symbol_is_low, the_processor
 from Rattle.assembler.specs.Loaded use Linked
-from Rattle.assembler.specs.Machine use Core, effective, load, push, set_register
+from Rattle.assembler.specs.Machine use Core, LoadsWord, effective, load, push, set_register
 from Rattle.x64_refinement.specs.Instructions use
-    Address, Mem, Mov, Rax, Rcx, Rdi, Rdx, Register, Rsi, Rsp
+    Address, Instruction, Rax, Rcx, Rdi, Rdx, Register, Rsi, Rsp
 from Rattle.x64_refinement.specs.Internal.Generic use CallRoutine, TableRoutine, finding_method
 from Rattle.x64_refinement.specs.Internal.TableRuntime use
     ArePrivate, HasCalled, IsBack, KeepsBytes, WaitsToBuild, WillStop, asker_for, routine_address,
@@ -25,7 +25,7 @@ from Rattle.x64_refinement.specs.Lemmas.Intrinsics.Synchronizing use is_hidden
 from Rattle.x64_refinement.specs.Lemmas.Invariant use
     IsOwn, IsScratch, Kept, Ready, Scope, bounds, kept, the_start
 from Rattle.x64_refinement.specs.Lemmas.Tables.Reading use
-    IsTable, reads_at, run_load_known, same_declarations, seeing_cache
+    IsTable, reads_at, run_load_word, same_declarations, seeing_cache
 from RattleDenotation.Denotation use context_of
 from RattleDenotation.Expressions use Locals, method_of
 from RattleDenotation.Program use Program
@@ -421,8 +421,9 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
           rest tables t callee served (sym same ∙ is_found) can_call
 
   -- Another thread may be filling the word.
-  pub run_load_shared : (into : Register) (word : Address) (address : ℕ)
-      → Is (Mov into (Mem word)) at from to
+  pub run_load_shared : {i : Instruction} (into : Register) (word : Address) (address : ℕ)
+      → LoadsWord i into word
+      → Is i at from to
       → IsRunning this aim.frames
       → ((0 < address) × (address < 2 ^ 47) → effective word s ≡ address)
       → Reads.CanRead this.host.linking.executable h.shared.tables.view address
@@ -433,8 +434,8 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
               to
               (set_register into (or_zero (tables.view.word address)) (record s { bytes = bytes })))
       → At aim tree h from s
-  run_load_shared into word address code (index, is_running) is_at (inl (is_shared, is_awaited))
-        rest =
+  run_load_shared into word address loads code (index, is_running) is_at
+        (inl (is_shared, is_awaited)) rest =
       seeing_cache λ cache.
         let placed = cache.are_tables.is_placed in
         let same = is_at (elim is_shared.1 [
@@ -444,7 +445,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
         record {
           from =
               this.host.has_table_runtime.reads_slot aim.goal (world_at this aim.frames tree h)
-                at.base at.offset at.has_label from to s into word code
+                at.base at.offset at.has_label from to s into word _ loads code
                 (omega only (can_call.has_room, bounds this)) can_call.is_free
                 (this.site.callee, index, is_running)
                 (subst⁻¹ (IsSharedWord this.host.linking.executable) same is_shared)
@@ -460,10 +461,10 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
                       same_bytes = same_bytes;
                     }))).from;
         }
-  run_load_shared into word address code _ is_at (inr exists) rest = seeing_cache λ cache.
+  run_load_shared into word address loads code _ is_at (inr exists) rest = seeing_cache λ cache.
       let (n, is_filled) = value_in (h.shared.tables.view.word address) exists in
       let (is_low, can_read, has_word) = cache.word address n is_filled in
-      run_load_known s _ code
+      run_load_word s _ loads code
         (reads_at this h s word address _ (is_at is_low) can_read
           (has_word ∙ ap or_zero (sym is_filled)))
         (rest h.shared.tables s.bytes

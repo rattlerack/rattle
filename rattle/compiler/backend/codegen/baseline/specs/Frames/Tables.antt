@@ -21,7 +21,7 @@ from Rattle.x64_refinement.specs.Internal.Codegen use LoadSlot, LoadWord, info_i
 from Rattle.x64_refinement.specs.Internal.Frame use
     Plan, Repr, Shapes, below, local_repr, open_repr, repr_of
 from Rattle.x64_refinement.specs.Internal.Generic use
-    CallRoutine, ListTables, LoadType, NameMember, OverflowIf, TableOf, UnlessFilled, WithRecipe,
+    CallRoutine, ListTables, LoadType, NameMember, OverflowIf, TableOf, UnlessReady, WithRecipe,
     WithTerms, arguments_in, finding_constant, finding_method, list_depth, starting, term_count
 from Rattle.x64_refinement.specs.Internal.Instance use IsPlainFunction
 from Rattle.x64_refinement.specs.Internal.Layouts use shapes_of
@@ -157,4 +157,4 @@ FindMethod plan depth arguments =
     ▹ CallRoutine finding_method
 
 abbrev pub StartUnlessReady : (ready : Address) (id : ℕ) → Fragment
-StartUnlessReady ready id = UnlessFilled Rsi ready (Is (Mov Rsi (Reg Rax)) ▹ WithRecipe id starting)
+StartUnlessReady ready id = UnlessReady Rsi ready (Is (Mov Rsi (Reg Rax)) ▹ WithRecipe id starting)

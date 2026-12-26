@@ -13,7 +13,8 @@ from Rattle.assembler.specs.Lemmas.Running use
     run_jump_out, run_load_address, same_address, set_register-same, symbol_is_low
 from Rattle.assembler.specs.Loaded use IsUserAddress
 from Rattle.assembler.specs.Machine use
-    Core, compared, effective, execute, push, set_flags, set_register, source_access, source_word
+    Core, compared, effective, execute, in_order, push, set_flags, set_register, source_access,
+    source_word
 from Rattle.assembler.types use Lea, Mem, Mov, Rax, Rdx, Rsp
 from Rattle.object.types use Overflow, Runtime, Settings, Table
 from Rattle.table_listings.types use Emit, FindSettings
@@ -341,7 +342,7 @@ mod _ (it : Entry) (site : Site it) (bound : Label â†’ Bound) (labels : Label â†
             (it.host.has_runtime.overflow_code, symbol_is_low it.linked (Runtime Overflow))))
         has_bytes grown holds)
   runs_line (load_shared r offset) from fits code (address, points, read) =
-      run_naming_read it site _ _ from _ address s tables _ code.first
+      run_naming_read it site from _ address s tables _ (in_order _ _) code.first
         (is_address r offset address fits points (
           omega only (read.is_inside, it.caller.is_linked.is_placed.words_fit,
             it.caller.is_linked.is_placed.cache_fits)))
