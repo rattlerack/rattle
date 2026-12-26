@@ -8,8 +8,8 @@ from Rattle.assembler.specs.Assembler use
     Binds, Fragment, Is, Label as Bound, Nothing, RefersToLabel, RefersToSymbol, ◌▹◌
 from Rattle.assembler.types use
     Above, AboveOrEqual, Add, Alu, And, Below, Bits16, Bits64, Call, Cmov, Cmp, Div, Equal, Imm,
-    Imul, Jump, JumpIf, Lea, Load, LoadAcquire, LoadAddress, Locked, Mem, Mov, MovAbs, NotEqual, R10,
-    R11, R8, R9, Rax, Rcx, Rdi, Rdx, Reg, Ret, Rsi, Rsp, ShiftImm, Shr, Store, Sub,
+    Imul, Jump, JumpIf, Lea, Load, LoadAcquire, LoadAddress, Locked, Mem, Mov, MovAbs, NotEqual,
+    R10, R11, R8, R9, Rax, Rcx, Rdi, Rdx, Reg, Ret, Rsi, Rsp, ShiftImm, Shr, Store, Sub,
     instruction-Address as Address, instruction-Condition as Condition,
     instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
     instruction-Register as Physical, instruction-Source as Operand

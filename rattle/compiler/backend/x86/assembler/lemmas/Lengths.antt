@@ -9,8 +9,9 @@ from Rattle.assembler.specs.Encoding use
     load, locked, memory, move_wide, opcode_bytes, relative_opcode, rex_prefix, shift_by,
     sign_extension, sized, ucomis, zero_extension
 from Rattle.assembler.specs.Instructions use
-    Address, Alu, Bits, Bits8, Float, FloatOp, Imul, Instruction, Jump, Load, LoadAcquire, Locked, LockedOp, Mov,
-    Popcnt, Reg, Relative, RelativeOp, SignExtend, Single, Store, StoreRelease, Ucomis, ZeroExtend
+    Address, Alu, Bits, Bits8, Float, FloatOp, Imul, Instruction, Jump, Load, LoadAcquire, Locked,
+    LockedOp, Mov, Popcnt, Reg, Relative, RelativeOp, SignExtend, Single, Store, StoreRelease,
+    Ucomis, ZeroExtend
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
 from native.List use length, length-append
 

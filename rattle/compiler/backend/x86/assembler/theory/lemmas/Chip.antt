@@ -11,10 +11,10 @@ from Rattle.assembler.specs.Lemmas.Units use on_x86
 from Rattle.assembler.specs.Machine use
     CanExecute, Core, Flags, MayGive, access_of, destination, execute
 from Rattle.assembler.types use
-    Bits16, Bits8, ClearHighHalves, EqualWide, Float, Load, LoadAcquire, LoadWide, Locked, Mem, Mov, MulAdd,
-    SignsWide, SpreadWide, Store, StoreRelease, StoreWide, TiesEven, instruction-FloatOp as FloatOp,
-    instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
-    instruction-Register as Register
+    Bits16, Bits8, ClearHighHalves, EqualWide, Float, Load, LoadAcquire, LoadWide, Locked, Mem, Mov,
+    MulAdd, SignsWide, SpreadWide, Store, StoreRelease, StoreWide, TiesEven,
+    instruction-FloatOp as FloatOp, instruction-Instruction as Instruction,
+    instruction-LockedOp as LockedOp, instruction-Register as Register
 from Rattle.assembler_theory.specs.Chip use bare, with_bytes
 pub from Rattle.assembler_theory.specs.Chip use x86_chip
 from Rattle.assembler_theory.specs.Lemmas.Conditions use Agrees, agrees_unknown

@@ -13,7 +13,8 @@ from Rattle.assembler.specs.Machine use
     CanExecute, Core, MayGive, access_of, byte_count, destination, effective, execute, load, stored
 from Rattle.x64_refinement.specs.Convention use word_bytes
 from Rattle.x64_refinement.specs.Instructions use
-    Bits8, Instruction, LoadAcquire, Locked, LockedOp, Rax, Rdi, Rdx, Register, Rsi, StoreRelease, Width
+    Bits8, Instruction, LoadAcquire, Locked, LockedOp, Rax, Rdi, Rdx, Register, Rsi, StoreRelease,
+    Width
 from Rattle.x64_refinement.specs.Internal.Frame use above
 from Rattle.x64_refinement.specs.Internal.Place use advanced
 from Rattle.x64_refinement.specs.Lemmas.Activation use

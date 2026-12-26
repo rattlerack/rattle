@@ -13,11 +13,12 @@ from Rattle.assembler.specs.Instructions use
     Bits64, Bits8, Call, CallIndirect, ClearHighHalves, Cmov, Cmp, Condition, Cqo, Div, Double,
     Equal, EqualWide, Float, FloatOp, FloatToFloat, FloatToInt, FromXmm, Greater, GreaterOrEqual,
     Idiv, Imm, Imul, Instruction, IntToFloat, Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less,
-    LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov, MovAbs, Mul,
-    MulAdd, NoParity, NotEqual, Or, Parity, Popcnt, Precision, Rax, Rcx, Rdx, Reg, Register,
-    Relative, Ret, Rorx, Rounding, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend,
-    SignsWide, Single, Source, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm,
-    TowardNegative, TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Width, Xmm, Xor, ZeroExtend
+    LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov,
+    MovAbs, Mul, MulAdd, NoParity, NotEqual, Or, Parity, Popcnt, Precision, Rax, Rcx, Rdx, Reg,
+    Register, Relative, Ret, Rorx, Rounding, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr,
+    SignExtend, SignsWide, Single, Source, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall,
+    TiesEven, ToXmm, TowardNegative, TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Width, Xmm,
+    Xor, ZeroExtend
 from Rattle.assembler.specs.Loaded use IsUserAddress, displace, rotate_right, sign_extend
 from RattleFunction.Processor use Access, reads, updates, writes
 use RattleIeee.Arithmetic

@@ -10,7 +10,8 @@ from Arm64.State use Registers, reg, with_pc, with_reg
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.arm64_theory.specs.Chip use HasWord, arm64_chip, cpu_of, machine_of, wanted
 from Rattle.arm64_theory.specs.Lemmas.Decoding use
-    is_acquire, is_load, is_load_there, is_release, is_store, is_store_there, isn't_stack, number-lt, size_for
+    is_acquire, is_load, is_load_there, is_release, is_store, is_store_there, isn't_stack,
+    number-lt, size_for
 from Rattle.arm64_theory.specs.Lemmas.Operands use
     near_address, run_address, same_load, same_store, there
 from Rattle.arm64_theory.specs.Lemmas.Registers use DoesIn, Site, sets

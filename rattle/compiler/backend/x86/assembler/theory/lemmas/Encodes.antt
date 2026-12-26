@@ -13,10 +13,10 @@ from Rattle.assembler.specs.Encoding use
 from Rattle.assembler.types use
     Add, Alu, Below, Bits, Bits16, Bits32, Bits64, Bits8, CallIndirect, ClearHighHalves, Cmov, Cqo,
     Div, Double, EqualWide, Float, FloatToFloat, FloatToInt, FromXmm, Idiv, Imm, Imul, IntToFloat,
-    JumpIf, JumpIndirect, Lea, LeaWide, Load, LoadAcquire, LoadAddress, LoadWide, Locked, Lzcnt, Mem, Mov,
-    MovAbs, Mul, MulAdd, Pause, Popcnt, Rax, Reg, Relative, Ret, Rorx, Rsp, Set, Shift, ShiftImm,
-    Shl, SignExtend, SignsWide, Single, SpreadWide, Store, StoreRelease, StoreWide, Syscall, TiesEven, ToXmm,
-    Tzcnt, Ucomis, Ud2, Xmm0, ZeroExtend, instruction-Address as Address,
+    JumpIf, JumpIndirect, Lea, LeaWide, Load, LoadAcquire, LoadAddress, LoadWide, Locked, Lzcnt,
+    Mem, Mov, MovAbs, Mul, MulAdd, Pause, Popcnt, Rax, Reg, Relative, Ret, Rorx, Rsp, Set, Shift,
+    ShiftImm, Shl, SignExtend, SignsWide, Single, SpreadWide, Store, StoreRelease, StoreWide,
+    Syscall, TiesEven, ToXmm, Tzcnt, Ucomis, Ud2, Xmm0, ZeroExtend, instruction-Address as Address,
     instruction-AluOp as AluOp, instruction-Condition as Condition, instruction-FloatOp as FloatOp,
     instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
     instruction-Precision as Precision, instruction-Register as Register,
@@ -363,7 +363,8 @@ encode-eq (Load r Bits32 a) fits _ = as_indirect Prefix.Bare false false 0x8B r 
 encode-eq (Load r Bits64 a) fits _ = as_indirect Prefix.Bare false true 0x8B r a fits omega
 encode-eq (Store width a r) fits _ = as_sized width 0x88 r a fits omega
 encode-eq (LoadAcquire r Bits8 a) fits _ = as_indirect Prefix.Bare false false 0x0FB6 r a fits omega
-encode-eq (LoadAcquire r Bits16 a) fits _ = as_indirect Prefix.Bare false false 0x0FB7 r a fits omega
+encode-eq (LoadAcquire r Bits16 a) fits _ =
+    as_indirect Prefix.Bare false false 0x0FB7 r a fits omega
 encode-eq (LoadAcquire r Bits32 a) fits _ = as_indirect Prefix.Bare false false 0x8B r a fits omega
 encode-eq (LoadAcquire r Bits64 a) fits _ = as_indirect Prefix.Bare false true 0x8B r a fits omega
 encode-eq (StoreRelease width a r) fits _ = as_sized width 0x88 r a fits omega

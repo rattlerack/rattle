@@ -21,7 +21,8 @@ from Rattle.x64_refinement.specs.Convention use Holds, Signature
 pub from Rattle.x64_refinement.specs.Host use EndsCall, Host, StartsCall, context_with, runner_of
 from Rattle.x64_refinement.specs.Instructions use
     Alu, Bits64, Bits8, Call, CallIndirect, Condition, EqualWide, Imul, Instruction, Jump, JumpIf,
-    Load, LoadAcquire, LoadWide, Locked, Mem, Mov, R15, Rax, Relative, Ret, Rsp, Source, Store, StoreRelease, StoreWide, Width
+    Load, LoadAcquire, LoadWide, Locked, Mem, Mov, R15, Rax, Relative, Ret, Rsp, Source, Store,
+    StoreRelease, StoreWide, Width
 from Rattle.x64_refinement.specs.Internal.Forms use form_of
 from Rattle.x64_refinement.specs.Internal.Frame use Plan, ShapeId
 from Rattle.x64_refinement.specs.Internal.Instance use KnowsScopes
