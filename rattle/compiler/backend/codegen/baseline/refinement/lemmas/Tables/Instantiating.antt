@@ -1,20 +1,20 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
--- Modified by RattleRack contributors, 2026.
+
 -- Finding a function's own table, and starting it on the first call.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Is, Placement, ◌▹◌
 from Rattle.assembler.specs.Lemmas.Running use already, run_load_address, the_processor
 from Rattle.assembler.specs.Loaded use Linked
-from Rattle.assembler.specs.Machine use Core, compared, effective, in_order, set_flags, set_register
+from Rattle.assembler.specs.Machine use Core, compared, effective, set_flags, set_register
 from Rattle.object.types use symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Host use HasOwnSymbols, context_with
 from Rattle.x64_refinement.specs.Instructions use Mov, NotEqual, R10, Rax, Rdi, Reg, Rsi, Rsp
 from Rattle.x64_refinement.specs.Internal.Codegen use home_in
 from Rattle.x64_refinement.specs.Internal.Frame use Plan, above, below, repr_of_shape
 from Rattle.x64_refinement.specs.Internal.Generic use
-    Instantiate, NameOwnTable, StartWith, SuitsNeeds, UnlessReady, WithRecipe, is_flat, starting
+    Instantiate, NameOwnTable, StartWith, SuitsNeeds, UnlessFilled, WithRecipe, is_flat, starting
 from Rattle.x64_refinement.specs.Internal.Instance use IsInstance, IsTableOf, home_at
 from Rattle.x64_refinement.specs.Lemmas.Activation use
     Activation, Aim, At, DescribedIn, Heap, MayBuild, assuming, at_address, entry_core, frame_base,
@@ -399,7 +399,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
     (may_abort : can_start (the_context this) plan.f ≡ false
       → IsOverflowing (resumed tree this.site.callers)) where
   run_start : (from : ℕ) (s : Core) (table : Table)
-      → UnlessReady Rsi
+      → UnlessFilled Rsi
           (home_in plan Rax (in_slot 0))
           (Is (Mov Rsi (Reg Rax)) ▹ WithRecipe this.site.callee.id starting)
           at from to
@@ -429,7 +429,7 @@ mod _ (at : Placement) {this : Activation at.image} {aim : Aim this} {tree : Com
                   | true ↦ effective-above Rax 0 s (omega only is_low)
                   | false ↦ effective-below Rax 16 s (omega only is_low, words.register Rax)
                 ] in
-          run_load_shared at code.middle s can_call Rsi _ first (in_order _ _) code.first is_running
+          run_load_shared at code.middle s can_call Rsi _ first code.first is_running
             (λ _. is_first ∙ it.has_homes address (in_slot 0))
             ((it.has_slots _ address (cache.are_tables.tables address table is_at).2).if_any
               plan.needs has_needs has_steps).0

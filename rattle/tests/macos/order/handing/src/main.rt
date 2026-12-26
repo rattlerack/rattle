@@ -16,6 +16,7 @@ use std::sync::{Mutex, OnceLock};
 
 const WORDS: usize = 64;
 const PLACES: usize = 64;
+const MARKS: usize = 512;
 
 type Value = [u64; WORDS];
 
@@ -57,6 +58,53 @@ fn cells(rounds: u64) -> u64 {
         });
     }
     torn
+}
+
+/// A cell that is set once is the mark for data that lies elsewhere. The reader has old data at hand, from its look before
+/// the start, and reads mark and data one after the other without waiting for either.
+fn marks(rounds: u64) -> u64 {
+    let data: Vec<AtomicU64> = (0..MARKS * WORDS).map(|_| AtomicU64::new(0)).collect();
+    let data = data.as_slice();
+    let mut stale = 0;
+    for round in 1..=rounds {
+        let marks: Vec<OnceLock<u64>> = (0..MARKS).map(|_| OnceLock::new()).collect();
+        let marks = marks.as_slice();
+        let started = AtomicU64::new(0);
+        let started = &started;
+        stale += thread::scope(|scope| {
+            scope.spawn(move || {
+                while started.load(Ordering::SeqCst) == 0 {}
+                for step in 0..MARKS {
+                    let at = step * 29 % MARKS;
+                    data[at * WORDS].store(round, Ordering::Relaxed);
+                    let _ = marks[at].set(round);
+                }
+            });
+            for at in 0..MARKS {
+                let _ = data[at * WORDS].load(Ordering::Relaxed);
+            }
+            started.store(1, Ordering::SeqCst);
+            let mut stale = 0;
+            loop {
+                let mut found = 0;
+                for step in 0..MARKS {
+                    let at = step * 13 % MARKS;
+                    let mark = marks[at].get();
+                    let seen = data[at * WORDS].load(Ordering::Relaxed);
+                    if mark.is_some() {
+                        found += 1;
+                        if seen != round {
+                            stale += 1;
+                        }
+                    }
+                }
+                if found == MARKS {
+                    return stale;
+                }
+            }
+        });
+    }
+    stale
 }
 
 /// Both threads count in every word of a value behind a lock. It counts what was lost, and what one saw half done.
@@ -121,7 +169,7 @@ fn boxes(rounds: u64) -> u64 {
 
 fn main() -> ExitCode {
     let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(200);
-    let (cells, locks, boxes) = (cells(rounds), locks(rounds), boxes(rounds));
-    println!("handing: wrong values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
-    if cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    let (marks, cells, locks, boxes) = (marks(rounds), cells(rounds), locks(rounds), boxes(rounds));
+    println!("handing: {marks} times data older than its mark. Wrong values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
+    if marks + cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

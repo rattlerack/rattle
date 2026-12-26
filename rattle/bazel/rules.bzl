@@ -27,7 +27,7 @@ load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "fore
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load(":malloc.bzl", "MALLOC_TUNING")
 load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate")
-load(":target.bzl", "HAS_OPTIMIZER", "LISTS_REACH")
+load(":target.bzl", "HAS_OPTIMIZER")
 
 CrateInfo = provider(
     doc = "A compiled crate.",
@@ -264,8 +264,6 @@ def _binary_impl(ctx):
         # An IO harness with no test writes no list, so only the plain harness declares one. The two would be equal.
         if ctx.attr.axioms and not is_io_harness(ctx):
             listed.append(ctx.actions.declare_file(ctx.label.name + ".verdict.axioms"))
-        if LISTS_REACH and not is_io_harness(ctx):
-            listed.append(ctx.actions.declare_file(ctx.label.name + ".verdict.reach.json"))
         executable = _verdict(ctx, proof, _level_options(ctx) + _runtime_options(ctx), _hints(ctx, crate), listed)
     elif ctx.attr.o3 and HAS_OPTIMIZER:
         executable = _build_whole(ctx, crate)
