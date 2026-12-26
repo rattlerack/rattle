@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The instructions that we emit. Each works on all 64 bits unless it has a width or a precision.
 //!
 //! An explicit discriminant is the number that the encoding uses.
