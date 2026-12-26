@@ -21,7 +21,7 @@ from Rattle.x64_refinement.specs.Convention use Holds, Signature
 pub from Rattle.x64_refinement.specs.Host use EndsCall, Host, StartsCall, context_with, runner_of
 from Rattle.x64_refinement.specs.Instructions use
     Alu, Bits64, Bits8, Call, CallIndirect, Condition, EqualWide, Imul, Instruction, Jump, JumpIf,
-    Load, LoadAcquire, LoadWide, Locked, Mem, Mov, R15, Rax, Relative, Ret, Rsp, Source, Store, StoreRelease, StoreWide, Width
+    Load, LoadWide, Locked, Mem, Mov, R15, Rax, Relative, Ret, Rsp, Source, Store, StoreWide, Width
 from Rattle.x64_refinement.specs.Internal.Forms use form_of
 from Rattle.x64_refinement.specs.Internal.Frame use Plan, ShapeId
 from Rattle.x64_refinement.specs.Internal.Instance use KnowsScopes
@@ -467,8 +467,6 @@ access_has_bytes (Alu _ _ source) s = source_has_bytes source s
 access_has_bytes (Imul _ source) s = source_has_bytes source s
 access_has_bytes (Load _ w _) _ = (byte_count-bounds w).0
 access_has_bytes (Store w _ _) _ = (byte_count-bounds w).0
-access_has_bytes (LoadAcquire _ w _) _ = (byte_count-bounds w).0
-access_has_bytes (StoreRelease w _ _) _ = (byte_count-bounds w).0
 access_has_bytes (Locked _ w _ _) _ = (byte_count-bounds w).0
 access_has_bytes (LoadWide _) _ = omega
 access_has_bytes (StoreWide _) _ = omega

@@ -51,15 +51,6 @@ pub fn write_executable(
     disk::end_executable(arguments.output, file, &partial, outcome)
 }
 
-/// How far each verdict for macOS reaches.
-const MACOS_REACH: &str = "the program's contracts are proved, and so is the generator that wrote each function's code for \
-    arm64, without optimizing it. No theorem covers the whole executable: how it starts, its memory and threads, its \
-    link, and macOS's library";
-
-/// What one says too, if the program can start a thread.
-const MACOS_THREADS: &str = "this program can start threads. What they share in memory is tested on Apple's processors, \
-    and not proved. On Linux it is proved";
-
 /// The program is made of the verdict's MIR alone, and tells how far its proofs reach.
 #[never_panics]
 #[unconfined]
@@ -73,7 +64,7 @@ fn write_for_macos(
     if !verdict.assembly().is_empty() {
         return Err(String::from("error: an `asm fn` has x86-64's machine code, which macOS on arm64 can't run"));
     }
-    let made = worded(arguments, arm64_program::executable(
+    let bytes = worded(arguments, arm64_program::executable(
         verdict.crates(),
         arguments.crate_name,
         verdict.main(),
@@ -82,33 +73,12 @@ fn write_for_macos(
         pool,
     ))?;
     ids.with_own()?;
-    let threads = made.starts_threads;
-    disk::note(MACOS_REACH)?;
-    if threads {
-        disk::note(MACOS_THREADS)?;
-    }
-
-    let beside = disk::reach_beside(arguments.output);
-    disk::write(&beside, reach_of(threads).as_bytes())?;
-    let written = disk::write_executable(arguments.output, &Rope::from_vec(made.bytes));
-    if written.is_err() {
-        disk::remove_old(&beside)?;
-    }
-    written
-}
-
-/// The same as JSON, where `thread_notes` is there only if the program can start a thread. No note has a character that
-/// JSON would escape.
-#[never_panics]
-fn reach_of(threads: bool) -> String {
-    let more = if threads {
-        format!(", \"thread_notes\": [\"{MACOS_THREADS}\"]")
-    } else {
-        String::new()
-    };
-    format!(
-        "{{\"format\": 1, \"target\": \"aarch64-macos\", \"starts_threads\": {threads}, \"notes\": [\"{MACOS_REACH}\"]{more}}}\n"
-    )
+    disk::note(
+        "the program's contracts are proved, and so is the generator that wrote each function's code for arm64, \
+         without optimizing it. No theorem covers the whole executable: how it starts, its memory and threads, its \
+         link, and macOS's library",
+    )?;
+    disk::write_executable(arguments.output, &Rope::from_vec(bytes))
 }
 
 /// The last `requires` is for a verdict with an `asm fn`.

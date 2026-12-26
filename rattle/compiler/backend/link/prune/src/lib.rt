@@ -7,7 +7,7 @@
 //! address of the body after it. An item also stays if it is defined twice or some object expects
 //! another interface of it, so that the linker still reports that. `pointees` is a later step.
 //!
-//! No theorem covers this, so no verdict for Linux uses it. One for macOS does, since no theorem covers its link either.
+//! No theorem covers this, so no verdict uses it.
 
 #![targets("x86_64-linux")]
 #![total(derives)]

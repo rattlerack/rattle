@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
--- Modified by RattleRack contributors, 2026.
+
 -- The code that `src/generic.rt` emits, and the arms of `src/statement/assign.rt` that read tables.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
@@ -10,8 +10,8 @@ from Rattle.assembler.specs.Assembler use
 from Rattle.assembler.specs.Machine use stored
 from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Instructions use
-    Address, Alu, And, Bits64, Bits8, Cmp, Equal, JumpIf, Lea, LoadAcquire, LoadAddress, Mem, Mov,
-    NotEqual, R10, Rax, Rbp, Rcx, Rdi, Rdx, Reg, Register, Rsi, Set, Shift, Shl, ZeroExtend
+    Address, Alu, And, Bits8, Cmp, Equal, JumpIf, Lea, LoadAddress, Mem, Mov, NotEqual, R10, Rax,
+    Rbp, Rcx, Rdi, Rdx, Reg, Register, Rsi, Set, Shift, Shl, ZeroExtend
 from Rattle.x64_refinement.specs.Internal.Codegen use
     CallRuntime, Either, JumpWhen, LoadScalar, LoadSlot, LoadTable, LoadWord, Never, PutAddress,
     Spill, StoreWord, Using, home_in, info_in, size_in, small
@@ -73,15 +73,6 @@ SkipUnlessFlagged table scratch label =
 abbrev pub UnlessFilled : Register → (word : Address) (Slow : Fragment) → Fragment
 UnlessFilled to word Slow = WithLabel λ finished.
     Is (Mov to (Mem word)) ▹ JumpWhen to NotEqual (small 0) finished ▹ Slow ▹ Binds finished
-
--- The same for the word that says that a function's slots are filled. They are read after it, so the load is one that
--- what follows stays behind.
-abbrev pub UnlessReady : Register → (word : Address) (Slow : Fragment) → Fragment
-UnlessReady to word Slow = WithLabel λ finished.
-    Is (LoadAcquire to Bits64 word)
-    ▹ JumpWhen to NotEqual (small 0) finished
-    ▹ Slow
-    ▹ Binds finished
 
 abbrev pub WithRecipe : FunctionId → TableRoutine → Fragment
 WithRecipe id routine = RefersToSymbol (LoadAddress Rdi) (Symbol.Recipe id) ▹ CallRoutine routine
@@ -154,7 +145,7 @@ mod _ (plan : Plan) where
   StartWith zero _ = Given (0 < plan.f.generics.parameter_count) (Is (Mov Rax (Reg R10)))
   StartWith (suc _) id =
       NameOwnTable plan.f.generics.parameter_count id
-      ▹ UnlessReady Rsi (home_in plan Rax (in_slot 0))
+      ▹ UnlessFilled Rsi (home_in plan Rax (in_slot 0))
           (Is (Mov Rsi (Reg Rax)) ▹ WithRecipe id starting)
 
   -- `find_own_table`.

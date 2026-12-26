@@ -1,0 +1,124 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Threads hand values to each other through what std has for that, many times over: cells that are set once, locks, and
+//! boxes that one thread makes and another frees. Each value is many words that have to be the same, and that lie on
+//! other cache lines than the word that says it is there. `handing ROUNDS` prints how often a value was torn.
+
+#![dialect(Rust)]
+
+use std::env;
+use std::lang::rust::native::thread;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+const WORDS: usize = 64;
+const PLACES: usize = 64;
+
+type Value = [u64; WORDS];
+
+fn is_whole(value: &Value) -> bool {
+    value.iter().all(|&word| word == value[0] && word != 0)
+}
+
+/// One thread sets each cell, and the other takes the value as soon as it is there.
+fn cells(rounds: u64) -> u64 {
+    let mut torn = 0;
+    for round in 1..=rounds {
+        let cells: Vec<OnceLock<Value>> = (0..PLACES).map(|_| OnceLock::new()).collect();
+        let cells = cells.as_slice();
+        let started = AtomicU64::new(0);
+        let started = &started;
+        torn += thread::scope(|scope| {
+            scope.spawn(move || {
+                started.fetch_add(1, Ordering::SeqCst);
+                while started.load(Ordering::SeqCst) < 2 {}
+                for cell in cells {
+                    let _ = cell.set([round; WORDS]);
+                }
+            });
+            started.fetch_add(1, Ordering::SeqCst);
+            while started.load(Ordering::SeqCst) < 2 {}
+            let mut torn = 0;
+            for cell in cells {
+                loop {
+                    if let Some(value) = cell.get() {
+                        if !is_whole(value) {
+                            torn += 1;
+                        }
+                        break;
+                    }
+                }
+            }
+            torn
+        });
+    }
+    torn
+}
+
+/// Both threads change every word of a value behind a lock, and look first whether the last one's changes are all there.
+fn locks(rounds: u64) -> u64 {
+    let locks: Vec<Mutex<Value>> = (0..PLACES).map(|_| Mutex::new([1; WORDS])).collect();
+    let locks = locks.as_slice();
+    let work = move |start: usize| {
+        let mut torn = 0;
+        for round in 0..rounds {
+            for step in 0..PLACES {
+                let mut value = locks[(start + step) % PLACES].lock().unwrap();
+                if !is_whole(&*value) {
+                    torn += 1;
+                }
+                for word in value.iter_mut() {
+                    *word = round + 2;
+                }
+            }
+        }
+        torn
+    };
+    thread::scope(|scope| {
+        let other = scope.spawn(move || work(PLACES / 2));
+        work(0) + other.join()
+    })
+}
+
+/// One thread makes boxes, and the other takes and frees them, so that the heap hands their memory back.
+fn boxes(rounds: u64) -> u64 {
+    let places: Vec<AtomicPtr<Value>> = (0..PLACES).map(|_| AtomicPtr::new(std::ptr::null_mut())).collect();
+    let places = places.as_slice();
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            for round in 1..=rounds {
+                for place in places {
+                    let made = Box::into_raw(Box::new([round; WORDS]));
+                    while !place.load(Ordering::Acquire).is_null() {}
+                    place.store(made, Ordering::Release);
+                }
+            }
+        });
+        let mut torn = 0;
+        for _ in 0..rounds {
+            for place in places {
+                loop {
+                    let found = place.load(Ordering::Acquire);
+                    if !found.is_null() {
+                        place.store(std::ptr::null_mut(), Ordering::Release);
+                        let value = unsafe { Box::from_raw(found) };
+                        if !is_whole(&*value) {
+                            torn += 1;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        torn
+    })
+}
+
+fn main() -> ExitCode {
+    let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(200);
+    let (cells, locks, boxes) = (cells(rounds), locks(rounds), boxes(rounds));
+    println!("handing: torn values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
+    if cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}

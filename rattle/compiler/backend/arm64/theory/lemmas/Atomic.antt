@@ -14,8 +14,7 @@ from Rattle.arm64_theory.specs.Lemmas.Decoding use
     is_add, is_add_update, is_compare_swap, is_expected, is_movk, is_movz, is_subs, is_swap,
     number-lt, size_for
 from Rattle.arm64_theory.specs.Lemmas.Memory use
-    DoesAtOnce, IsAccess, IsOrdered, by_acquire, by_load, by_move, by_release, by_store, does_near,
-    does_ordered_there, does_there, near_or_far, ordered_words, same_count
+    DoesAtOnce, IsAccess, by_load, by_move, by_store, does_near, does_there, near_or_far, same_count
 from Rattle.arm64_theory.specs.Lemmas.Operands use
     added, immediate_is, moves_on, same_load, same_store, scratch_isn't_ours
 from Rattle.arm64_theory.specs.Lemmas.Registers use sets
@@ -30,8 +29,8 @@ from Rattle.assembler.specs.Encoding use InRange, IsI32, number, sign_extended
 from Rattle.assembler.specs.Follows use
     Allows, HasExecuted, HasImage, MakesAccess, Quietly, Shows, Suits, settles, waits
 from Rattle.assembler.specs.Instructions use
-    Address, Bits16, Bits32, Bits64, Bits8, Condition, Equal, Instruction, Load, LoadAcquire,
-    Locked, LockedOp, Mem, Mov, NotEqual, Rax, Register, Store, StoreRelease, Width
+    Address, Bits16, Bits32, Bits64, Bits8, Condition, Equal, Instruction, Load, Locked, LockedOp,
+    Mem, Mov, NotEqual, Rax, Register, Store, Width
 from Rattle.assembler.specs.Lemmas.Bytes use load-lt
 use Rattle.assembler.specs.Machine as Small
 from Rattle.assembler.specs.Machine use CanExecute, Core, effective, exchanged, is_known, test
@@ -429,33 +428,6 @@ at_once i to s does = settles λ bytes _ _ _ allowed.
         let (result, gives, shown, same_bytes) = goes after went in
         (result, gives, same_bytes, settles shown))
 
-first_word :
-    {image : Image} {at word : ℕ} {rest : List ℕ}
-    → HasWords image at (word ∷ rest)
-    → HasWord image at word
-first_word (Steps.then word _) = word
-
--- The address comes first, and leaves memory alone.
-makes_ordered :
-    (image : Image) (access : Access) (i : Instruction) (a : Address) {code : ℕ} (pc to : ℕ)
-    (s : Core) (registers : Registers)
-    → IsOrdered i a code
-    → IsI32 a.offset
-    → HasWords image pc (words_of i)
-    → to ≡ pc + 4 * length (words_of i)
-    → (pc % 4 ≡ 0) × (to < 2 ^ 47)
-    → Shows arm64_chip registers pc s
-    → Quietly arm64_chip image (MakesAccess arm64_chip image access i to s) registers
-makes_ordered image access i a pc to s registers is_ordered fits words is_end sizes shown =
-    let ends : to ≡ pc + 24 =
-      is_end ∙ ap (λ words. pc + 4 * length words) (ordered_words is_ordered) in
-    quiet_address a fits (omega only (ends, sizes))
-      (subst (HasWords image pc) (ordered_words is_ordered) words) (stands shown)
-      λ next last is_last words old address. at_once i to s λ bytes allowed.
-        does_ordered_there {rights = atomic access} last to (record s { bytes = bytes })
-          (record { registers = next; bytes = bytes }) is_ordered (first_word words)
-          (omega only (ends, is_last, sizes)) allowed (with_memory bytes old) address
-
 makes_one :
     (image : Image) (access : Access) (i : Instruction) (a : Address) {own : List ℕ} (pc to : ℕ)
     (s : Core) (registers : Registers)
@@ -479,6 +451,10 @@ makes_one image access i a pc to s registers is_access fits words is_end sizes s
                 (record { registers = next; bytes = bytes }) is_access (first_word words)
                 (omega only (is_end, is_last, sizes)) allowed (with_memory bytes old) address
     ]
+  where
+    first_word :
+        {at word : ℕ} {rest : List ℕ} → HasWords image at (word ∷ rest) → HasWord image at word
+    first_word (Steps.then word _) = word
 
 pub makes_access :
     (image : Image) (access : Access) (i : Instruction) (pc to : ℕ) (s : Core)
@@ -499,12 +475,6 @@ makes_access image access (Load r w a) pc to s registers fits words is_end sizes
 makes_access image access (Store w a r) pc to s registers fits words is_end sizes shown _ =
     makes_one image access (Store w a r) a pc to s registers (by_store w a r) fits words is_end
       sizes shown
-makes_access image access (LoadAcquire r w a) pc to s registers fits words is_end sizes shown _ =
-    makes_ordered image access (LoadAcquire r w a) a pc to s registers (by_acquire r w a) fits words
-      is_end sizes shown
-makes_access image access (StoreRelease w a r) pc to s registers fits words is_end sizes shown _ =
-    makes_ordered image access (StoreRelease w a r) a pc to s registers (by_release w a r) fits
-      words is_end sizes shown
 makes_access image access (Locked LockedOp.Swap w a r) pc to s registers fits words is_end sizes
       shown _ =
     quiet_address a fits (omega only (is_end, sizes)) words (stands shown)

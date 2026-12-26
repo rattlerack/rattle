@@ -361,6 +361,7 @@ jobs:
           sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
           cd got/mac; chmod +x tests-macos-order-*
           for i in 1 2 3; do ./tests-macos-order-passing 200000 || true; done
+          for i in 1 2 3; do perl -e 'alarm 300; exec @ARGV' ./tests-macos-order-handing 3000 || echo "status $?"; done
           bad=0
           for i in $(seq 300); do ./tests-macos-order-tables > one 2>&1 || { bad=$((bad + 1)); [ $bad -gt 5 ] || { echo "status $?"; cat one; }; }; done
           echo "tables: $bad of 300 runs failed"

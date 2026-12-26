@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by RattleRack contributors, 2026.
+
 //! Finds and reads tables. `compiler/backend/abi/tables` has their format, and the routines that build them.
 
 ghost { from Rattle.assembler.specs.Assembler use Appends, Given, Is, ◌▹◌ };
@@ -39,7 +39,7 @@ use assembler::Instruction::*;
 use assembler::Register::*;
 use assembler::RelativeOp::{Call, JumpIf, LoadAddress};
 use assembler::Source::{Imm, Mem, Reg};
-use assembler::{Address, AluOp, Assembler, Condition, Label, Register, ShiftOp, Width};
+use assembler::{Address, AluOp, Assembler, Condition, Label, Register, ShiftOp};
 use base::ItemId;
 use limits::MAX_OFFSET;
 use mir::{FunctionRef, GenericArg, List, Local, TermIndex};
@@ -106,8 +106,7 @@ fn start_unless_ready(asm: &mut Assembler, id: ItemId, ready: Address)
 {
     let done = asm.new_label();
     let to_done = done.label();
-    // The slots are read after this word.
-    asm.emit(LoadAcquire(Rsi, Width::Bits64, ready));
+    asm.emit(Mov(Rsi, Mem(ready)));
     jump_if_filled(asm, Rsi, to_done);
 
     asm.emit(Mov(Rsi, Reg(Rax)));
