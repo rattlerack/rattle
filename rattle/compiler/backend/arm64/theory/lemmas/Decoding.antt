@@ -8,8 +8,9 @@ from Arm64.Decode use
     cmeq_2d, cnt_8b, csel, csinc, decode, decode_more, dup_2d, eor, extr, fadd, fcmp, fcvt, fcvtzs,
     fdiv, fmadd, fmov_from_d, fmov_from_s, fmov_to_d, fmul, frintm, frintn, frintp, frintz, fsqrt,
     fsub, hint, ldaddal, ldr, ldrsw_literal, ldur_q, logic, lslv, lsrv, madd, movk, movz, mrs_nzcv,
-    msr_nzcv, msub, orr, post, pre, rbit, rorv, sbcs, sbfm, scvtf, sdiv, shift_by, single, str,
+    msr_nzcv, msub, orr, post, pre, rbit, richer, rorv, sbcs, sbfm, scvtf, sdiv, shift_by, single, str,
     stur_q, sub, sub_immediate, subs, sum, swpal, ubfm, udiv, umov_d, umulh, unscaled
+from Arm64.Richer use decode_richer, load_acquire, store_release
 from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Arm64 use
     atomic_word, condition_code, double_bit, extension_word, float_words, inverted_code, jump_word,
@@ -484,3 +485,71 @@ mod _ (t : ℕ) (is_number : t < 32) where
       (decode (wide_place 0x3C800000 t 0) ≡ some (stur_q t 16 0))
       × (decode (wide_place 0x3C800000 t 16) ≡ some (stur_q t 16 16))
   is_wide_store_there = (grind_qf only is_number, grind_qf only is_number)
+
+-- `LDAR` and `STLR`, from the address in X16. Each word is decoded by itself.
+mod _ where
+  unfolding decode decode_more decode_richer
+
+  acquire-8 : (r : Register)
+      → decode (atomic_word 0x08DFFC00 Bits8 0 (number r))
+        ≡ some (richer (load_acquire (size_code Bits8) (number r) 16))
+  acquire-8 Rax = refl
+  acquire-8 _ = refl
+
+  acquire-16 : (r : Register)
+      → decode (atomic_word 0x08DFFC00 Bits16 0 (number r))
+        ≡ some (richer (load_acquire (size_code Bits16) (number r) 16))
+  acquire-16 Rax = refl
+  acquire-16 _ = refl
+
+  acquire-32 : (r : Register)
+      → decode (atomic_word 0x08DFFC00 Bits32 0 (number r))
+        ≡ some (richer (load_acquire (size_code Bits32) (number r) 16))
+  acquire-32 Rax = refl
+  acquire-32 _ = refl
+
+  acquire-64 : (r : Register)
+      → decode (atomic_word 0x08DFFC00 Bits64 0 (number r))
+        ≡ some (richer (load_acquire (size_code Bits64) (number r) 16))
+  acquire-64 Rax = refl
+  acquire-64 _ = refl
+
+  pub is_acquire : (r : Register) (w : Width)
+      → decode (atomic_word 0x08DFFC00 w 0 (number r))
+        ≡ some (richer (load_acquire (size_code w) (number r) 16))
+  is_acquire r Bits8 = acquire-8 r
+  is_acquire r Bits16 = acquire-16 r
+  is_acquire r Bits32 = acquire-32 r
+  is_acquire r Bits64 = acquire-64 r
+
+  release-8 : (r : Register)
+      → decode (atomic_word 0x089FFC00 Bits8 0 (number r))
+        ≡ some (richer (store_release (size_code Bits8) (number r) 16))
+  release-8 Rax = refl
+  release-8 _ = refl
+
+  release-16 : (r : Register)
+      → decode (atomic_word 0x089FFC00 Bits16 0 (number r))
+        ≡ some (richer (store_release (size_code Bits16) (number r) 16))
+  release-16 Rax = refl
+  release-16 _ = refl
+
+  release-32 : (r : Register)
+      → decode (atomic_word 0x089FFC00 Bits32 0 (number r))
+        ≡ some (richer (store_release (size_code Bits32) (number r) 16))
+  release-32 Rax = refl
+  release-32 _ = refl
+
+  release-64 : (r : Register)
+      → decode (atomic_word 0x089FFC00 Bits64 0 (number r))
+        ≡ some (richer (store_release (size_code Bits64) (number r) 16))
+  release-64 Rax = refl
+  release-64 _ = refl
+
+  pub is_release : (r : Register) (w : Width)
+      → decode (atomic_word 0x089FFC00 w 0 (number r))
+        ≡ some (richer (store_release (size_code w) (number r) 16))
+  is_release r Bits8 = release-8 r
+  is_release r Bits16 = release-16 r
+  is_release r Bits32 = release-32 r
+  is_release r Bits64 = release-64 r
