@@ -259,7 +259,18 @@ jobs:
         working-directory: src/rattle
         run: |
           (source bootstrap/steps.sh; lay_over macos library logic bazel)
-          ../.github/mac-cans.sh "$GITHUB_WORKSPACE/programs" 2>&1 | tee ../../tests.log
+          before=$(df -m --output=used . | tail -n 1)
+          (while sleep 3; do df -m --output=used . | tail -n 1; done) > ../../disk &
+          watch=$!
+          status=0
+          PARTS="demo liar" ../.github/mac-cans.sh "$GITHUB_WORKSPACE/programs" 2>&1 | tee ../../tests.log || status=$?
+          kill $watch
+          {
+            echo "disk: $(($(sort -n ../../disk | tail -n 1) - before)) MB more at the peak, $(($(df -m --output=used . | tail -n 1) - before)) MB at the end"
+            du -sm ~/.cache/bazel ~/.cache/bazel/*/* 2> /dev/null
+            du -sm --exclude=external ~/.cache/bazel/*/*/execroot 2> /dev/null
+          } | tee -a ../../tests.log
+          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
