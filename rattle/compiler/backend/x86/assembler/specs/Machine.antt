@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What our instructions do, on a machine that is much smaller than the model of x86-64.
 --
 -- It isn't trusted: `Follows.antt` says what is proved of the real processor.
