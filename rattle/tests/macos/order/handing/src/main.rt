@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Threads hand values to each other through what std has for that, many times over: cells that are set once, locks, and
-//! boxes that one thread makes and another frees. Each value is many words that have to be the same, and that lie on
-//! other cache lines than the word that says it is there. `handing ROUNDS` prints how often a value was torn.
+//! boxes that one thread makes and another frees. Each value is many words that lie on other cache lines than the
+//! word that says it is there. It has to be this round's, since what an earlier round left in the same memory is whole
+//! too. `handing ROUNDS` prints how often a value was wrong.
 
 #![dialect(Rust)]
 
@@ -18,8 +19,9 @@ const PLACES: usize = 64;
 
 type Value = [u64; WORDS];
 
-fn is_whole(value: &Value) -> bool {
-    value.iter().all(|&word| word == value[0] && word != 0)
+/// It reads the words that were written last first.
+fn is_right(value: &Value, expected: u64) -> bool {
+    value.iter().rev().all(|&word| word == expected)
 }
 
 /// One thread sets each cell, and the other takes the value as soon as it is there.
@@ -44,7 +46,7 @@ fn cells(rounds: u64) -> u64 {
             for cell in cells {
                 loop {
                     if let Some(value) = cell.get() {
-                        if !is_whole(value) {
+                        if !is_right(value, round) {
                             torn += 1;
                         }
                         break;
@@ -57,29 +59,30 @@ fn cells(rounds: u64) -> u64 {
     torn
 }
 
-/// Both threads change every word of a value behind a lock, and look first whether the last one's changes are all there.
+/// Both threads count in every word of a value behind a lock. It counts what was lost, and what one saw half done.
 fn locks(rounds: u64) -> u64 {
-    let locks: Vec<Mutex<Value>> = (0..PLACES).map(|_| Mutex::new([1; WORDS])).collect();
+    let locks: Vec<Mutex<Value>> = (0..PLACES).map(|_| Mutex::new([0; WORDS])).collect();
     let locks = locks.as_slice();
-    let work = move |start: usize| {
+    let work = move || {
         let mut torn = 0;
-        for round in 0..rounds {
-            for step in 0..PLACES {
-                let mut value = locks[(start + step) % PLACES].lock().unwrap();
-                if !is_whole(&*value) {
+        for _ in 0..rounds {
+            for lock in locks {
+                let mut value = lock.lock().unwrap();
+                if !is_right(&*value, value[0]) {
                     torn += 1;
                 }
                 for word in value.iter_mut() {
-                    *word = round + 2;
+                    *word += 1;
                 }
             }
         }
         torn
     };
-    thread::scope(|scope| {
-        let other = scope.spawn(move || work(PLACES / 2));
-        work(0) + other.join()
-    })
+    let torn = thread::scope(|scope| {
+        let other = scope.spawn(work);
+        work() + other.join()
+    });
+    torn + locks.iter().filter(|lock| !is_right(&*lock.lock().unwrap(), 2 * rounds)).count() as u64
 }
 
 /// One thread makes boxes, and the other takes and frees them, so that the heap hands their memory back.
@@ -97,14 +100,14 @@ fn boxes(rounds: u64) -> u64 {
             }
         });
         let mut torn = 0;
-        for _ in 0..rounds {
+        for round in 1..=rounds {
             for place in places {
                 loop {
                     let found = place.load(Ordering::Acquire);
                     if !found.is_null() {
                         place.store(std::ptr::null_mut(), Ordering::Release);
                         let value = unsafe { Box::from_raw(found) };
-                        if !is_whole(&*value) {
+                        if !is_right(&*value, round) {
                             torn += 1;
                         }
                         break;
@@ -119,6 +122,6 @@ fn boxes(rounds: u64) -> u64 {
 fn main() -> ExitCode {
     let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(200);
     let (cells, locks, boxes) = (cells(rounds), locks(rounds), boxes(rounds));
-    println!("handing: torn values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
+    println!("handing: wrong values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
     if cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

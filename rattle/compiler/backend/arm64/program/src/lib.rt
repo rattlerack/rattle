@@ -15,7 +15,7 @@ use codegen::{BuildError, Context, Definitions, Header, Named, Part, Scratch, Un
 use layout::{Item, ItemMap, Items, Missing};
 use limits::CompilationConfig;
 use mir::PackedFunction;
-use object::{Batch, Declaration, Object, Processor, Runtime, Symbol};
+use object::{Batch, Declaration, Object, Processor, Symbol};
 use pool::Pool;
 use runtime::RuntimeConfig;
 use std::collections::{HashMap, HashSet};
@@ -65,13 +65,6 @@ struct Task<'a> {
     end: usize,
 }
 
-#[derive(Drop)]
-pub struct Executable {
-    pub bytes: Vec<u8>,
-    /// Whether anything that `main` leads to can start a thread. It may say so of a program that never does.
-    pub starts_threads: bool,
-}
-
 /// Makes the executable of this crate's program, which starts at `main`. The crates have all of its MIR.
 pub fn executable(
     crates: &[Unit],
@@ -80,8 +73,7 @@ pub fn executable(
     limits: CompilationConfig,
     config: RuntimeConfig,
     pool: &Pool,
-) -> Result<Executable, BuildError> {
-    let root = main;
+) -> Result<Vec<u8>, BuildError> {
     let main = declaration_of(crates, main).ok_or(BuildError::NoMain)?;
     let whole = gather(crates, limits)?;
     let known = Known { whole: &whole };
@@ -92,32 +84,7 @@ pub fn executable(
         batches.push(compiled?);
     }
     let program = Object::from_batches(batches, Vec::new());
-
-    // Only what `main` leads to is linked. So if this left out an item that the program uses, such as one that starts a
-    // thread, the link would fail.
-    let needed = link_prune::prune(&[program], vec![root], pool);
-    let starts_threads = can_start_threads(&needed);
-    let bytes = codegen::link_for_macos(needed, main, main_crate, None, limits, config, pool)?;
-    Ok(Executable {
-        bytes,
-        starts_threads,
-    })
-}
-
-/// Whether some code refers to the runtime's routine that starts one. The runtime itself isn't among the objects yet.
-fn can_start_threads(objects: &[Object]) -> bool {
-    for object in objects {
-        for batch in object.batches() {
-            for definition in batch.definitions() {
-                for relocation in definition.contents().relocations() {
-                    if let Symbol::Runtime(Runtime::Spawn) = relocation.target() {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    false
+    codegen::link_for_macos(vec![program], main, main_crate, None, limits, config, pool)
 }
 
 /// The program's proofs are about its functions' types, so no declaration here holds one for the linker to compare.

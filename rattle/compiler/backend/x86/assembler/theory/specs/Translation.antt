@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
--- Modified by RattleRack contributors, 2026.
+
 -- Each of our instructions is one of the optimizing backend's, whose meaning is tied to the x86 model.
 
 from Rattle.assembler.specs.Encoding use number, sign_extended, xmm_number
@@ -8,10 +8,10 @@ from Rattle.assembler.types use
     Above, AboveOrEqual, Adc, Add, Alu, And, Below, BelowOrEqual, Bits, Bits16, Bits32, Bits64,
     Bits8, Call, CallIndirect, ClearHighHalves, Cmov, Cmp, Cqo, Div, Double, Equal, EqualWide,
     Float, FloatToFloat, FloatToInt, FromXmm, Greater, GreaterOrEqual, Idiv, Imm, Imul, IntToFloat,
-    Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less, LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide,
+    Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less, LessOrEqual, Load, LoadAddress, LoadWide,
     Locked, Lzcnt, Mem, Mov, MovAbs, Mul, MulAdd, NoParity, NotEqual, Or, Parity, Pause, Popcnt,
     Reg, Relative, Ret, Rorx, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend, SignsWide,
-    Single, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm, TowardNegative,
+    Single, SpreadWide, Store, StoreWide, Sub, Syscall, TiesEven, ToXmm, TowardNegative,
     TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Xor, ZeroExtend, instruction-Address as Address,
     instruction-AluOp as AluOp, instruction-Condition as Condition, instruction-FloatOp as FloatOp,
     instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
@@ -137,8 +137,6 @@ to_inst (Lea r a) = legacy (X.Op.Lea X.Size.S64 (to_reg r) (to_mem a))
 to_inst (LeaWide r n) = legacy (X.Op.Lea X.Size.S64 (to_reg r) (indexed r (to_ℤ w32 n)))
 to_inst (Load r width a) = legacy (zero_extending r width (in_mem a))
 to_inst (Store width a r) = legacy (X.Op.Store (to_width width) (to_mem a) (to_reg r))
-to_inst (LoadAcquire r width a) = legacy (zero_extending r width (in_mem a))
-to_inst (StoreRelease width a r) = legacy (X.Op.Store (to_width width) (to_mem a) (to_reg r))
 to_inst (ZeroExtend r width) = legacy (zero_extending r width (in_reg r))
 to_inst (SignExtend r width) = legacy (sign_extending r width)
 to_inst (Alu op r (Reg from)) = legacy (X.Op.Alu (to_alu op) X.Width.W64 (to_reg r) (in_reg from))
