@@ -97,12 +97,17 @@ fn write_for_macos(
     written
 }
 
-/// The same as JSON. Neither note has a character that JSON would escape.
+/// The same as JSON, where `thread_notes` is there only if the program can start a thread. No note has a character that
+/// JSON would escape.
 #[never_panics]
 fn reach_of(threads: bool) -> String {
-    let more = if threads { format!(", \"{MACOS_THREADS}\"") } else { String::new() };
+    let more = if threads {
+        format!(", \"thread_notes\": [\"{MACOS_THREADS}\"]")
+    } else {
+        String::new()
+    };
     format!(
-        "{{\"format\": 1, \"target\": \"aarch64-macos\", \"starts_threads\": {threads}, \"notes\": [\"{MACOS_REACH}\"{more}]}}\n"
+        "{{\"format\": 1, \"target\": \"aarch64-macos\", \"starts_threads\": {threads}, \"notes\": [\"{MACOS_REACH}\"]{more}}}\n"
     )
 }
 
