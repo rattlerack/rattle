@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Finding the function's table, which keeps the arguments.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
@@ -9,7 +9,7 @@ from Rattle.assembler.specs.Lemmas.Running use
     register_number-injective, run_load_address, set_register-own, set_register-same
 from Rattle.assembler.specs.Loaded use Linked
 from Rattle.assembler.specs.Machine use
-    Core, compared, register_number, set_flags, set_register, set_xmm, xmm_number
+    Core, compared, plainly, register_number, set_flags, set_register, set_xmm, xmm_number
 from Rattle.assembler.specs.Running use already
 from Rattle.o3_interface.specs.Instance use IsInstance, Suits
 from Rattle.o3_interface.specs.Names use Place, in_register, in_xmm, on_stack, word_at
@@ -299,7 +299,7 @@ mod _ (at : Placement) {this : Activation at.image} {it : Wrapper} (aim : Aim th
             let has_room : (stack_limit this ≤ s.register Rsp) × (s.register Rsp ≤ bottom this it) =
               omega only (rsp, framed.has_list) in
             run_load_shared at code.middle s (can_call this it s framed has_room) Rax _ first
-              code.first is_running
+              (plainly _ _) code.first is_running
               (λ _.
                 effective-below R10 16 s (omega only (known.0, known.1), words.register R10)
                 ∙ omega only)

@@ -9,8 +9,8 @@ from Rattle.assembler.specs.Encoding use
     load, locked, memory, move_wide, opcode_bytes, relative_opcode, rex_prefix, shift_by,
     sign_extension, sized, ucomis, zero_extension
 from Rattle.assembler.specs.Instructions use
-    Address, Alu, Bits, Bits8, Float, FloatOp, Imul, Instruction, Jump, Load, Locked, LockedOp, Mov,
-    Popcnt, Reg, Relative, RelativeOp, SignExtend, Single, Store, Ucomis, ZeroExtend
+    Address, Alu, Bits, Bits8, Float, FloatOp, Imul, Instruction, Jump, Load, LoadAcquire, Locked, LockedOp, Mov,
+    Popcnt, Reg, Relative, RelativeOp, SignExtend, Single, Store, StoreRelease, Ucomis, ZeroExtend
 from Rattle.object.specs.Lemmas.Relocate use length-little_endian
 from native.List use length, length-append
 
@@ -36,6 +36,10 @@ has_bytes (Alu _ _ (Reg _)) =
 has_bytes (Imul _ (Reg _)) =
     grind (length-append, head_has_bytes, direct_has_bytes, indirect_has_bytes)
 has_bytes (Load _ Bits8 _) =
+    grind (length-append, head_has_bytes, direct_has_bytes, indirect_has_bytes)
+has_bytes (LoadAcquire _ Bits8 _) =
+    grind (length-append, head_has_bytes, direct_has_bytes, indirect_has_bytes)
+has_bytes (StoreRelease Bits8 _ _) =
     grind (length-append, head_has_bytes, direct_has_bytes, indirect_has_bytes)
 has_bytes (Store Bits8 _ _) =
     grind (length-append, head_has_bytes, direct_has_bytes, indirect_has_bytes)
@@ -86,6 +90,8 @@ is_brief (Alu _ _ (Reg _)) = grind brief_parts
 is_brief (Imul _ (Reg _)) = grind brief_parts
 is_brief (Load _ Bits8 _) = grind brief_parts
 is_brief (Store Bits8 _ _) = grind brief_parts
+is_brief (LoadAcquire _ Bits8 _) = grind brief_parts
+is_brief (StoreRelease Bits8 _ _) = grind brief_parts
 is_brief (ZeroExtend _ Bits8) = grind brief_parts
 is_brief (SignExtend _ Bits8) = grind brief_parts
 is_brief (Bits Popcnt _ _) = grind brief_parts
