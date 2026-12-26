@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Reading and filling a word that `Contents` describes.
 
 from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
@@ -79,7 +79,7 @@ mod _ (caller : Caller) where
       → ¬ (address ≡ caller.executable.cache.start)
   not_counter _ (_, inl inside) = omega
   not_counter address (_, inr inside) = λ first.
-      let large : 4096 ≤ caller.executable.cache.size = caller.is_linked.cache_fits.1 in
+      let large : 4096 ≤ caller.executable.cache.size = omega caller.is_linked.cache_fits.1 in
       not_in_both caller.is_linked address (omega, omega) (omega, omega)
 
   pub reads_word : (memory : Memory) (address : ℕ)

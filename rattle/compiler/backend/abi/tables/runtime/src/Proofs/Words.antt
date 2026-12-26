@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Where each word is, and so what it can hold.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
@@ -132,7 +132,7 @@ mod _ {executable : Executable} (linked : IsLinked executable) where
           × address + 8 ≤ end_of executable.cache
           × (address % 8 ≡ 0)
     link_is_inside address (inl root) =
-        let large : 4096 ≤ executable.cache.size = linked.cache_fits.1 in
+        let large : 4096 ≤ executable.cache.size = omega linked.cache_fits.1 in
         (omega, omega linked.cache_fits.0, omega)
     link_is_inside address (inr (table, block, has, child)) =
         let fits = (is_cache.blocks table block has).fits in (omega fits, omega fits, omega fits)
@@ -212,7 +212,7 @@ mod _ {executable : Executable} (linked : IsLinked executable) where
         → IsSharedWord executable address
           × (word_of executable tables address ≡ or_zero (tables.view.word address))
     global_word address inside =
-        let large : 4096 ≤ executable.cache.size = linked.cache_fits.1 in
+        let large : 4096 ≤ executable.cache.size = omega linked.cache_fits.1 in
         ((inside.2, inr (inside.0, inside.1)),
           unless_marked address (λ first. not_in_both address (omega, omega) (omega, omega))
             (elim (inspect (tables.mark address)) [

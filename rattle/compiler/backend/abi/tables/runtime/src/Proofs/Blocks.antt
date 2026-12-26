@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- The procedures that give a link a block.
 
 from Prim.Native.Nat use bit_and, max, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
@@ -123,7 +123,7 @@ mod _ (caller : Caller) (own : ℕ → ℕ) where
 
   is_counter : IsCacheWord caller executable.cache.start
   is_counter =
-      let large : 4096 ≤ executable.cache.size = linked.cache_fits.1 in
+      let large : 4096 ≤ executable.cache.size = omega linked.cache_fits.1 in
       (inr (omega, omega), linked.cache_fits.0)
 
   counter_is : (tables : Tables)
