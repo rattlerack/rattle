@@ -194,7 +194,7 @@ jobs:
       - name: Prove
         working-directory: src/rattle
         run: |
-          (source bootstrap/steps.sh; lay_over macos library logic bazel)
+          (source bootstrap/steps.sh; lay_over macos library logic bazel; name_macos compiler tools/format)
           mkdir -p tests/for_macos
           {
             echo 'load("//tests:defs.bzl", "theorem_test")'
