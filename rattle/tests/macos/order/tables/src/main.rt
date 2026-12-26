@@ -1,0 +1,83 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Two threads use the same generic code for the first time at the same moment, for one type after another. The tables
+//! that such code reads are built on first use, by whichever thread comes first. Each type names a number, and the
+//! program fails if a thread reads another. A table that is read too early may also crash it.
+
+#![dialect(Rust)]
+
+use std::lang::rust::native::thread;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+const DEPTH: u32 = 12;
+
+trait Number {
+    fn number() -> u64;
+}
+
+struct Leaf;
+struct Even<T>(T);
+struct Odd<T>(T);
+
+impl Number for Leaf {
+    fn number() -> u64 {
+        1
+    }
+}
+
+impl<T: Number> Number for Even<T> {
+    fn number() -> u64 {
+        2 * T::number()
+    }
+}
+
+impl<T: Number> Number for Odd<T> {
+    fn number() -> u64 {
+        2 * T::number() + 1
+    }
+}
+
+/// Gives the number of the type that this path leads to: a leading 1, and then the path's bits from the lowest.
+fn follow<T: Number>(path: u64, left: u32) -> u64 {
+    if left == 0 {
+        T::number()
+    } else if path % 2 == 0 {
+        follow::<Even<T>>(path / 2, left - 1)
+    } else {
+        follow::<Odd<T>>(path / 2, left - 1)
+    }
+}
+
+fn expected(path: u64) -> u64 {
+    let (mut path, mut number) = (path, 1);
+    for _ in 0..DEPTH {
+        number = 2 * number + path % 2;
+        path /= 2;
+    }
+    number
+}
+
+fn visit(arrived: &AtomicU64) -> u64 {
+    let mut wrong = 0;
+    for path in 0..1u64 << DEPTH {
+        arrived.fetch_add(1, Ordering::SeqCst);
+        while arrived.load(Ordering::SeqCst) < 2 * path + 2 {}
+        if follow::<Leaf>(path, DEPTH) != expected(path) {
+            wrong += 1;
+        }
+    }
+    wrong
+}
+
+fn main() -> ExitCode {
+    let arrived = AtomicU64::new(0);
+    let arrived = &arrived;
+    let wrong = thread::scope(|scope| {
+        let other = scope.spawn(move || visit(arrived));
+        visit(arrived) + other.join()
+    });
+    println!("tables: {wrong} of {} numbers were wrong", 2u64 << DEPTH);
+    if wrong == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
