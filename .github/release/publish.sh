@@ -5,7 +5,7 @@
 # publish.sh COMMIT PLATFORM FOLDER: makes the release of one commit's build for one platform.
 # publish.sh --make-public TAG: makes a finished draft public.
 #
-# FOLDER holds just the files that every release has (names_for), and the release's tag is
+# FOLDER holds just the files that a release for that platform has (names_for), and the release's tag is
 # rattle-COMMIT12-PLATFORM. The files and a new SHA256SUMS go into a draft, which nobody else sees. They are
 # then downloaded again and compared. At a terminal it asks whether to make the draft public. Elsewhere it
 # leaves the draft, for --make-public.
@@ -18,13 +18,17 @@
 set -euo pipefail
 
 repo=${GITHUB_REPOSITORY:-rattlerack/rattle}
-platforms="linux-x86_64"
+platforms="linux-x86_64 macos-arm64"
 
 fail() { echo "error: $*" >&2; exit 1; }
 usage() { echo "usage: $0 COMMIT PLATFORM FOLDER | --make-public TAG" >&2; exit 2; }
 
 names_for() {
-  printf '%s\n' LICENSE NOTICE THIRD-PARTY-NOTICES.txt "antt-$1" "checked-$1.tar.gz" "rattle-$1" | LC_ALL=C sort
+  {
+    printf '%s\n' LICENSE NOTICE THIRD-PARTY-NOTICES.txt "antt-$1" "checked-$1.tar.gz" "rattle-$1"
+    # There the compiler loads AnTT from a library.
+    [[ $1 != macos-* ]] || echo "libantt-$1.dylib"
+  } | LC_ALL=C sort
 }
 
 # Prints `public` or `draft`, or nothing if there is no such release.
@@ -105,8 +109,10 @@ while read -r digest name; do
   printf '  %-32s %12s bytes  %s\n' "$name" "$(wc -c < "$folder/$name" | tr -d ' ')" "$digest"
 done < "$work/SHA256SUMS"
 
+library=
+[[ $platform != macos-* ]] || library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`."
 cat > "$work/notes" << END
-An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`) and the recorded proof results of its library (\`checked-$platform.tar.gz\`). It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
+An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`) and the recorded proof results of its library (\`checked-$platform.tar.gz\`).$library It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
 
 Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the credits and licences of the work by others in it. \`SHA256SUMS\` covers every file.
 

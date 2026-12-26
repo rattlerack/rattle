@@ -76,4 +76,15 @@ before=$(shasum -a 256 "$RELEASES/$tag"/*)
 echo other > "$work/files/rattle-linux-x86_64"
 refuses "$tag is public with other files, and nothing published is ever replaced" "${make[@]}"
 [ "$(shasum -a 256 "$RELEASES/$tag"/*)" = "$before" ] || { echo "a published file changed"; exit 1; }
+
+# A release for macOS has the compiler's library too.
+mac=rattle-0123456789ab-macos-arm64
+rm -r "$work/files"
+mkdir "$work/files"
+for name in LICENSE NOTICE THIRD-PARTY-NOTICES.txt {antt,rattle}-macos-arm64 checked-macos-arm64.tar.gz; do echo "$name" > "$work/files/$name"; done
+refuses "$work/files has to hold just the files" "$commit" macos-arm64 "$work/files"
+echo library > "$work/files/libantt-macos-arm64.dylib"
+passes "The draft $mac is complete" "$commit" macos-arm64 "$work/files"
+grep -q '  libantt-macos-arm64.dylib$' "$RELEASES/$mac/SHA256SUMS"
+passes "$mac is public" --make-public "$mac"
 echo "publish.sh: all tests pass"

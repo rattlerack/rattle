@@ -10,12 +10,14 @@ commit's first 12 hexadecimal digits, and an asset's URL is
 | Platform | The executables run on |
 |---|---|
 | `linux-x86_64` | Linux on x86-64 with AVX2. On Windows, run them under WSL2 |
+| `macos-arm64` | macOS on Apple silicon, from macOS 14.4 on |
 
 | Asset | What |
 |---|---|
 | `rattle-PLATFORM` | The compiler. On Linux, a static executable |
+| `libantt-macos-arm64.dylib` | On macOS alone: AnTT as the library that the compiler loads. It has to lie beside the compiler, as `libantt.dylib` |
 | `antt-PLATFORM` | AnTT, the proof checker. On Linux, a static executable |
-| `checked-PLATFORM.tar.gz` | The recorded proof results of the logic and the library, for that compiler alone |
+| `checked-PLATFORM.tar.gz` | The recorded proof results of the logic and the library, for that compiler alone, with that library on macOS |
 | `SHA256SUMS` | The SHA-256 of every other asset, in `sha256sum` format |
 | `LICENSE`, `NOTICE` | Rattle's licence, Apache-2.0, and its notices |
 | `THIRD-PARTY-NOTICES.txt` | The credits and licences of the work by others in these files: what Rattle and AnTT ported, the crates that they are built with, and Rust's standard library |
