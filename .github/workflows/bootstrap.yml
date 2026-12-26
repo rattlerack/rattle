@@ -13,7 +13,9 @@
 # Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
 # programs that the two compilers write, which have to be the same bytes (same-programs.sh).
 #
-# It also makes the formatter for Linux and for macOS, and the compiler that a build on a Mac starts from.
+# It also makes the formatter for Linux and for macOS, and the compiler that a build on a Mac starts from. With `macos`,
+# that build follows, on GitHub's Macs: AnTT and the compiler in two folders each, the library's proof results, and the
+# test of the order of memory between threads. With `macos_from`, it is all that runs.
 #
 # It publishes nothing. It runs only when dispatched, so no push starts one.
 
@@ -39,12 +41,19 @@ on:
         description: Break one instruction of the new compiler, to see that the comparison of programs finds it
         type: boolean
         default: false
+      macos:
+        description: Go on with the build on a Mac
+        type: boolean
+        default: false
+      macos_from:
+        description: The run of this workflow, on the same sources, whose compiler for macOS to start from; only the build on a Mac runs then
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: bootstrap-${{ github.sha }}-${{ inputs.from }}
+  group: bootstrap-${{ github.sha }}-${{ inputs.from }}-${{ inputs.macos_from }}
   cancel-in-progress: false
 
 defaults:
@@ -58,7 +67,7 @@ env:
 
 jobs:
   from:
-    if: inputs.from != ''
+    if: inputs.from != '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -337,6 +346,176 @@ jobs:
           path: out
           if-no-files-found: error
 
+  # On a Mac, AnTT and its library, in two folders. This takes most of the time there. The other jobs on a Mac need it, since
+  # the compiler loads that library.
+  antt-on-macos:
+    needs: compiler-for-macos
+    if: ${{ !cancelled() && (inputs.macos_from != '' || inputs.macos && needs.compiler-for-macos.result == 'success') }}
+    runs-on: macos-26
+    timeout-minutes: 350
+    env:
+      JOBS: 3
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: start
+          run-id: ${{ inputs.macos_from || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check that the compiler to start from is of these sources
+        if: inputs.macos_from != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_FROM: ${{ inputs.macos_from }}
+        run: src/.github/bootstrap/same-sources.sh "$MACOS_FROM"
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Build AnTT in two folders
+        run: |
+          # macos.sh wants these two there, and reads them only for the compiler.
+          touch start/antt start/libantt.dylib
+          src/rattle/bootstrap/macos.sh antt start "$RUNNER_TEMP/antt" 2>&1 | tee logs/antt.log
+          mkdir out
+          cp "$RUNNER_TEMP"/antt/built/{antt,libantt.dylib} out
+          { cat logs/runner.txt; tail -n 3 logs/antt.log; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: antt-macos-arm64
+          path: out
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-antt-on-macos
+          path: logs
+
+  # The compiler, built on a Mac by the one from Linux, and again in another folder by the one that this gave. All three
+  # have to be the same bytes.
+  compiler-on-macos:
+    needs: antt-on-macos
+    if: ${{ !cancelled() && needs.antt-on-macos.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 300
+    env:
+      JOBS: 3
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: start
+          run-id: ${{ inputs.macos_from || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-macos-arm64
+          path: start
+      - name: Build it in two folders
+        run: |
+          src/rattle/bootstrap/macos.sh compiler start "$RUNNER_TEMP/compiler" 2>&1 | tee compiler.log
+          cmp start/rattle "$RUNNER_TEMP/compiler/built/rattle"
+          mkdir out
+          cp "$RUNNER_TEMP/compiler/built/rattle" out
+          (cd out && shasum -a 256 rattle) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rattle-macos-arm64
+          path: out
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-compiler-on-macos
+          path: compiler.log
+
+  # The proof results of the logic and the library, for exactly that compiler and that library of AnTT's. The compiler is
+  # the one from Linux, which `compiler-on-macos` compares with the Mac's own.
+  library-on-macos:
+    needs: antt-on-macos
+    if: ${{ !cancelled() && needs.antt-on-macos.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 350
+    env:
+      JOBS: 3
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: start
+          run-id: ${{ inputs.macos_from || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-macos-arm64
+          path: start
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+      - name: Prove the logic and the library, and record the results
+        run: |
+          src/rattle/bootstrap/macos.sh checked start "$RUNNER_TEMP/checked" 2>&1 | tee library.log
+          mkdir out
+          cp "$RUNNER_TEMP/checked/built/checked.tar.gz" out
+          (cd out && shasum -a 256 checked.tar.gz) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-macos-arm64
+          path: out
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-library-on-macos
+          path: library.log
+
+  # The order of memory between threads, which no proof covers there.
+  order-on-macos:
+    needs: antt-on-macos
+    if: ${{ !cancelled() && needs.antt-on-macos.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      JOBS: 3
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: start
+          run-id: ${{ inputs.macos_from || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-macos-arm64
+          path: start
+      - name: Build the programs and run them
+        run: |
+          chmod +x start/{rattle,antt}
+          src/.github/bootstrap/order-on-macos.sh start "$RUNNER_TEMP/order" 2>&1 | tee order.log
+          tail -n 4 order.log >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-order-on-macos
+          path: order.log
+
   same-programs:
     needs: from
     runs-on: ubuntu-24.04
@@ -383,7 +562,7 @@ jobs:
             work/*/programs/*.log
 
   first:
-    if: inputs.from == ''
+    if: inputs.from == '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -419,7 +598,7 @@ jobs:
           path: logs
 
   antt:
-    if: inputs.from == ''
+    if: inputs.from == '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:

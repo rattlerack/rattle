@@ -28,10 +28,13 @@ A release holds all of these from the moment that it is public, and is never cha
 ## How one is made
 
 The `bootstrap` workflow builds a branch's or a tag's commit from source, on GitHub's runners. The `release` workflow
-puts the assets of such a run into a draft. `.github/release/publish.sh --make-public TAG` makes a draft public, after
+puts one platform's assets of such a run into a draft. For macOS, the run has to be started with `macos`. `.github/release/publish.sh --make-public TAG` makes a draft public, after
 checking that it is complete.
 
 The compiler and AnTT are the same bytes whatever folder they are built in, which the `bootstrap` workflow checks.
+
+For macOS it builds them on GitHub's Macs. Apple's linker and SDK go into AnTT and its library, so those two depend on the
+version of Xcode, which a release's notes name. The compiler links itself, and is the same file from Linux and from a Mac.
 
 ## Earlier releases
 

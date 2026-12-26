@@ -110,7 +110,10 @@ while read -r digest name; do
 done < "$work/SHA256SUMS"
 
 library=
-[[ $platform != macos-* ]] || library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`."
+if [[ $platform == macos-* ]]; then
+  read -r xcode build < "$(dirname "$0")/../bootstrap/xcode"
+  library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`. AnTT and that library are built with Xcode $xcode ($build)."
+fi
 cat > "$work/notes" << END
 An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
 

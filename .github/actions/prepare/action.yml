@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 name: prepare
-description: Installs the pinned Rust toolchain that builds AnTT, and records the machine in LOGS/runner.txt
+description: Installs the pinned Rust toolchain that builds AnTT, on Linux or macOS, and records the machine in LOGS/runner.txt
 
 inputs:
   source:
@@ -23,20 +23,39 @@ runs:
         RUST_MANIFEST_URL: https://static.rust-lang.org/dist/2026-08-15/channel-rust-nightly.toml
         RUST_MANIFEST_SHA256: 0eee8c54cacbb2a6d8867a9dc9e9cafe936dd45bb6e2f36c8aa3e25b4ddafc38
         RUSTC_VERSION: "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
-        QUICKRUST_ARCHIVE_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846-linux-x86_64.tar.gz
-        QUICKRUST_ARCHIVE_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
+        QUICKRUST_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846
+        QUICKRUST_LINUX_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
+        QUICKRUST_MACOS_SHA256: 856e2f584ddfa42ee8102a4a93ca633639b5634622c36d19c881af57ac98ad66
       run: |
         mkdir -p "$LOGS"
-        {
-          echo "runner $(uname -srm); $(nproc --all) logical CPUs"
-          grep -E '^(MemTotal|SwapTotal)' /proc/meminfo
-          awk -F ': ' '/^model name/ { print "cpu", $2; exit }' /proc/cpuinfo
-          df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
-        } | tee "$LOGS/runner.txt"
-
-        sudo apt-get install --yes --no-install-recommends time > /dev/null
-        curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$QUICKRUST_ARCHIVE_URL"
-        echo "$QUICKRUST_ARCHIVE_SHA256  $RUNNER_TEMP/qrust.tar.gz" | sha256sum --check
+        if [ "$RUNNER_OS" = macOS ]; then
+          archive=$QUICKRUST_URL-darwin-arm64.tar.gz archive_sha256=$QUICKRUST_MACOS_SHA256 targets=()
+          # Apple's linker and SDK go into what it builds, so the Xcode is pinned too.
+          read -r xcode build < "$SOURCE/.github/bootstrap/xcode"
+          export DEVELOPER_DIR=/Applications/Xcode_$xcode.app/Contents/Developer
+          [ "$(xcodebuild -version | xargs)" = "Xcode $xcode Build version $build" ] || { echo "error: Xcode $xcode ($build) isn't there" >&2; exit 1; }
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          # The second of two folders would take its crates from the first one's build, and comparing them would show nothing.
+          echo "QRUST_CACHE_ARTIFACTS=off" >> "$GITHUB_ENV"
+          {
+            echo "runner $(uname -srm), macOS $(sw_vers -productVersion); $(sysctl -n hw.ncpu) logical CPUs"
+            sysctl hw.memsize machdep.cpu.brand_string
+            xcodebuild -version
+            xcrun --show-sdk-version
+            df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
+          } | tee "$LOGS/runner.txt"
+        else
+          archive=$QUICKRUST_URL-linux-x86_64.tar.gz archive_sha256=$QUICKRUST_LINUX_SHA256 targets=(--target x86_64-unknown-linux-musl)
+          {
+            echo "runner $(uname -srm); $(nproc --all) logical CPUs"
+            grep -E '^(MemTotal|SwapTotal)' /proc/meminfo
+            awk -F ': ' '/^model name/ { print "cpu", $2; exit }' /proc/cpuinfo
+            df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
+          } | tee "$LOGS/runner.txt"
+          sudo apt-get install --yes --no-install-recommends time > /dev/null
+        fi
+        curl -fsSL -o "$RUNNER_TEMP/qrust.tar.gz" "$archive"
+        echo "$archive_sha256  $RUNNER_TEMP/qrust.tar.gz" | shasum -a 256 --check
         tar -xzf "$RUNNER_TEMP/qrust.tar.gz" -C "$RUNNER_TEMP"
         "$RUNNER_TEMP/quickrust/qrust" setup --no-modify-path --toolchain none
         echo "$HOME/.qrust/bin" >> "$GITHUB_PATH"
@@ -44,8 +63,9 @@ runs:
 
         # The channel manifest pins every component by its SHA-256.
         curl -fsSL -o "$RUNNER_TEMP/channel.toml" "$RUST_MANIFEST_URL"
-        echo "$RUST_MANIFEST_SHA256  $RUNNER_TEMP/channel.toml" | sha256sum --check
+        echo "$RUST_MANIFEST_SHA256  $RUNNER_TEMP/channel.toml" | shasum -a 256 --check
+        # bash 3.2, which macOS has, takes an empty list for an unset one.
         qrust toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --component rustfmt \
-          --target x86_64-unknown-linux-musl
+          ${targets[@]+"${targets[@]}"}
         (cd "$SOURCE/antt" && [ "$(rustc --version)" = "$RUSTC_VERSION" ] && cargo --version && rustc --version) |
           tee -a "$LOGS/runner.txt"

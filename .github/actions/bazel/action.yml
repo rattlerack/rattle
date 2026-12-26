@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 name: bazel
-description: Installs the pinned Bazel, lets its sandbox make namespaces, and has the rules take a built AnTT and compiler
+description: Installs the pinned Bazel on Linux or macOS, lets its sandbox work, and has the rules take a built AnTT and compiler
 
 inputs:
   source:
     description: The folder that this repository is checked out in
     required: true
   built:
-    description: The folder with rattle and antt
-    required: true
+    description: The folder with rattle and antt, or nothing to install Bazel alone
+    default: ''
 
 runs:
   using: composite
@@ -19,16 +19,23 @@ runs:
       env:
         SOURCE: ${{ inputs.source }}
         BUILT: ${{ inputs.built }}
-        BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1-linux-x86_64
-        BAZEL_SHA256: 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c
+        BAZEL_URL: https://github.com/bazelbuild/bazel/releases/download/9.3.1/bazel-9.3.1
+        BAZEL_LINUX_SHA256: 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c
+        BAZEL_MACOS_SHA256: 19c4958626e0e3a564a61c2e85eeaab97b550a30632b82341191aa61ed0ccc1b
       run: |
         mkdir -p "$RUNNER_TEMP/bazel"
-        curl -fsSL -o "$RUNNER_TEMP/bazel/bazel" "$BAZEL_URL"
-        echo "$BAZEL_SHA256  $RUNNER_TEMP/bazel/bazel" | sha256sum --check
+        if [ "$RUNNER_OS" = macOS ]; then
+          file=$BAZEL_URL-darwin-arm64 file_sha256=$BAZEL_MACOS_SHA256
+        else
+          file=$BAZEL_URL-linux-x86_64 file_sha256=$BAZEL_LINUX_SHA256
+          # Ubuntu's AppArmor refuses the namespaces of Bazel's sandbox.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        fi
+        curl -fsSL -o "$RUNNER_TEMP/bazel/bazel" "$file"
+        echo "$file_sha256  $RUNNER_TEMP/bazel/bazel" | shasum -a 256 --check
         chmod +x "$RUNNER_TEMP/bazel/bazel"
         echo "$RUNNER_TEMP/bazel" >> "$GITHUB_PATH"
-        # Ubuntu's AppArmor refuses the namespaces of Bazel's sandbox.
-        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        [ -n "$BUILT" ] || exit 0
         mkdir -p "$SOURCE/rattle/build"
         install -m 755 "$BUILT/rattle" "$BUILT/antt" "$SOURCE/rattle/build"
         echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > "$SOURCE/rattle/user.bazelrc"

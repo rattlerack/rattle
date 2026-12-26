@@ -12,6 +12,11 @@ on:
       run:
         description: The id of a finished run of the bootstrap workflow, on this commit
         required: true
+      platform:
+        description: The platform; for macos-arm64 the run has to have gone on with the build on a Mac
+        type: choice
+        options: [linux-x86_64, macos-arm64]
+        default: linux-x86_64
 
 permissions:
   actions: read
@@ -32,6 +37,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RUN: ${{ inputs.run }}
+      PLATFORM: ${{ inputs.platform }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,15 +54,23 @@ jobs:
           [ "$found" = "bootstrap $GITHUB_SHA success" ] || { echo "error: run $RUN is: $found" >&2; exit 1; }
       - name: Put the release's files together
         run: |
-          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n built-usual -D built
-          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n checked -D checked
-          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n formatter-linux-x86_64 -D formatter
+          take() { gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$1" -D "$2"; }
           mkdir files
-          install -m 755 built/rattle files/rattle-linux-x86_64
-          install -m 755 built/antt files/antt-linux-x86_64
-          install -m 755 formatter/rattle-format files/rattle-format-linux-x86_64
-          install -m 644 checked/checked.tar.gz files/checked-linux-x86_64.tar.gz
+          if [ "$PLATFORM" = macos-arm64 ]; then
+            take rattle-macos-arm64 built
+            take antt-macos-arm64 built
+            take checked-macos-arm64 checked
+            install -m 755 built/libantt.dylib files/libantt-macos-arm64.dylib
+          else
+            take built-usual built
+            take checked checked
+          fi
+          take "formatter-$PLATFORM" formatter
+          install -m 755 built/rattle "files/rattle-$PLATFORM"
+          install -m 755 built/antt "files/antt-$PLATFORM"
+          install -m 755 formatter/rattle-format "files/rattle-format-$PLATFORM"
+          install -m 644 checked/checked.tar.gz "files/checked-$PLATFORM.tar.gz"
           install -m 644 src/LICENSE src/NOTICE files
           src/.github/release/notices.sh "$GITHUB_SHA" files/THIRD-PARTY-NOTICES.txt
       - name: Make the draft
-        run: src/.github/release/publish.sh "$GITHUB_SHA" linux-x86_64 files | tee -a "$GITHUB_STEP_SUMMARY"
+        run: src/.github/release/publish.sh "$GITHUB_SHA" "$PLATFORM" files | tee -a "$GITHUB_STEP_SUMMARY"

@@ -26,6 +26,7 @@ case "$1 $2" in
     tag=$3; mkdir "$RELEASES/$tag"; touch "$RELEASES/$tag.draft"
     [[ " $* " = *" --draft "* ]] || rm "$RELEASES/$tag.draft"
     while [ "$1" != --notes-file ]; do shift; done
+    cp "$2" "$RELEASES/$tag.notes"
     cp "${@:3}" "$RELEASES/$tag"
     [ -z "${SPOIL:-}" ] || echo spoiled >> "$RELEASES/$tag/$SPOIL" ;;
   *) echo "gh: unexpected: $*" >&2; exit 1 ;;
@@ -86,5 +87,8 @@ refuses "$work/files has to hold just the files" "$commit" macos-arm64 "$work/fi
 echo library > "$work/files/libantt-macos-arm64.dylib"
 passes "The draft $mac is complete" "$commit" macos-arm64 "$work/files"
 grep -q '  libantt-macos-arm64.dylib$' "$RELEASES/$mac/SHA256SUMS"
+read -r xcode build < "$(dirname "$script")/../bootstrap/xcode"
+grep -qF "built with Xcode $xcode ($build)" "$RELEASES/$mac.notes"
+if grep -q Xcode "$RELEASES/$tag.notes"; then echo "the notes for Linux name an Xcode"; exit 1; fi
 passes "$mac is public" --make-public "$mac"
 echo "publish.sh: all tests pass"
