@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """Takes the logic's and the library's proof results from a release, in place of checking them.
 
 With `--define checked=take`, each of their steps copies its outputs from build/checked, which is
@@ -9,7 +9,7 @@ trusted. With `--define checked=record`, each runs as usual and also packs them.
 
 CHECKED_ATTRIBUTES = {
     "_checked": attr.label(default = "//:checked"),
-    "_checked_by": attr.label(default = "//:bootstrapped", allow_single_file = True),
+    "_checked_by": attr.label(default = "//:bootstrapped"),
     "_checked_script": attr.label(default = "//bazel:checked.sh", allow_single_file = True),
 }
 
@@ -37,7 +37,7 @@ def actions_for(ctx):
 
         # No other step reads antt's cache beside an output.
         results = _as_file(ctx, [file for file in outputs if file.extension != "cache"], expand_directories = False)
-        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, ctx.file._checked_by.path, _as_file(ctx, inputs), results, command]
+        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, ctx.files._checked_by), _as_file(ctx, inputs), results, command]
         if mode == "take":
             folder, others = (ctx.label.workspace_root or ".") + "/build/checked", ctx.files._checked
             kwargs = {"mnemonic": "RattleTake", "progress_message": progress_message.replace("Checking", "Taking")}
@@ -50,13 +50,13 @@ def actions_for(ctx):
         ctx.actions.run_shell(
             command = 'exec bash %s "$@"' % ctx.file._checked_script.path,
             arguments = words + [folder] + arguments,
-            inputs = depset([ctx.file._checked_by, ctx.file._checked_script] + others, transitive = [inputs]),
+            inputs = depset(ctx.files._checked_by + [ctx.file._checked_script] + others, transitive = [inputs]),
             tools = tools,
             outputs = outputs,
             **kwargs
         )
 
-    def run(executable, **kwargs):
-        run_shell('exec %s "$@"' % executable.path, [executable], **kwargs)
+    def run(executable, tools, **kwargs):
+        run_shell('exec %s "$@"' % executable.path, tools, **kwargs)
 
     return struct(run = run, run_shell = run_shell)

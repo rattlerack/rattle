@@ -68,6 +68,7 @@ def _run_step(ctx, step, extension, arguments, inputs, other_outputs = [], least
 
     ctx.actions.run(
         executable = ctx.executable._rattle,
+        tools = ctx.files._rattle,
         arguments = [common, arguments],
         inputs = inputs,
         outputs = [output] + other_outputs,

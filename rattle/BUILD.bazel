@@ -1,13 +1,16 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
-# Download build/rattle first, or run ./bootstrap.sh, as README.md says.
-genrule(
+load("//bazel:compiler.bzl", "prebuilt_compiler")
+
+# Download build/rattle first, or run ./bootstrap.sh, as README.md says. A compiler for macOS has antt in a library.
+prebuilt_compiler(
     name = "bootstrapped",
-    srcs = ["build/rattle"],
-    outs = ["rattle"],
-    cmd = "cp $< $@",
-    executable = True,
+    libraries = glob(
+        ["build/libantt.dylib"],
+        allow_empty = True,
+    ),
+    program = "build/rattle",
     visibility = ["//visibility:public"],
 )
 

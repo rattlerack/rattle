@@ -65,7 +65,7 @@ def dev_script(ctx, interfaces, codegen_interfaces):
     )
     ctx.actions.write(script, text, is_executable = True)
 
-    files = [ctx.executable._rattle, logic.checked, ctx.file.root, logic.hashes]
+    files = ctx.files._rattle + [logic.checked, ctx.file.root, logic.hashes]
     files += ctx.files.srcs + ctx.files.specs + ctx.files.proofs
     files += interfaces + codegen_interfaces + contracts.keys() + contracts.values() + records
     return DefaultInfo(executable = script, runfiles = ctx.runfiles(files, transitive_files = logic.sources))

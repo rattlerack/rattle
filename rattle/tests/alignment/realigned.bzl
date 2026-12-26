@@ -1,6 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
-
+# Modified by RattleRack contributors, 2026.
 """Links and runs a program after raising the alignment of its statics."""
 
 load("//bazel:limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
@@ -27,7 +27,7 @@ $TEST_TMPDIR/program {widest}
 
     script = ctx.actions.declare_file(ctx.label.name + ".sh")
     ctx.actions.write(script, text, is_executable = True)
-    return [DefaultInfo(executable = script, runfiles = ctx.runfiles(tools + images + objects))]
+    return [DefaultInfo(executable = script, runfiles = ctx.runfiles(tools + ctx.files._rattle + images + objects))]
 
 realigned_test = rule(
     implementation = _realigned_test_impl,
