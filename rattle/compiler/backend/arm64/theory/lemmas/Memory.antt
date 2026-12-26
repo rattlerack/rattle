@@ -374,7 +374,7 @@ mod _ {image : Image} {rights : Rights} where
       → DoesAtOnce image rights i to s now
   does_ordered_there pc to s now (by_acquire r w a) word sizes allowed stands address =
       at_once {i = LoadAcquire r w a} {to = to} {s = s} (word_at stands.is_at word)
-        (omega only (stands.is_at, sizes)) (is_acquire (number r) (omega only (number-lt r)) w) refl
+        (omega only (stands.is_at, sizes)) (is_acquire r w) refl
         (rw (ordered_count w, address) allowed)
         (finished (LoadAcquire r w a) to s _ tt refl (
           sets {now = now} r value _ sizes.0 sizes.2
@@ -392,7 +392,7 @@ mod _ {image : Image} {rights : Rights} where
               ∙ ap (Small.load (Small.byte_count w) (effective a s)) stands.bytes)
   does_ordered_there pc to s now (by_release w a r) word sizes allowed stands address =
       at_once {i = StoreRelease w a r} {to = to} {s = s} (word_at stands.is_at word)
-        (omega only (stands.is_at, sizes)) (is_release (number r) (omega only (number-lt r)) w) refl
+        (omega only (stands.is_at, sizes)) (is_release r w) refl
         (rw (ordered_count w, address) allowed)
         (finished (StoreRelease w a r) to s _ tt refl (record {
           is_at = omega only (stands.is_at, sizes);
