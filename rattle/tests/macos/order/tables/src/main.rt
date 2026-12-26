@@ -18,7 +18,9 @@ trait Number {
 }
 
 struct Leaf;
+
 struct Even<T>(T);
+
 struct Odd<T>(T);
 
 impl Number for Leaf {
@@ -79,5 +81,9 @@ fn main() -> ExitCode {
         visit(arrived) + other.join()
     });
     println!("tables: {wrong} of {} numbers were wrong", 2u64 << DEPTH);
-    if wrong == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if wrong == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

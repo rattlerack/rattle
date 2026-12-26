@@ -16,7 +16,10 @@ const APART: usize = 32;
 const PAIRS: usize = 64;
 
 fn main() -> ExitCode {
-    let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(1000);
+    let rounds: u64 = env::args()
+        .nth(1)
+        .and_then(|it| it.parse().ok())
+        .unwrap_or(1000);
     let words: Vec<AtomicU64> = (0..2 * APART * PAIRS).map(|_| AtomicU64::new(0)).collect();
     let words = words.as_slice();
 
@@ -52,5 +55,9 @@ fn main() -> ExitCode {
         reader.join()
     });
     println!("passing: {stale} of {reads} reads were too old");
-    if stale == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if stale == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
