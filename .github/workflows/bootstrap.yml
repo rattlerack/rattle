@@ -45,6 +45,9 @@ on:
       native_library:
         description: The run whose antt library they take, with its artifact's name
         default: '51726073295 log-mac-antt'
+      native_runner:
+        description: The machine for those jobs
+        default: macos-26
       native_antt:
         description: Whether to build AnTT on a Mac, in one folder
         type: boolean
@@ -449,7 +452,7 @@ jobs:
       fail-fast: false
       matrix:
         targets: ${{ fromJSON(inputs.native) }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.native_runner }}
     timeout-minutes: 300
     env:
       GH_TOKEN: ${{ github.token }}
