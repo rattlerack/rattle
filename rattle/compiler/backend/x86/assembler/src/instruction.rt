@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The instructions that we emit. Each works on all 64 bits unless it has a width or a precision.
 //!
 //! An explicit discriminant is the number that the encoding uses.
@@ -156,6 +156,10 @@ pub enum Instruction {
     /// Zero-extends what it reads.
     Load(Register, Width, Address),
     Store(Width, Address, Register),
+    /// A load that whatever follows in this thread stays behind, for a word that threads share. On x86 any load is one.
+    LoadAcquire(Register, Width, Address),
+    /// A store that stays behind whatever precedes it in this thread. On x86 any store is one.
+    StoreRelease(Width, Address, Register),
     ZeroExtend(Register, Width),
     SignExtend(Register, Width),
 

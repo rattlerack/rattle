@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- What our instructions do, on a machine that is much smaller than the model of x86-64.
 --
 -- It isn't trusted: `Follows.antt` says what is proved of the real processor.
@@ -13,10 +13,10 @@ from Rattle.assembler.specs.Instructions use
     Bits64, Bits8, Call, CallIndirect, ClearHighHalves, Cmov, Cmp, Condition, Cqo, Div, Double,
     Equal, EqualWide, Float, FloatOp, FloatToFloat, FloatToInt, FromXmm, Greater, GreaterOrEqual,
     Idiv, Imm, Imul, Instruction, IntToFloat, Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less,
-    LessOrEqual, Load, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov, MovAbs, Mul,
+    LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov, MovAbs, Mul,
     MulAdd, NoParity, NotEqual, Or, Parity, Popcnt, Precision, Rax, Rcx, Rdx, Reg, Register,
     Relative, Ret, Rorx, Rounding, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend,
-    SignsWide, Single, Source, SpreadWide, Store, StoreWide, Sub, Syscall, TiesEven, ToXmm,
+    SignsWide, Single, Source, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm,
     TowardNegative, TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Width, Xmm, Xor, ZeroExtend
 from Rattle.assembler.specs.Loaded use IsUserAddress, displace, rotate_right, sign_extend
 from RattleFunction.Processor use Access, reads, updates, writes
@@ -317,6 +317,9 @@ execute (Lea r a) _ _ s = set_register r (effective a s) s
 execute (LeaWide r n) _ _ s = set_register r (displace (s.register r) n) s
 execute (Load r w a) _ _ s = set_register r (load (byte_count w) (effective a s) s.bytes) s
 execute (Store w a r) _ _ s = set_bytes (byte_count w) (effective a s) (s.register r) s
+execute (LoadAcquire r w a) _ _ s =
+    set_register r (load (byte_count w) (effective a s) s.bytes) s
+execute (StoreRelease w a r) _ _ s = set_bytes (byte_count w) (effective a s) (s.register r) s
 execute (ZeroExtend r w) _ _ s = set_register r (s.register r % 2 ^ bit_count w) s
 execute (SignExtend r w) _ _ s = set_register r (sign_extend (bit_count w) (s.register r)) s
 execute (Alu Add r from) _ _ s = add_with r (source_word from s) 0 s
@@ -409,6 +412,8 @@ access_of (Alu _ _ from) s = source_access from s
 access_of (Imul _ from) s = source_access from s
 access_of (Load _ w a) s = some (reads (range (effective a s) (byte_count w)))
 access_of (Store w a _) s = some (writes (range (effective a s) (byte_count w)))
+access_of (LoadAcquire _ w a) s = some (reads (range (effective a s) (byte_count w)))
+access_of (StoreRelease w a _) s = some (writes (range (effective a s) (byte_count w)))
 access_of (LoadWide a) s = some (reads (range (effective a s) 32))
 access_of (EqualWide a) s = some (reads (range (effective a s) 32))
 access_of (StoreWide a) s = some (writes (range (effective a s) 32))
@@ -440,3 +445,8 @@ CanExecute Ret _ s = IsUserAddress (load 8 (s.register Rsp) s.bytes)
 CanExecute Ud2 _ _ = ⊥
 CanExecute Syscall _ _ = ⊥
 CanExecute _ _ _ = Unit
+
+-- The instructions that load a word which other threads may write. The second keeps all that follows it behind it.
+pub data LoadsWord : Instruction → Register → Address → Type 0 where
+  plainly : (r : Register) (a : Address) → LoadsWord (Mov r (Mem a)) r a
+  in_order : (r : Register) (a : Address) → LoadsWord (LoadAcquire r Bits64 a) r a

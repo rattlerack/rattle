@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- One instruction makes each atomic operation.
 
 from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
@@ -13,7 +13,7 @@ from Rattle.assembler.specs.Machine use
     CanExecute, Core, MayGive, access_of, byte_count, destination, effective, execute, load, stored
 from Rattle.x64_refinement.specs.Convention use word_bytes
 from Rattle.x64_refinement.specs.Instructions use
-    Bits8, Instruction, Load, Locked, LockedOp, Rax, Rdi, Rdx, Register, Rsi, Store, Width
+    Bits8, Instruction, LoadAcquire, Locked, LockedOp, Rax, Rdi, Rdx, Register, Rsi, StoreRelease, Width
 from Rattle.x64_refinement.specs.Internal.Frame use above
 from Rattle.x64_refinement.specs.Internal.Place use advanced
 from Rattle.x64_refinement.specs.Lemmas.Activation use
@@ -65,9 +65,9 @@ was_required true _ = refl
 was_required false gives = absurd (cc only gives)
 
 abbrev pub atomic_instruction : Ordering → AtomicOp → Width → Instruction
-atomic_instruction _ atomic_load w = Load Rax w (above Rdi 0)
+atomic_instruction _ atomic_load w = LoadAcquire Rax w (above Rdi 0)
 atomic_instruction order (atomic_store _) w = elim order [
-  | acquire_release ↦ Store w (above Rdi 0) Rsi
+  | acquire_release ↦ StoreRelease w (above Rdi 0) Rsi
   | seq_cst ↦ Locked LockedOp.Swap w (above Rdi 0) Rax
 ]
 atomic_instruction _ (AtomicOp.update _) w = Locked LockedOp.Add w (above Rdi 0) Rax
