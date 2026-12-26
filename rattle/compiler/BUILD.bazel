@@ -3,6 +3,7 @@
 # Modified by RattleRack contributors, 2026.
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//bazel:proofs.bzl", "rattle_logic")
+load("//bazel:target.bzl", "TARGETS_THREADS")
 
 rattle_logic(
     name = "front_logic",
@@ -11,7 +12,7 @@ rattle_logic(
         "//compiler/backend/refinement/behavior": "RattleBehavior",
         "//compiler/backend/refinement/instances": "RattleInstances",
         "//compiler/backend/refinement/function": "RattleFunction",
-        "//compiler/backend/refinement/threads": "RattleThreads",
+    } | TARGETS_THREADS | {
         "//compiler/backend/abi/layout/usable": "RattleUsable",
         "//compiler/backend/abi/tables/model": "RattleTables",
         "//compiler/backend/abi/tables/runtime": "RattleTableRuntime",

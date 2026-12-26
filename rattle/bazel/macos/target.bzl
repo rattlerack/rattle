@@ -21,3 +21,6 @@ TARGETS_DESCRIPTORS = {
 TARGETS_HOST = {
     "//logic/macos/host": "RattleMacosHost",
 }
+
+# The compiler's own proofs say nothing about threads here: their model of memory is x86's, with its pages.
+TARGETS_THREADS = {}
