@@ -6,7 +6,8 @@
 from Prim.Native.Nat use ℕ, ◌%◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use Is, Placement
 from Rattle.assembler.specs.Instructions use
-    Address, Instruction, Load, LoadAcquire, Locked, LockedOp, Mem, Mov, Register, Store, StoreRelease, Width, Xmm
+    Address, Instruction, Load, LoadAcquire, Locked, LockedOp, Mem, Mov, Register, Store,
+    StoreRelease, Width, Xmm
 from Rattle.assembler.specs.Loaded use IsUserAddress, Linked
 from Rattle.assembler.specs.Machine use
     CanExecute, Core, Flags, MayGive, access_of, byte_count, destination, effective, execute,

@@ -42,11 +42,11 @@ from Rattle.assembler.specs.Instructions use
     Adc, Add, Address, Alu, AluOp, And, Bits, Bits16, Bits32, Bits64, Bits8, Call, CallIndirect,
     ClearHighHalves, Cmov, Cmp, Condition, Cqo, Div, Double, Equal, EqualWide, Float, FloatOp,
     FloatToFloat, FloatToInt, FromXmm, Idiv, Imm, Imul, Instruction, IntToFloat, Jump, JumpIf,
-    JumpIndirect, Lea, LeaWide, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov,
-    MovAbs, Mul, MulAdd, Or, Pause, Popcnt, Precision, Reg, Register, Relative, Ret, Rorx, Sar, Sbb,
-    Set, Shift, ShiftImm, Shl, Shr, SignExtend, SignsWide, Single, Source, SpreadWide, Store, StoreRelease,
-    StoreWide, Sub, Syscall, TiesEven, ToXmm, TowardNegative, TowardPositive, TowardZero, Tzcnt,
-    Ucomis, Ud2, Width, Xmm, Xmm0, Xor, ZeroExtend
+    JumpIndirect, Lea, LeaWide, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt,
+    Mem, Mov, MovAbs, Mul, MulAdd, Or, Pause, Popcnt, Precision, Reg, Register, Relative, Ret, Rorx,
+    Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend, SignsWide, Single, Source, SpreadWide,
+    Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm, TowardNegative, TowardPositive,
+    TowardZero, Tzcnt, Ucomis, Ud2, Width, Xmm, Xmm0, Xor, ZeroExtend
 from Rattle.assembler.specs.Lemmas.Arm64 use length-words
 from Rattle.assembler.specs.Lemmas.Running use end_is_low
 from Rattle.assembler.specs.Lemmas.Units use on_arm64

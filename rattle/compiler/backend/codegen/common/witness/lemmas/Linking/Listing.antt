@@ -19,8 +19,9 @@ from Rattle.table_listings.types use
     Bind, Emit, Fail, FindOverflow, FindSettings, Goto, Limit, Line, LoadLimit, Refer
 from Rattle.tables.specs.Listings use AreListed, IsListed, limit_value
 from Rattle.x64_refinement.specs.Instructions use
-    Alu, EqualWide, Imm, Imul, Instruction, Jump, Lea, Load, LoadAcquire, LoadAddress, LoadWide, Locked, Mem,
-    Mov, MovAbs, Reg, Relative, RelativeOp, ShiftImm, Source, Store, StoreRelease, StoreWide
+    Alu, EqualWide, Imm, Imul, Instruction, Jump, Lea, Load, LoadAcquire, LoadAddress, LoadWide,
+    Locked, Mem, Mov, MovAbs, Reg, Relative, RelativeOp, ShiftImm, Source, Store, StoreRelease,
+    StoreWide
 from RattleIntegers.Integer use negsuc, pos, ℤ
 from RattleLanguage.Options use all, any
 from native.Bool use eqb, ltb

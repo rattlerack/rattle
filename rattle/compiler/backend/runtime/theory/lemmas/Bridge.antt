@@ -7,8 +7,8 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Follows use AllPass, Allows, Chip, FollowsAtOnce, Shows, core_of
 from Rattle.assembler.specs.Machine use Core, access_of, execute, load, stored
 from Rattle.assembler.types use
-    Add, Alu, Call, CallIndirect, Locked, Relative, Shift, ShiftImm, Shl, Store, StoreRelease, StoreWide,
-    instruction-Instruction as Instruction
+    Add, Alu, Call, CallIndirect, Locked, Relative, Shift, ShiftImm, Shl, Store, StoreRelease,
+    StoreWide, instruction-Instruction as Instruction
 from Rattle.runtime_theory.specs.Lemmas.Requests use Goal
 from Rattle.runtime_theory.specs.Lemmas.Runs use Runs, goes_on, stops
 from RattleFunction.Processor use Access, Cpu, Image, plain

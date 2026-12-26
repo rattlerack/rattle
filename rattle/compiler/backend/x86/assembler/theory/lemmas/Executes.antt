@@ -14,11 +14,11 @@ from Rattle.assembler.specs.Machine use
 from Rattle.assembler.types use
     Adc, Add, Alu, And, Below, Bits, Bits16, Bits32, Bits64, Bits8, Call, CallIndirect,
     ClearHighHalves, Cmov, Cmp, Cqo, Div, Double, EqualWide, Float, FloatToFloat, FloatToInt,
-    FromXmm, Idiv, Imm, Imul, IntToFloat, Jump, JumpIf, JumpIndirect, Lea, LeaWide, Load, LoadAcquire,
-    LoadAddress, LoadWide, Locked, Lzcnt, Mem, Mov, MovAbs, Mul, MulAdd, Or, Pause, Popcnt, Rax,
-    Rcx, Rdx, Reg, Relative, Ret, Rorx, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend,
-    SignsWide, Single, SpreadWide, Store, StoreRelease, StoreWide, Sub, ToXmm, Tzcnt, Ucomis, Xor, ZeroExtend,
-    instruction-AluOp as AluOp, instruction-Instruction as Instruction,
+    FromXmm, Idiv, Imm, Imul, IntToFloat, Jump, JumpIf, JumpIndirect, Lea, LeaWide, Load,
+    LoadAcquire, LoadAddress, LoadWide, Locked, Lzcnt, Mem, Mov, MovAbs, Mul, MulAdd, Or, Pause,
+    Popcnt, Rax, Rcx, Rdx, Reg, Relative, Ret, Rorx, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr,
+    SignExtend, SignsWide, Single, SpreadWide, Store, StoreRelease, StoreWide, Sub, ToXmm, Tzcnt,
+    Ucomis, Xor, ZeroExtend, instruction-AluOp as AluOp, instruction-Instruction as Instruction,
     instruction-LockedOp as LockedOp, instruction-Register as Register, instruction-Width as Width,
     instruction-Xmm as Xmm
 pub from Rattle.assembler_theory.specs.Chip use seen

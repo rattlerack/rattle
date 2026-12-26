@@ -8,16 +8,16 @@ from Rattle.assembler.types use
     Above, AboveOrEqual, Adc, Add, Alu, And, Below, BelowOrEqual, Bits, Bits16, Bits32, Bits64,
     Bits8, Call, CallIndirect, ClearHighHalves, Cmov, Cmp, Cqo, Div, Double, Equal, EqualWide,
     Float, FloatToFloat, FloatToInt, FromXmm, Greater, GreaterOrEqual, Idiv, Imm, Imul, IntToFloat,
-    Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less, LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide,
-    Locked, Lzcnt, Mem, Mov, MovAbs, Mul, MulAdd, NoParity, NotEqual, Or, Parity, Pause, Popcnt,
-    Reg, Relative, Ret, Rorx, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend, SignsWide,
-    Single, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm, TowardNegative,
-    TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Xor, ZeroExtend, instruction-Address as Address,
-    instruction-AluOp as AluOp, instruction-Condition as Condition, instruction-FloatOp as FloatOp,
-    instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
-    instruction-Precision as Precision, instruction-Register as Register,
-    instruction-Rounding as Rounding, instruction-ShiftOp as ShiftOp, instruction-Width as Width,
-    instruction-Xmm as Xmm
+    Jump, JumpIf, JumpIndirect, Lea, LeaWide, Less, LessOrEqual, Load, LoadAcquire, LoadAddress,
+    LoadWide, Locked, Lzcnt, Mem, Mov, MovAbs, Mul, MulAdd, NoParity, NotEqual, Or, Parity, Pause,
+    Popcnt, Reg, Relative, Ret, Rorx, Rsp, Sar, Sbb, Set, Shift, ShiftImm, Shl, Shr, SignExtend,
+    SignsWide, Single, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm,
+    TowardNegative, TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Xor, ZeroExtend,
+    instruction-Address as Address, instruction-AluOp as AluOp, instruction-Condition as Condition,
+    instruction-FloatOp as FloatOp, instruction-Instruction as Instruction,
+    instruction-LockedOp as LockedOp, instruction-Precision as Precision,
+    instruction-Register as Register, instruction-Rounding as Rounding,
+    instruction-ShiftOp as ShiftOp, instruction-Width as Width, instruction-Xmm as Xmm
 use Rattle.assembler_theory.specs.Names as X
 from RattleIntegers.Integer use ℤ
 from RattleLemmas.Widths use to_ℤ, w32
