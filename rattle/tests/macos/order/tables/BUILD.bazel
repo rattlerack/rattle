@@ -3,7 +3,7 @@
 
 load("//bazel:rules.bzl", "rattle_binary")
 
-# It runs for a time of its own choosing, so no test runs it: tests/macos/order/README.md says how.
+# It needs a Mac to say anything: see ../README.md.
 rattle_binary(
     name = "tables",
     proved = False,

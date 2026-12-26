@@ -48,6 +48,9 @@ A verified program for `aarch64-macos` has weaker guarantees, and its verdict sa
 - **The runtime and the link**: how the program starts, its memory and its threads, and how its pieces are put together. These are only tested.
 - **macOS's library**: we trust [our table of its functions](../logic/macos/README.md), whose forms were compared with Apple's headers. Nothing compares what the functions do.
 - **The model of arm64**: [random instructions](../compiler/backend/arm64/model/README.md) had the same effects on an Apple processor. That says nothing about how threads see each other's memory.
+- **The order of memory between threads**: on Linux it is proved that threads see each other's memory in the order that the program asks for, on our model of x86. On macOS it isn't. There it rests on Arm's instructions for that order, which each atomic access and each read of a shared table uses, and on [a test with two threads](../tests/macos/order/README.md). If a program can start a thread, its verdict says this too.
+
+Beside the executable, a verdict writes `NAME.verdict.reach.json`, which has these notes for another program to read. `starts_threads` says whether anything that `main` leads to can start a thread, and may say so of a program that never does. `thread_notes` is there only then.
 
 A program with foreign code or an `asm fn` gets no verdict there.
 

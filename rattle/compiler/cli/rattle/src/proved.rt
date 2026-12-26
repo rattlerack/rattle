@@ -57,8 +57,9 @@ const MACOS_REACH: &str = "the program's contracts are proved, and so is the gen
     link, and macOS's library";
 
 /// What one says too, if the program can start a thread.
-const MACOS_THREADS: &str = "this program can start threads. What they share in memory is tested on Apple's processors, \
-    and not proved. On Linux it is proved";
+const MACOS_THREADS: &str = "this program can start threads. On Linux it is proved that they see each other's memory in the \
+    order the program asks for. On a Mac that is not proved: it rests on Arm's instructions for that order, and on a \
+    test with two threads";
 
 /// The program is made of the verdict's MIR alone, and tells how far its proofs reach.
 #[never_panics]

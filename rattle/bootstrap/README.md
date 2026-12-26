@@ -21,7 +21,7 @@ For stage 1, AnTT runs a small Rattle compiler that is itself written in AnTT. [
 
 ## On macOS
 
-`bootstrap/macos.sh` builds the compiler, and AnTT, on a Mac with Apple silicon. It can't start from AnTT alone, since the first two stages write code for x86-64 only. Instead it starts from a compiler that one on Linux made for macOS out of the same sources. The Mac's compiler then builds itself in two folders, whose files must match byte for byte, and so do those of AnTT. The script's head says what it needs and how to run it.
+`bootstrap/macos.sh` builds the compiler, and AnTT, on a Mac with Apple silicon. It can't start from AnTT alone, since the first two stages write code for x86-64 only. Instead it starts from a compiler that one on Linux made for macOS out of the same sources. The Mac's compiler then builds itself in two folders, whose files must match byte for byte, and so do those of AnTT. With that compiler, Bazel then checks the logic and the library, and the script packs the results. They are for exactly that compiler and its `libantt.dylib`. The script's head says what it needs and how to run it.
 
 A folder `macos` beside a crate's or a library's `src` has the files that differ there. The script lays them over a copy of the sources.
 
