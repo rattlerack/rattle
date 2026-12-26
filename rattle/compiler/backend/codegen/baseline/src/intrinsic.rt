@@ -357,7 +357,7 @@ fn retry_loop(
     let word = at(Rdi, 0);
 
     pass.load_scalar(Rdi, pointer)?;
-    pass.emit(Load(Rax, width, word));
+    pass.emit(LoadAcquire(Rax, width, word));
 
     pass.bind_label(retry);
     pass.prepare_try(op, scalar, pointer, value)?;
