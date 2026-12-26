@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
 # Checks the logic and the library with build/rattle, and packs the results as build/checked.tar.gz.
-# BAZEL_TEST replaces the command "bazel test".
+# BAZEL_TEST replaces the command "bazel test". With GO_ON, it goes on with what an earlier run in this folder finished.
 
 set -euo pipefail
 shopt -s nullglob
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 # Every step runs again, and nothing from an earlier build gets in.
 rm -f build/checked.tar.gz
-bazel clean
+[ -n "${GO_ON:-}" ] || bazel clean
 
 crates=(library/*/BUILD.bazel)
 crates=("${crates[@]%/*}")

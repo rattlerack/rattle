@@ -5,11 +5,14 @@
 # macos.sh compiler START FOLDER: on a Mac with Apple silicon, START's compiler builds the compiler in one folder below
 # FOLDER, and that one builds it again in another. It fails unless every file has the same bytes in both.
 # macos.sh antt START FOLDER: the same for antt and its library, which takes far longer.
+# macos.sh checked START FOLDER: Bazel checks the logic and the library with START's compiler, and the results are packed
+# as checked.tar.gz. They are for exactly that compiler and libantt.dylib, so START is the `built` of the two parts above.
+# Bazel has to be on the PATH, in the version that .bazelversion names.
 #
-# Each leaves its result in FOLDER/built. It can be stopped at any time, and started again it goes on after the last
-# step that ended. Of the first folder it keeps only the digests and the result, so the two never lie there at once.
+# Each leaves its result in FOLDER/built, and one FOLDER can serve them all. It can be stopped at any time, and started
+# again it goes on after the last step that ended, and Bazel after the last of its own. Of the first folder it keeps only the digests and the result, so the two never lie there at once.
 #
-# START has `rattle` and `antt.shims`, which a compiler for Linux made for macOS from these same sources, and any
+# For the first two, START has `rattle` and `antt.shims`, which a compiler for Linux made for macOS from these same sources, and any
 # `antt` and `libantt.dylib` for that compiler to run with. JOBS is how many jobs run at once. With STEPS, the script
 # ends after that many steps, so that something else can use the machine before it goes on.
 #
@@ -17,18 +20,20 @@
 # from the first one's build, and the comparison would show nothing.
 
 set -euo pipefail
-usage() { echo "usage: $0 compiler | antt START FOLDER" >&2; exit 2; }
+usage() { echo "usage: $0 compiler | antt | checked START FOLDER" >&2; exit 2; }
 [ $# = 3 ] || usage
 # In MiB, what one folder takes at the most.
 case $1 in
   compiler) needs=800 ;;
   antt) needs=5000 ;;
+  checked) needs=6000 ;;
   *) usage ;;
 esac
 part=$1
 [ "$(uname -sm)" = "Darwin arm64" ] || { echo "error: this is for a Mac with Apple silicon" >&2; exit 1; }
 start=$(realpath "$2")
 for file in rattle antt antt.shims libantt.dylib; do
+  [ "$part $file" != "checked antt.shims" ] || continue
   [ -f "$start/$file" ] || { echo "error: $start has no $file" >&2; exit 1; }
 done
 sources=$(realpath "$(dirname "$0")/../..")
@@ -38,7 +43,9 @@ mkdir -p "$folder"/{built,done,digests}
 
 room=$(df -m "$folder" | awk 'END { print $4 }')
 echo "This needs up to $needs MiB. The disk has $room MiB free, and 10240 of those have to stay free."
-[ "$room" -ge $((needs + 10240)) ] || { echo "error: too little is free" >&2; exit 1; }
+# What an earlier start wrote is part of what it needs.
+used=$(du -sm "$folder" | cut -f 1)
+[ $((room + used)) -ge $((needs + 10240)) ] || { echo "error: too little is free" >&2; exit 1; }
 
 # Whatever FOLDER was started with has to stay the same until the end.
 commit=$(cd "$sources" && find antt rattle x86-model -type f -not -path 'rattle/build/*' -print0 | LC_ALL=C sort -z |
@@ -119,6 +126,30 @@ antt_in() (
   rm -rf "$1"
 )
 
+# checked_in PLACE: Bazel keeps all of its files below FOLDER too.
+checked_in() (
+  if [ ! -e "$1/laid" ]; then
+    lay_out "$1"
+    mkdir -p build
+    install "$start"/{rattle,antt,libantt.dylib} build
+    {
+      echo "startup --output_user_root=\"$folder/bazel\""
+      echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt'
+      [ -z "${JOBS:-}" ] || echo "build --jobs=$JOBS --local_resources=cpu=$JOBS"
+    } > user.bazelrc
+    touch "$1/laid"
+  fi
+  cd "$1/rattle"
+  [ ! -e "$1/started" ] || export GO_ON=yes
+  touch "$1/started"
+  bootstrap/pack-checked.sh
+  install -m 644 build/checked.tar.gz "$folder/built/checked.tar.gz"
+  bazel clean --expunge
+  cd "$folder"
+  chmod -R u+w bazel
+  rm -rf "$1" bazel
+)
+
 # has_no_path FILE...: fails if one holds a path of this machine's.
 has_no_path() {
   local file path
@@ -146,6 +177,9 @@ case $part in
     has_no_path built/antt.1/*
     cp built/antt.1/* built
     ;;
+  checked)
+    once checked checked_in "$folder/checking"
+    ;;
 esac
-echo "Both folders gave the same bytes, which are in $folder/built."
+[ "$part" = checked ] || echo "Both folders gave the same bytes, which are in $folder/built."
 (cd built && find . -maxdepth 1 -type f ! -name 'rattle.*' | LC_ALL=C sort | xargs sha256sum)
