@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- How the slots that the pass asks for relate to a plan's, and parts of `Generic.antt`'s fragments.
 
 from Prim.Native.Nat use ℕ, ◌<◌

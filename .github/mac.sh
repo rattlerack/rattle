@@ -27,6 +27,21 @@ for crate; do
   else echo "FAILED $crate"; status=1; fi
   if [ "$crate" = compiler/cli/rattle ]; then source_step "$compiler" "$folder" compiler/antt shims; cp "$folder/antt.shims" "$output"; fi
 done
+# With THREADS, std's own tests of threads, each one file with what it prints.
+if [ -n "${THREADS:-}" ]; then
+  mkdir -p "$output/threads"
+  while read -r file expected; do
+    name=$(basename "${file%.*}"); [ "$name" != main ] || name=$(basename "$(dirname "${file%/src/main.rt}/x")")
+    folder=build/mac/one; rm -rf "$folder"; cp -r build/mac/std "$folder"
+    if step "$compiler" "$folder" "$name" object --baseline --interface "$folder/core.interface" --codegen-interface "$folder/core.codegen-interface" \
+        --interface "$folder/std.interface" --codegen-interface "$folder/std.codegen-interface" "$file" &&
+      link "$compiler" "$folder" "$name"; then
+      cp "$folder/$name" "$output/threads/$name"
+      if [ "$expected" = - ]; then : > "$output/threads/$name.expected"; else cp "$expected" "$output/threads/$name.expected"; fi
+    else echo "FAILED $file"; status=1; fi
+  done < ../.github/threads.txt
+  rm -rf build/mac/one
+fi
 du -sm build/mac/*
 (cd build/mac && find . -type f | LC_ALL=C sort | xargs sha256sum) > "$output/digests"
 exit $status

@@ -320,7 +320,7 @@ jobs:
               compile_with_prover "$PWD/../../new/bootstrap" build/stage2
             fi
             date -u
-            ../.github/mac.sh "$PWD/../../new/bootstrap" "$PWD/../../mac" $PROGRAMS
+            THREADS=yes ../.github/mac.sh "$PWD/../../new/bootstrap" "$PWD/../../mac" $PROGRAMS
           } 2>&1 | tee ../../tests.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -338,7 +338,7 @@ jobs:
   # Runs those programs on a Mac, many times over.
   mac-order:
     needs: mac
-    if: ${{ contains(inputs.mac, 'tests/macos/order/') }}
+    if: ${{ !cancelled() && contains(inputs.mac, 'tests/macos/order/') }}
     runs-on: ${{ inputs.native_runner }}
     timeout-minutes: 30
     steps:
@@ -353,6 +353,24 @@ jobs:
           bad=0
           for i in $(seq 300); do ./tests-macos-order-tables > one 2>&1 || { bad=$((bad + 1)); [ $bad -gt 5 ] || { echo "status $?"; cat one; }; }; done
           echo "tables: $bad of 300 runs failed"
+          cat > run.sh <<'E'
+          failed=0
+          for it in threads/*; do
+            [[ $it != *.expected ]] || continue
+            chmod +x "$it"; bad=0
+            for i in $(seq "$1"); do
+              mkdir -p tmp; status=0
+              perl -e 'alarm 60; exec @ARGV' "./$it" "$PWD/tmp" > got 2> said < /dev/null || status=$?
+              if [ $status != 0 ] || ! cmp -s got "$it.expected"; then
+                bad=$((bad + 1)); [ $bad -gt 1 ] || { echo "$it: status $status"; diff got "$it.expected" | head -5; tail -3 said; }
+              fi
+              rm -rf tmp
+            done
+            echo "$(basename "$it"): $bad of $1 runs failed"; [ $bad = 0 ] || failed=1
+          done
+          exit $failed
+          E
+          bash run.sh 200
 
   mac-antt:
     if: ${{ inputs.mac_from != '' && inputs.mac_runner != 'cross' }}
