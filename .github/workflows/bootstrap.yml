@@ -66,7 +66,20 @@ env:
   CARGO_BUILD_JOBS: ${{ inputs.threads }}
 
 jobs:
+  # AnTT's own compiler keeps copies of some of the compiler's types and constants. Only a bootstrap from nothing reads them,
+  # so every run checks them first.
+  copies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Check that the generated copies are up to date
+        run: src/rattle/reference/mounts/generate.sh --check
+
   from:
+    needs: copies
     if: inputs.from != '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -349,8 +362,8 @@ jobs:
   # On a Mac, AnTT and its library, in two folders. This takes most of the time there. The other jobs on a Mac need it, since
   # the compiler loads that library.
   antt-on-macos:
-    needs: compiler-for-macos
-    if: ${{ !cancelled() && (inputs.macos_from != '' || inputs.macos && needs.compiler-for-macos.result == 'success') }}
+    needs: [copies, compiler-for-macos]
+    if: ${{ !cancelled() && needs.copies.result == 'success' && (inputs.macos_from != '' || inputs.macos && needs.compiler-for-macos.result == 'success') }}
     runs-on: macos-26
     timeout-minutes: 350
     env:
@@ -570,7 +583,35 @@ jobs:
             same-programs.log
             work/*/programs/*.log
 
+  # What only a bootstrap from nothing uses: AnTT's own compiler, and its backend with the proof. This takes two minutes.
+  reference:
+    needs: [from, antt]
+    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.antt.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'antt-elsewhere' }}
+          path: built
+      - name: Check it
+        working-directory: src/rattle
+        run: |
+          install -D ../../built/antt build/cargo/release/antt
+          export PATH=$PWD/build/cargo/release:$PATH ANTT_CACHE_DIR=$RUNNER_TEMP/antt
+          reference/check.sh > ../../reference.log 2>&1 || { grep -vE ' admitted, 0 (rejected|not), ' ../../reference.log | tail -n 100; exit 1; }
+          grep 'checked together' ../../reference.log | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-reference
+          path: reference.log
+
   first:
+    needs: copies
     if: inputs.from == '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 300
@@ -607,6 +648,7 @@ jobs:
           path: logs
 
   antt:
+    needs: copies
     if: inputs.from == '' && inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60

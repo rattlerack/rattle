@@ -8,8 +8,9 @@ from Rattle.assembler.specs.Assembler use Is, Placement, RefersTo
 from Rattle.assembler.specs.Encoding use
     InRange, SourceInRange, encode, head, opcode_bytes, relative_opcode, rex_prefix
 from Rattle.assembler.specs.Instructions use
-    Alu, Condition, EqualWide, Imm, Imul, Instruction, Jump, JumpIf, Lea, LeaWide, Load, LoadWide,
-    Locked, Mem, Mov, MovAbs, Reg, Relative, RelativeOp, Rorx, ShiftImm, Source, Store, StoreWide
+    Alu, Condition, EqualWide, Imm, Imul, Instruction, Jump, JumpIf, Lea, LeaWide, Load,
+    LoadAcquire, LoadWide, Locked, Mem, Mov, MovAbs, Reg, Relative, RelativeOp, Rorx, ShiftImm,
+    Source, Store, StoreRelease, StoreWide
 from Rattle.assembler.specs.Lemmas.Symbols use is_at
 from Rattle.assembler.specs.Loaded use HasText, IsUserAddress, Linked, Text, displace, sign_extend
 from Rattle.object.specs.Code use little_endian
@@ -221,6 +222,8 @@ in_range (Lea _ a) = i32_fits a.offset
 in_range (LeaWide _ _) = λ holds. grind_qf only holds
 in_range (Load _ _ a) = i32_fits a.offset
 in_range (Store _ a _) = i32_fits a.offset
+in_range (LoadAcquire _ _ a) = i32_fits a.offset
+in_range (StoreRelease _ a _) = i32_fits a.offset
 in_range (Alu _ _ from) = source_in_range from
 in_range (Imul _ from) = source_in_range from
 in_range (ShiftImm _ _ _) = λ holds. grind_qf only holds

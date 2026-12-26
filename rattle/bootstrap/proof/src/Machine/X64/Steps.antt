@@ -6,8 +6,9 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌
 from Rattle.assembler.specs.Follows use Allows
 from Rattle.assembler.specs.Instructions use
-    Alu, Bits64, Bits8, Call, CallIndirect, Condition, EqualWide, Imul, Instruction, Load, LoadWide,
-    Locked, Mem, Mov, Relative, Ret, Source, Store, StoreWide, Width
+    Alu, Bits64, Bits8, Call, CallIndirect, Condition, EqualWide, Imul, Instruction, Load,
+    LoadAcquire, LoadWide, Locked, Mem, Mov, Relative, Ret, Source, Store, StoreRelease, StoreWide,
+    Width
 from Rattle.assembler.specs.Lemmas.Running use
     From, Goal, Runner, World, assume_valid, forget_instruction, may_read, rights_of, run_any,
     run_branch, run_jump, same_address
@@ -50,6 +51,8 @@ access_has_bytes (Alu _ _ source) s = source_has_bytes source s
 access_has_bytes (Imul _ source) s = source_has_bytes source s
 access_has_bytes (Load _ w _) _ = has_some_bytes w
 access_has_bytes (Store w _ _) _ = has_some_bytes w
+access_has_bytes (LoadAcquire _ w _) _ = has_some_bytes w
+access_has_bytes (StoreRelease w _ _) _ = has_some_bytes w
 access_has_bytes (LoadWide _) _ = omega
 access_has_bytes (StoreWide _) _ = omega
 access_has_bytes (EqualWide _) _ = omega
