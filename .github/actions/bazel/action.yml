@@ -26,6 +26,8 @@ runs:
         mkdir -p "$RUNNER_TEMP/bazel"
         if [ "$RUNNER_OS" = macOS ]; then
           file=$BAZEL_URL-darwin-arm64 file_sha256=$BAZEL_MACOS_SHA256
+          # Bazel looks for a C compiler, though no step of ours uses one, and no recorded proof result names it.
+          "$SOURCE/.github/bootstrap/pin-xcode.sh"
         else
           file=$BAZEL_URL-linux-x86_64 file_sha256=$BAZEL_LINUX_SHA256
           # Ubuntu's AppArmor refuses the namespaces of Bazel's sandbox.

@@ -384,6 +384,15 @@ jobs:
           mkdir out
           cp "$RUNNER_TEMP"/antt/built/{antt,libantt.dylib} out
           { cat logs/runner.txt; tail -n 3 logs/antt.log; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Say which run it went on from
+        run: |
+          mkdir from
+          echo "${{ inputs.macos_from || github.run_id }}" > from/run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-from
+          path: from
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: antt-macos-arm64
@@ -396,7 +405,7 @@ jobs:
           path: logs
 
   # The compiler, built on a Mac by the one from Linux, and again in another folder by the one that this gave. All three
-  # have to be the same bytes.
+  # have to be the same bytes. It calls no tool of Apple's, and nor does `order-on-macos`, so neither pins the Xcode.
   compiler-on-macos:
     needs: antt-on-macos
     if: ${{ !cancelled() && needs.antt-on-macos.result == 'success' }}

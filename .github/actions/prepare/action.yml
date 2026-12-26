@@ -31,17 +31,13 @@ runs:
         if [ "$RUNNER_OS" = macOS ]; then
           archive=$QUICKRUST_URL-darwin-arm64.tar.gz archive_sha256=$QUICKRUST_MACOS_SHA256 targets=()
           # Apple's linker and SDK go into what it builds, so the Xcode is pinned too.
-          read -r xcode build < "$SOURCE/.github/bootstrap/xcode"
-          export DEVELOPER_DIR=/Applications/Xcode_$xcode.app/Contents/Developer
-          [ "$(xcodebuild -version | xargs)" = "Xcode $xcode Build version $build" ] || { echo "error: Xcode $xcode ($build) isn't there" >&2; exit 1; }
-          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcode=$("$SOURCE/.github/bootstrap/pin-xcode.sh")
           # The second of two folders would take its crates from the first one's build, and comparing them would show nothing.
           echo "QRUST_CACHE_ARTIFACTS=off" >> "$GITHUB_ENV"
           {
             echo "runner $(uname -srm), macOS $(sw_vers -productVersion); $(sysctl -n hw.ncpu) logical CPUs"
             sysctl hw.memsize machdep.cpu.brand_string
-            xcodebuild -version
-            xcrun --show-sdk-version
+            echo "$xcode"
             df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
           } | tee "$LOGS/runner.txt"
         else

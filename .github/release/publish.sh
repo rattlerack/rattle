@@ -13,6 +13,8 @@
 # Nothing published is ever changed. For a tag that has a public release, it only says whether that holds the
 # same files, and fails if it doesn't. A draft that an earlier run left is refused too.
 #
+# RUNS has the ids of the runs of the bootstrap workflow that built the files, which the release's notes name.
+#
 # It runs with what a Mac and a GitHub runner have: bash 3.2, shasum and gh, which has to be logged in.
 
 set -euo pipefail
@@ -77,6 +79,7 @@ if [ "${1:-}" = --make-public ]; then
 fi
 
 [ $# = 3 ] || usage
+[[ ${RUNS:-} =~ ^[0-9]+(\ [0-9]+)*$ ]] || fail "RUNS has to name the runs that built the files: ${RUNS:-}"
 commit=$1 platform=$2 folder=$3
 [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "COMMIT has to be a whole commit id: $commit"
 [[ " $platforms " = *" $platform "* ]] || fail "unknown platform $platform; there are: $platforms"
@@ -109,13 +112,15 @@ while read -r digest name; do
   printf '  %-32s %12s bytes  %s\n' "$name" "$(wc -c < "$folder/$name" | tr -d ' ')" "$digest"
 done < "$work/SHA256SUMS"
 
+built_by=
+for run in $RUNS; do built_by+="${built_by:+ and }[$run](https://github.com/$repo/actions/runs/$run)"; done
 library=
 if [[ $platform == macos-* ]]; then
   read -r xcode build < "$(dirname "$0")/../bootstrap/xcode"
   library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`. AnTT and that library are built with Xcode $xcode ($build)."
 fi
 cat > "$work/notes" << END
-An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library It is built from this repository's commit $commit, and is not affiliated with or endorsed by Rattle's authors.
+An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library It is built from the sources of this repository's commit $commit, by the bootstrap workflow's $built_by, and is not affiliated with or endorsed by Rattle's authors.
 
 Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the credits and licences of the work by others in it. \`SHA256SUMS\` covers every file.
 

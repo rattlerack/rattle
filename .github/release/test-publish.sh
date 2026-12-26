@@ -9,7 +9,7 @@ script=$(cd "$(dirname "$0")" && pwd)/publish.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/releases"
-export RELEASES=$work/releases PATH=$work/bin:$PATH GITHUB_REPOSITORY=example/example
+export RELEASES=$work/releases PATH=$work/bin:$PATH GITHUB_REPOSITORY=example/example RUNS="12 34"
 
 cat > "$work/bin/gh" << 'END'
 #!/bin/bash
@@ -47,6 +47,7 @@ make=("$commit" linux-x86_64 "$work/files")
 
 fill
 refuses "COMMIT has to be a whole commit id" 0123456 linux-x86_64 "$work/files"
+RUNS= refuses "RUNS has to name the runs" "${make[@]}"
 refuses "unknown platform plan9" "$commit" plan9 "$work/files"
 rm "$work/files/NOTICE"
 refuses "$work/files has to hold just the files" "${make[@]}"
@@ -87,6 +88,7 @@ refuses "$work/files has to hold just the files" "$commit" macos-arm64 "$work/fi
 echo library > "$work/files/libantt-macos-arm64.dylib"
 passes "The draft $mac is complete" "$commit" macos-arm64 "$work/files"
 grep -q '  libantt-macos-arm64.dylib$' "$RELEASES/$mac/SHA256SUMS"
+grep -qF "[12](https://github.com/example/example/actions/runs/12) and [34](https://github.com/example/example/actions/runs/34)" "$RELEASES/$mac.notes"
 read -r xcode build < "$(dirname "$script")/../bootstrap/xcode"
 grep -qF "built with Xcode $xcode ($build)" "$RELEASES/$mac.notes"
 if grep -q Xcode "$RELEASES/$tag.notes"; then echo "the notes for Linux name an Xcode"; exit 1; fi
