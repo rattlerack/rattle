@@ -26,7 +26,7 @@ usage() { echo "usage: $0 compiler | antt | checked START FOLDER" >&2; exit 2; }
 case $1 in
   compiler) needs=800 ;;
   antt) needs=5000 ;;
-  checked) needs=6000 ;;
+  checked) needs=16000 ;;
   *) usage ;;
 esac
 part=$1
