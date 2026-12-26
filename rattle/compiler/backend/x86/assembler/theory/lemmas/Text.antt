@@ -6,7 +6,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌^◌
 from Rattle.assembler.specs.Encoding use InRange, IsI32, encode, sign_extended
 from Rattle.assembler.types use
-    Alu, Bits, Bits8, Imm, Imul, Jump, LeaWide, Load, Mov, MovAbs, Popcnt, Reg, Relative, Rorx, Rsp,
+    Alu, Bits, Bits8, Imm, Imul, Jump, LeaWide, Load, LoadAcquire, Mov, MovAbs, Popcnt, Reg, Relative, Rorx, Rsp,
     ShiftImm, SignExtend, Syscall, Ud2, ZeroExtend, instruction-Instruction as Instruction
 from Rattle.assembler_theory.specs.Lemmas.Encodes use encode-eq, number-lt, to_z-fits, xmm_number-lt
 from Rattle.assembler_theory.specs.Translation use to_inst
@@ -33,6 +33,7 @@ is_fit (Mov _ (Imm n)) fits = sign_extended-lt n fits
 is_fit (Relative Jump distance) fits = to_z-fits distance fits
 is_fit (Relative _ distance) fits = to_z-fits distance fits
 is_fit (Load _ Bits8 _) _ = tt
+is_fit (LoadAcquire _ Bits8 _) _ = tt
 is_fit (ZeroExtend _ Bits8) _ = tt
 is_fit (SignExtend _ Bits8) _ = tt
 is_fit (Bits Popcnt _ _) _ = tt

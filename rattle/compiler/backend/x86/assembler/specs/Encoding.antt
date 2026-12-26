@@ -9,11 +9,11 @@ from Rattle.assembler.specs.Instructions use
     Bits32, Bits64, Bits8, BitsOp, Call, CallIndirect, ClearHighHalves, Cmov, Cmp, Condition, Cqo,
     Div, Double, Equal, EqualWide, Float, FloatOp, FloatToFloat, FloatToInt, FromXmm, Greater,
     GreaterOrEqual, Idiv, Imm, Imul, Instruction, IntToFloat, Jump, JumpIf, JumpIndirect, Lea,
-    LeaWide, Less, LessOrEqual, Load, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov,
+    LeaWide, Less, LessOrEqual, Load, LoadAcquire, LoadAddress, LoadWide, Locked, LockedOp, Lzcnt, Mem, Mov,
     MovAbs, Mul, MulAdd, NoParity, NotEqual, Or, Parity, Pause, Popcnt, Precision, R10, R11, R12,
     R13, R14, R15, R8, R9, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Reg, Register, Relative, RelativeOp, Ret,
     Rorx, Rounding, Rsi, Rsp, Sar, Sbb, Set, Shift, ShiftImm, ShiftOp, Shl, Shr, SignExtend,
-    SignsWide, Single, Source, SpreadWide, Store, StoreWide, Sub, Syscall, TiesEven, ToXmm,
+    SignsWide, Single, Source, SpreadWide, Store, StoreRelease, StoreWide, Sub, Syscall, TiesEven, ToXmm,
     TowardNegative, TowardPositive, TowardZero, Tzcnt, Ucomis, Ud2, Width, Xmm, Xmm0, Xmm1, Xmm2,
     Xmm3, Xmm4, Xmm5, Xmm6, Xmm7, Xor, ZeroExtend
 from Rattle.base.specs.Text use Bytes
@@ -63,6 +63,8 @@ InRange (Lea _ a) = IsI32 a.offset
 InRange (LeaWide _ n) = n < 2 ^ 32
 InRange (Load _ _ a) = IsI32 a.offset
 InRange (Store _ a _) = IsI32 a.offset
+InRange (LoadAcquire _ _ a) = IsI32 a.offset
+InRange (StoreRelease _ a _) = IsI32 a.offset
 InRange (LoadWide a) = IsI32 a.offset
 InRange (EqualWide a) = IsI32 a.offset
 InRange (StoreWide a) = IsI32 a.offset
@@ -331,6 +333,8 @@ encode (Lea r a) = indirect 0x48 0x8D (number r) a
 encode (LeaWide r n) = lea_wide r n
 encode (Load r width a) = load r width a
 encode (Store width a r) = sized width 0x88 r a
+encode (LoadAcquire r width a) = load r width a
+encode (StoreRelease width a r) = sized width 0x88 r a
 encode (ZeroExtend r width) = zero_extension r width
 encode (SignExtend r width) = sign_extension r width
 encode (Alu op r (Reg from)) = direct 0x48 (alu_opcode op) (number r) (number from)
