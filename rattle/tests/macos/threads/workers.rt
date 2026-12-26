@@ -1,0 +1,16 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A library with a function that starts a thread, and one that doesn't.
+
+#![dialect(Rust)]
+
+use std::thread;
+
+pub fn doubled_elsewhere(number: u8) -> u16 {
+    thread::spawn(move || doubled(number)).join().unwrap()
+}
+
+pub fn doubled(number: u8) -> u16 {
+    2 * number as u16
+}
