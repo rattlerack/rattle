@@ -34,7 +34,8 @@ if [ -n "${THREADS:-}" ]; then
     name=$(basename "${file%.*}"); [ "$name" != main ] || name=$(basename "$(dirname "${file%/src/main.rt}/x")")
     folder=build/mac/one; rm -rf "$folder"; cp -r build/mac/std "$folder"
     if step "$compiler" "$folder" "$name" object --baseline --interface "$folder/core.interface" --codegen-interface "$folder/core.codegen-interface" \
-        --interface "$folder/std.interface" --codegen-interface "$folder/std.codegen-interface" "$file" &&
+        --interface "$folder/std.interface" --codegen-interface "$folder/std.codegen-interface" \
+        $([ "$name" != ending ] || echo "--interface $folder/access.interface --codegen-interface $folder/access.codegen-interface") "$file" &&
       link "$compiler" "$folder" "$name"; then
       cp "$folder/$name" "$output/threads/$name"
       if [ "$expected" = - ]; then : > "$output/threads/$name.expected"; else cp "$expected" "$output/threads/$name.expected"; fi

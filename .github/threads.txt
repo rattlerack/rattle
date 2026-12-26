@@ -24,3 +24,4 @@ tests/library/locks/shared_guards.rs tests/library/locks/shared_guards.stdout
 tests/library/locks/shown_locks.rs tests/library/locks/shown_locks.stdout
 tests/library/sync/src/main.rt -
 tests/library/threads/dialect/refused.rs tests/library/threads/dialect/refused.stdout
+tests/library/threads/dialect/ending.rt tests/library/threads/dialect/ending.stdout

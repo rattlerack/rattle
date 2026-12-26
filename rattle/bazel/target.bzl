@@ -6,9 +6,6 @@
 # Whether the compiler has an optimizer that writes code for it. The baseline generator writes code for every target.
 HAS_OPTIMIZER = True
 
-# Whether a verdict writes NAME.verdict.reach.json, which says what it doesn't cover that Linux's does.
-LISTS_REACH = False
-
 # What `//logic/system` imports, beyond the libraries that every target has.
 TARGETS_CALLS = {}
 

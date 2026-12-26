@@ -370,8 +370,8 @@ mod _ (linked : Linked) (chip : Chip) (follows : Follows chip) (given_linking : 
         answers_if WaitsForFrame
           λ _ _ _ waits. (λ _. already (inl waits.0), subst WillStop waits.1);
     reads_slot =
-        λ goal w base offset has_label from to s into place i loads code has_room is_free running
-            is_shared is_awaited rest.
+        λ goal w base offset has_label from to s into place code has_room is_free running is_shared
+            is_awaited rest.
           assume_valid λ valid.
             let it =
               entry_for goal w false ⊥ (λ never. absurd (cc only never)) absurd
@@ -383,7 +383,7 @@ mod _ (linked : Linked) (chip : Chip) (follows : Follows chip) (given_linking : 
               reachable_is_a_cache runtime.is_linked linking.IsConstant valid.is_reachable in
             let address = effective place s in
             SharedWords.run_read it (record { base = base; offset = offset; has_label = has_label })
-              from to address s w.tables loads code refl
+              into place from to address s w.tables code refl
               (elim is_shared.1 [ inl inside ↦ inr (omega only inside) | inr inside ↦ inl inside ],
                 is_shared.0)
               cache

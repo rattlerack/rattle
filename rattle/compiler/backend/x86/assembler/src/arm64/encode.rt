@@ -45,15 +45,6 @@ pub fn encode(out: &mut Vec<u8>, instruction: Instruction)
         }
         Load(r, width, from) => access(out, 0x3840_0000, width, number(r), from),
         Store(width, to, r) => access(out, 0x3800_0000, width, number(r), to),
-        // `LDAR` and `STLR`, which take no offset.
-        LoadAcquire(r, width, from) => {
-            address(out, from);
-            word(out, atomic_word(0x08DF_FC00, width, 0, number(r)));
-        }
-        StoreRelease(width, to, r) => {
-            address(out, to);
-            word(out, atomic_word(0x089F_FC00, width, 0, number(r)));
-        }
         ZeroExtend(r, width) => extension(out, 0xD340_0000, width, number(r)),
         SignExtend(r, width) => extension(out, 0x9340_0000, width, number(r)),
 
