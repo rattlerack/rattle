@@ -11,10 +11,10 @@ from Rattle.assembler.specs.Lemmas.Running use
     From, forget_flags, run_quietly, state_of, the_processor
 from Rattle.assembler.specs.Loaded use IsUserAddress
 from Rattle.assembler.specs.Machine use
-    CanExecute, Core, LoadsWord, MayGive, access_of, compute, destination, effective, execute,
-    in_order, load, plainly, set_register, stored
+    CanExecute, Core, MayGive, access_of, compute, destination, effective, execute, load,
+    set_register, stored
 from Rattle.assembler.types use
-    Bits64, Locked, Rax, instruction-Address as Address,
+    Bits64, Locked, Mem, Mov, Rax, instruction-Address as Address,
     instruction-Instruction as Instruction, instruction-LockedOp as LockedOp,
     instruction-Register as Physical
 from Rattle.tables.specs.Lemmas.Running.Matching use
@@ -191,10 +191,9 @@ mod _ (it : Entry) where
         omega only (same, inside, linked.is_placed.words_fit, linked.is_placed.cache_fits))
 
   pub run_read :
-      {i : Instruction} {into : Physical} {place : Address} (site : Site) (from to address : ℕ)
-      (s : Core) (tables : Tables)
-      → LoadsWord i into place
-      → Is i (placement_of site) from to
+      (site : Site) (into : Physical) (place : Address) (from to address : ℕ) (s : Core)
+      (tables : Tables)
+      → Is (Mov into (Mem place)) (placement_of site) from to
       → effective place s ≡ address
       → IsCacheWord it.caller address
       → IsCache it.caller.is_linked tables
@@ -207,19 +206,7 @@ mod _ (it : Entry) where
               to
               (set_register into word (record s { bytes = bytes })))
       → From it.goal (world_with it tables) from s
-  run_read site from to address s tables (plainly into place) code is_address inside cache rest =
-      let facts = is_a_word address (effective place s) is_address inside in
-      run_on_cache site _ from to s tables (reads (range (effective place s) 8)) code facts.0
-        (λ _. (tt, (refl, facts.1, facts.2), tt))
-        λ seen grown.
-          let now = (updates_grow it.caller.is_linked it.host.IsConstant cache grown).is_cache in
-          let goes =
-            rest seen _ (load 8 (effective place s) (refreshed seen s).bytes) grown
-              (keeps_the_rest seen s)
-              (ap (λ a. load 8 a (refreshed seen s).bytes) is_address
-                ∙ loads_shared it now _ (is_refreshed seen s) address inside) in
-          (seen, inl refl, λ _ _. (is_refreshed seen s, goes))
-  run_read site from to address s tables (in_order into place) code is_address inside cache rest =
+  run_read site into place from to address s tables code is_address inside cache rest =
       let facts = is_a_word address (effective place s) is_address inside in
       run_on_cache site _ from to s tables (reads (range (effective place s) 8)) code facts.0
         (λ _. (tt, (refl, facts.1, facts.2), tt))
@@ -234,10 +221,9 @@ mod _ (it : Entry) where
 
   -- The same, where the proof may name a table as it reads.
   pub run_naming_read :
-      {i : Instruction} {into : Physical} {place : Address} (site : Site) (from to address : ℕ)
-      (s : Core) (tables : Tables) (Then : Postcondition)
-      → LoadsWord i into place
-      → Is i (placement_of site) from to
+      (site : Site) (into : Physical) (place : Address) (from to address : ℕ) (s : Core)
+      (tables : Tables) (Then : Postcondition)
+      → Is (Mov into (Mem place)) (placement_of site) from to
       → effective place s ≡ address
       → IsCache it.caller.is_linked tables
       → Reads it.caller (with_tables (activation it) tables) address Then
@@ -251,27 +237,7 @@ mod _ (it : Entry) where
               to
               (set_register into word (record s { bytes = bytes })))
       → From it.goal (world_with it tables) from s
-  run_naming_read site from to address s tables Then (plainly into place) code is_address cache read
-        rest =
-      let facts = is_a_word address (effective place s) is_address read.is_inside in
-      run_on_cache site _ from to s tables (reads (range (effective place s) 8)) code facts.0
-        (λ _. (tt, (refl, facts.1, facts.2), tt))
-        λ seen grown.
-          let grows = updates_grow it.caller.is_linked it.host.IsConstant cache grown in
-          let (after, update, same, holds) = read.goes_on seen grows in
-          let is_word =
-            ap (λ a. load 8 a (refreshed seen s).bytes) is_address
-            ∙ loads_shared it grows.is_cache _ (is_refreshed seen s) address read.is_inside in
-          (after, inr update,
-            λ _ _.
-              (λ other shared.
-                  is_refreshed seen s other shared
-                  ∙ ap (λ word. word / 256 ^ (other % 8) % 256) (sym (same (word_around other))),
-                rest after _ (load 8 (effective place s) (refreshed seen s).bytes) _
-                  (then_update grown purpose refl update) (keeps_the_rest seen s)
-                  (is_word, word_of_fits it.caller.is_linked grows.is_cache address) holds))
-  run_naming_read site from to address s tables Then (in_order into place) code is_address cache read
-        rest =
+  run_naming_read site into place from to address s tables Then code is_address cache read rest =
       let facts = is_a_word address (effective place s) is_address read.is_inside in
       run_on_cache site _ from to s tables (reads (range (effective place s) 8)) code facts.0
         (λ _. (tt, (refl, facts.1, facts.2), tt))

@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
--- Modified by RattleRack contributors, 2026.
+
 -- The code that `src/intrinsic.rt` emits, and the arms of `src/statement/assign.rt` that
 -- take an address.
 
@@ -16,9 +16,9 @@ from Rattle.assembler.specs.Machine use bit
 from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use word_register
 from Rattle.x64_refinement.specs.Instructions use
-    Add, Alu, And, Below, Bits8, Cmov, Cmp, Imm, Imul, JumpIf, Less, LoadAcquire,
-    LoadAddress, Locked, LockedOp, Mov, NotEqual, Pause, R14, R8, Rax, Rcx, Rdi, Rdx, Reg, Register,
-    Rsi, StoreRelease, Sub, Width
+    Add, Alu, And, Below, Bits8, Cmov, Cmp, Imm, Imul, JumpIf, Less, Load, LoadAddress, Locked,
+    LockedOp, Mov, NotEqual, Pause, R14, R8, Rax, Rcx, Rdi, Rdx, Reg, Register, Rsi, Store, Sub,
+    Width
 from Rattle.x64_refinement.specs.Internal.Codegen use
     CallRuntime, Extend, IsScalar, LoadScalar, LoadWord, Never, StoreWord, as_scalar, has_sign,
     scalar_width, small
@@ -83,9 +83,9 @@ mod _ (plan : Plan) where
   Operate Intrinsic.distance _ = Is (Mov Rax (Reg Rdi)) ▹ Is (Alu Sub Rax (Reg Rsi))
   Operate Intrinsic.prefetch _ = Nothing
   Operate Intrinsic.spin_loop _ = Is Pause
-  Operate (Intrinsic.atomic_load _ ty) _ = AtWidth ty λ w. Is (LoadAcquire Rax w (above Rdi 0))
+  Operate (Intrinsic.atomic_load _ ty) _ = AtWidth ty λ w. Is (Load Rax w (above Rdi 0))
   Operate (Intrinsic.atomic_store acquire_release ty) _ =
-      AtWidth ty λ w. Is (StoreRelease w (above Rdi 0) Rsi)
+      AtWidth ty λ w. Is (Store w (above Rdi 0) Rsi)
   Operate (Intrinsic.atomic_store seq_cst ty) _ = AtWidth ty λ w. LockedUpdate LockedOp.Swap w Rax
   Operate (Intrinsic.swap _ ty) _ = AtWidth ty λ w. LockedUpdate LockedOp.Swap w Rax
   Operate (Intrinsic.fetch (Mir.add Mir.wrapping) _ ty) _ =
@@ -149,7 +149,7 @@ mod _ (plan : Plan) where
   abbrev pub RetryLoop : BinaryOp → Scalar → (pointer value : Operand) → Fragment
   RetryLoop operator kind pointer value = WithLabel λ retry.
       LoadScalar plan Rdi pointer
-      ▹ Is (LoadAcquire Rax (scalar_width kind) (above Rdi 0))
+      ▹ Is (Load Rax (scalar_width kind) (above Rdi 0))
       ▹ Binds retry
       ▹ PrepareTry operator kind pointer value
       ▹ Is (Locked LockedOp.CompareSwap (scalar_width kind) (above Rdi 0) Rdx)

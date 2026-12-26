@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-// Modified by RattleRack contributors, 2026.
+
 //! Turns an instruction into bytes, as `specs/Encoding.antt` defines.
 
 ghost { use Rattle.assembler.specs.Encoding as spec };
@@ -28,8 +28,8 @@ pub fn encode(out: &mut Vec<u8>, instruction: Instruction)
         MovAbs(r, n) => constant(out, r, n),
         Lea(r, address) => indirect(out, REX_W, 0x8D, number(r), address),
         LeaWide(r, n) => lea_wide(out, r, n),
-        Load(r, width, from) | LoadAcquire(r, width, from) => load(out, r, width, from),
-        Store(width, to, r) | StoreRelease(width, to, r) => sized(out, width, 0x88, r, to),
+        Load(r, width, from) => load(out, r, width, from),
+        Store(width, to, r) => sized(out, width, 0x88, r, to),
         ZeroExtend(r, width) => zero_extend(out, r, width),
         SignExtend(r, width) => sign_extend(out, r, width),
 

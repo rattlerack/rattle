@@ -60,6 +60,50 @@ fn cells(rounds: u64) -> u64 {
     torn
 }
 
+/// A word on a cache line of its own, apart from the word of its cell that says that it is there.
+#[repr(align(128))]
+struct Far(u64);
+
+/// The same cells again and again. The reader held each value's line last, so the writer's value is slower to get there
+/// than the mark that it writes next. An older value is one of an earlier round.
+fn again(rounds: u64) -> u64 {
+    let mut cells: Vec<OnceLock<Far>> = (0..MARKS).map(|_| OnceLock::new()).collect();
+    let mut stale = 0;
+    for round in 1..=rounds {
+        let started = AtomicU64::new(0);
+        let started = &started;
+        let shared = cells.as_slice();
+        stale += thread::scope(|scope| {
+            scope.spawn(move || {
+                while started.load(Ordering::SeqCst) == 0 {}
+                for step in 0..MARKS {
+                    let _ = shared[step * 29 % MARKS].set(Far(round));
+                }
+            });
+            started.store(1, Ordering::SeqCst);
+            let mut stale = 0;
+            loop {
+                let mut found = 0;
+                for step in 0..MARKS {
+                    if let Some(value) = shared[step * 29 % MARKS].get() {
+                        found += 1;
+                        if value.0 != round {
+                            stale += 1;
+                        }
+                    }
+                }
+                if found == MARKS {
+                    return stale;
+                }
+            }
+        });
+        for cell in cells.iter_mut() {
+            cell.take();
+        }
+    }
+    stale
+}
+
 /// A cell that is set once is the mark for data that lies elsewhere. The reader has old data at hand, from its look before
 /// the start, and reads mark and data one after the other without waiting for either.
 fn marks(rounds: u64) -> u64 {
@@ -169,7 +213,7 @@ fn boxes(rounds: u64) -> u64 {
 
 fn main() -> ExitCode {
     let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(200);
-    let (marks, cells, locks, boxes) = (marks(rounds), cells(rounds), locks(rounds), boxes(rounds));
-    println!("handing: {marks} times data older than its mark. Wrong values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
-    if marks + cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    let (again, marks, cells, locks, boxes) = (again(rounds), marks(rounds), cells(rounds), locks(rounds), boxes(rounds));
+    println!("handing: {again} old values in cells, {marks} times data older than its mark. Wrong values: {cells} from cells, {locks} behind locks, {boxes} in boxes");
+    if again + marks + cells + locks + boxes == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

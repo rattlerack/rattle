@@ -8,12 +8,11 @@ from Rattle.assembler.specs.Assembler use Fragment, Is, Placement
 from Rattle.assembler.specs.Lemmas.Running use
     AreWords, IsValidWorld, assume_valid, set_register-same, set_register-twice
 from Rattle.assembler.specs.Loaded use Linked
-from Rattle.assembler.specs.Machine use
-    Core, LoadsWord, effective, in_order, load, plainly, set_register
+from Rattle.assembler.specs.Machine use Core, effective, load, set_register
 from Rattle.object.types use symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use
     HasDescriptor, Passing, by_address, in_word, word_passing
-from Rattle.x64_refinement.specs.Instructions use Address, Instruction, Mem, Mov, Rbp, Register
+from Rattle.x64_refinement.specs.Instructions use Address, Mem, Mov, Rbp, Register
 from Rattle.x64_refinement.specs.Internal.Codegen use
     InSlot, LoadSlot, LoadTable, home_in, info_in, size_in
 from Rattle.x64_refinement.specs.Internal.Frame use
@@ -462,22 +461,6 @@ pub run_load_known :
     → At aim tree h to (set_register r n s)
     → At aim tree h from s
 run_load_known s {r} _ code it rest =
-    go code tt it.can_read refl
-      (at_core (ap (λ word. set_register r word s) (sym it.has_word)) rest)
-
--- The same for either way to load a word.
-pub run_load_word :
-    {at : Placement} {this : Activation at.image} {aim : Aim this} {tree : Computation} {h : Heap}
-    {from to : ℕ} (s : Core) {i : Instruction} {r : Register} {address : Address} (n : ℕ)
-    → LoadsWord i r address
-    → Is i at from to
-    → ReadsAs this h s address n
-    → At aim tree h to (set_register r n s)
-    → At aim tree h from s
-run_load_word s _ (plainly r _) code it rest =
-    go code tt it.can_read refl
-      (at_core (ap (λ word. set_register r word s) (sym it.has_word)) rest)
-run_load_word s _ (in_order r _) code it rest =
     go code tt it.can_read refl
       (at_core (ap (λ word. set_register r word s) (sym it.has_word)) rest)
 
