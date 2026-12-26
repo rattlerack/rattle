@@ -315,8 +315,10 @@ jobs:
             install build/stage1/bootstrap ../../new/bootstrap
             date -u
             # As the bootstrap's stage 2 does.
-            mkdir -p build/stage2
-            compile_with_prover "$PWD/../../new/bootstrap" build/stage2
+            if [[ " $PROGRAMS " = *" compiler/cli/rattle "* ]]; then
+              mkdir -p build/stage2
+              compile_with_prover "$PWD/../../new/bootstrap" build/stage2
+            fi
             date -u
             ../.github/mac.sh "$PWD/../../new/bootstrap" "$PWD/../../mac" $PROGRAMS
           } 2>&1 | tee ../../tests.log
@@ -332,6 +334,25 @@ jobs:
         with:
           name: new-bootstrap
           path: new
+
+  # Runs those programs on a Mac, many times over.
+  mac-order:
+    needs: mac
+    if: ${{ contains(inputs.mac, 'tests/macos/order/') }}
+    runs-on: ${{ inputs.native_runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: log-mac
+          path: got
+      - run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu
+          cd got/mac; chmod +x tests-macos-order-*
+          for i in 1 2 3; do ./tests-macos-order-passing 200000 || true; done
+          bad=0
+          for i in $(seq 300); do ./tests-macos-order-tables > one 2>&1 || { bad=$((bad + 1)); [ $bad -gt 5 ] || { echo "status $?"; cat one; }; }; done
+          echo "tables: $bad of 300 runs failed"
 
   mac-antt:
     if: ${{ inputs.mac_from != '' && inputs.mac_runner != 'cross' }}

@@ -1,0 +1,56 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! One thread writes data and then marks it as ready. The other reads the mark and then the data, which must be as new.
+//! `passing ROUNDS` prints how often it was older, and fails if it ever was.
+
+#![dialect(Rust)]
+
+use std::env;
+use std::lang::rust::native::thread;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A mark and its data are this many words apart, and so is the next pair, so that no two share a cache line.
+const APART: usize = 32;
+const PAIRS: usize = 64;
+
+fn main() -> ExitCode {
+    let rounds: u64 = env::args().nth(1).and_then(|it| it.parse().ok()).unwrap_or(1000);
+    let words: Vec<AtomicU64> = (0..2 * APART * PAIRS).map(|_| AtomicU64::new(0)).collect();
+    let words = words.as_slice();
+
+    let (stale, reads) = thread::scope(|scope| {
+        scope.spawn(move || {
+            for round in 1..=rounds {
+                for step in 0..PAIRS {
+                    let at = 2 * APART * (step * 29 % PAIRS);
+                    words[at].store(round, Ordering::Relaxed);
+                    words[at + APART].store(round, Ordering::Release);
+                }
+            }
+        });
+        let reader = scope.spawn(move || {
+            let (mut stale, mut reads) = (0u64, 0u64);
+            loop {
+                let mut last = rounds;
+                for step in 0..PAIRS {
+                    let at = 2 * APART * (step * 13 % PAIRS);
+                    let mark = words[at + APART].load(Ordering::Acquire);
+                    let data = words[at].load(Ordering::Relaxed);
+                    if data < mark {
+                        stale += 1;
+                    }
+                    reads += 1;
+                    last = last.min(mark);
+                }
+                if last == rounds {
+                    return (stale, reads);
+                }
+            }
+        });
+        reader.join()
+    });
+    println!("passing: {stale} of {reads} reads were too old");
+    if stale == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
