@@ -1,6 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Written by generate.sh.
 
 from Prim.Native.Nat use ℕ
@@ -119,6 +119,8 @@ pub data instruction-Instruction : Type 0 where
   LeaWide : instruction-Register → ℕ → instruction-Instruction
   Load : instruction-Register → instruction-Width → instruction-Address → instruction-Instruction
   Store : instruction-Width → instruction-Address → instruction-Register → instruction-Instruction
+  LoadAcquire : instruction-Register → instruction-Width → instruction-Address → instruction-Instruction
+  StoreRelease : instruction-Width → instruction-Address → instruction-Register → instruction-Instruction
   ZeroExtend : instruction-Register → instruction-Width → instruction-Instruction
   SignExtend : instruction-Register → instruction-Width → instruction-Instruction
   Alu : instruction-AluOp → instruction-Register → instruction-Source → instruction-Instruction

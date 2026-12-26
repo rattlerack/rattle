@@ -1,15 +1,15 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
-
+-- Modified by RattleRack contributors, 2026.
 -- Machine code, as a tree of pieces. Each node has its size, which `is_valid` checks.
 
 from Prim.Native.Nat use Ordering, compare, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌
 from Rattle.assembler.specs.Encoding use alu_code, condition_code, encode
 from Rattle.assembler.specs.Instructions use
     Adc, Add, Address, Alu, AluOp, And, Bits16, Bits32, Bits64, Bits8, Cmp, Condition, EqualWide,
-    Imm, Imul, Instruction, Jump, JumpIf, Lea, LeaWide, Load, LoadWide, Locked, Mem, Mov, MovAbs,
-    Or, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Reg, Register, Relative, Rorx, Rsi, Rsp, Sbb, Set, ShiftImm,
-    Source, Store, StoreWide, Sub, Xor, ZeroExtend
+    Imm, Imul, Instruction, Jump, JumpIf, Lea, LeaWide, Load, LoadAcquire, LoadWide, Locked, Mem,
+    Mov, MovAbs, Or, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Reg, Register, Relative, Rorx, Rsi, Rsp, Sbb,
+    Set, ShiftImm, Source, Store, StoreRelease, StoreWide, Sub, Xor, ZeroExtend
 from Rattle.object.specs.Code use little_endian
 from RattleIntegers.Integer use negative, negsuc, pos, ℤ
 from RattleLanguage.Options use all
@@ -127,6 +127,8 @@ fits (Lea _ address) = is_i32 address.offset
 fits (LeaWide _ n) = ltb n (2 ^ 32)
 fits (Load _ _ address) = is_i32 address.offset
 fits (Store _ address _) = is_i32 address.offset
+fits (LoadAcquire _ _ address) = is_i32 address.offset
+fits (StoreRelease _ address _) = is_i32 address.offset
 fits (Alu _ _ from) = source_fits from
 fits (Imul _ from) = source_fits from
 fits (ShiftImm _ _ count) = ltb count 256

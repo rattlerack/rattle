@@ -57,6 +57,10 @@ on:
         description: The run whose artifact start-macos-arm64 the demo on a Mac takes, or nothing
       demo_built:
         description: The run with its antt-macos-arm64 and checked-macos-arm64
+      check_bootstrap:
+        description: Whether to check what only a bootstrap from nothing uses, with built_run's antt
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,6 +71,31 @@ defaults:
     shell: bash
 
 jobs:
+  check-bootstrap:
+    if: ${{ inputs.check_bootstrap }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Check the generated copies
+        run: time src/rattle/reference/mounts/generate.sh --check
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-from
+          path: built
+          run-id: ${{ inputs.built_run }}
+          github-token: ${{ github.token }}
+      - name: Check the reference, the backend and its proof
+        working-directory: src/rattle
+        run: |
+          chmod +x ../../built/antt
+          mkdir -p build/cargo/release && install ../../built/antt build/cargo/release/antt
+          export ANTT_CACHE_DIR=$RUNNER_TEMP/antt PATH=$PWD/build/cargo/release:$PATH
+          sudo apt-get install --yes --no-install-recommends time > /dev/null
+          /usr/bin/time -v bash -x reference/check.sh 2>&1 | while IFS= read -r l; do printf '%(%H:%M:%S)T %s\n' -1 "$l"; done | tee check.log | grep -vE ': (note|warning):' | tail -n 200 | cut -c1-600
+
   prove:
     if: ${{ inputs.tests != '[]' }}
     strategy:
