@@ -32,7 +32,13 @@ published compiler. The `release` workflow
 puts one platform's assets of such a run into a draft. Each job that made or tested one of the assets has to have passed. The run
 may be of another commit, if its sources are the same. What Linux made may also be of sources that differ in the files
 that [`only-on-macos`](bootstrap/only-on-macos) lists, which only the jobs on a Mac read. For macOS the run is one with
-`macos`, or one with `macos_from`, which went on from an earlier run. A release's notes name the runs. `.github/release/publish.sh --make-public TAG` makes a draft public, after checking that
+`macos`, or one with `macos_from`, which went on from an earlier run. A release's notes name the runs.
+
+For macOS a file in [`from-earlier-runs`](release/from-earlier-runs), named after the run, can take what was built on a Mac from
+earlier runs of other sources. It lists every file that differs, with why that changes nothing, and
+[`gather.sh`](release/gather.sh) says what else has to hold. The release's notes then name each of those runs with its commit.
+
+`.github/release/publish.sh --make-public TAG` makes a draft public, after checking that
 it is complete.
 
 The compiler and AnTT are the same bytes whatever folder they are built in, which the `bootstrap` workflow checks.

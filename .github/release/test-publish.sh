@@ -5,9 +5,13 @@
 # Tests publish.sh with a stand-in for `gh`, whose releases are folders. It touches no real release.
 
 set -euo pipefail
-script=$(cd "$(dirname "$0")" && pwd)/publish.sh
+here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+mkdir -p "$work"/.github/{bootstrap,release/from-earlier-runs}
+cp "$here/../bootstrap/xcode" "$work/.github/bootstrap"
+cp "$here/publish.sh" "$work/.github/release"
+script=$work/.github/release/publish.sh
 mkdir -p "$work/bin" "$work/releases"
 export RELEASES=$work/releases PATH=$work/bin:$PATH GITHUB_REPOSITORY=example/example RUNS="12 34"
 
@@ -93,4 +97,27 @@ read -r xcode build < "$(dirname "$script")/../bootstrap/xcode"
 grep -qF "built with Xcode $xcode ($build)" "$RELEASES/$mac.notes"
 if grep -q Xcode "$RELEASES/$tag.notes"; then echo "the notes for Linux name an Xcode"; exit 1; fi
 passes "$mac is public" --make-public "$mac"
+
+# Its notes name the earlier runs that its files are from, and why they do. Those for Linux don't.
+rm -r "$RELEASES"/*
+one=1111111111111111111111111111111111111111 two=2222222222222222222222222222222222222222
+cat > "$work/.github/release/from-earlier-runs/12" << END
+# A comment.
+run 34 $one antt-on-macos library-on-macos
+differs rattle/a A reason.
+run 56 $two compiler-on-macos order-on-macos
+says Why this is right.
+END
+make=("$commit" macos-arm64 "$work/files")
+for runs in 12 "12 34" "12 56 34"; do RUNS=$runs refuses "RUNS names other runs than" "${make[@]}"; done
+RUNS="12 34 56" passes "The draft $mac is complete" "${make[@]}"
+url=https://github.com/example/example/actions/runs
+for words in "for the sources of this repository's commit $commit. The bootstrap workflow's [12]($url/12) built those" \
+  "[34]($url/34), of commit $one (AnTT and its library, the recorded proof results); [56]($url/56), of commit $two (the compiler, the test of the order of memory between threads)." \
+  " Why this is right. This release is not affiliated"; do
+  grep -qF -- "$words" "$RELEASES/$mac.notes" || { echo "the notes lack: $words"; cat "$RELEASES/$mac.notes"; exit 1; }
+done
+fill
+RUNS=12 passes "The draft $tag is complete" "$commit" linux-x86_64 "$work/files"
+grep -qF "built from the sources of this repository's commit $commit, by the bootstrap workflow's [12]($url/12), and is not affiliated" "$RELEASES/$tag.notes"
 echo "publish.sh: all tests pass"

@@ -27,7 +27,7 @@ esac
 END
 chmod +x "$work/bin/gh"
 
-# The commits: `earlier` has the released sources, `script` another macos.sh, and `other` another source.
+# The commits: `earlier_commit` has the released sources, `script_commit` another macos.sh, and `other` another source.
 git init -q "$work/repository"
 cd "$work/repository"
 mkdir -p .github/{bootstrap,release} antt rattle/bootstrap x86-model
@@ -40,7 +40,7 @@ other=$(commit other)
 echo 2 > rattle/b
 script_commit=$(commit script)
 echo 2 > rattle/bootstrap/macos.sh
-earlier=$(commit earlier)
+earlier_commit=$(commit earlier)
 echo released > README
 released=$(commit released)
 
@@ -68,7 +68,7 @@ job() {
   mv "$work/jobs" "$RUNS/$1/jobs"
 }
 usual() {
-  about 1 "bootstrap $earlier"
+  about 1 "bootstrap $earlier_commit"
   about 2 "bootstrap $released"
   printf '%s=success\n' first built compare library formatter compiler-for-macos \
     formatter-for-macos antt-on-macos compiler-on-macos library-on-macos order-on-macos > "$RUNS/1/jobs"
@@ -151,4 +151,125 @@ refuses 2 macos-arm64 "run 2 built other sources"
 about 2 "release $released"
 refuses 2 macos-arm64 "run 2 is no run of the bootstrap workflow"
 refuses 1x linux-x86_64 "1x is no run's id"
+
+# With a file for run 5, the files from a Mac are those of runs 3 and 4, of other sources.
+cd "$work/repository"
+earlier=$PWD/.github/release/from-earlier-runs/5
+mkdir "${earlier%/*}"
+from_earlier() {
+  local run file name
+  rm -rf "$RUNS"/[345]
+  for run in 3 4 5; do
+    put $run start-macos-arm64 rattle antt.shims
+    put $run checked checked.tar.gz
+    put $run antt-macos-arm64 antt libantt.dylib
+    put $run rattle-macos-arm64 rattle
+    put $run checked-macos-arm64 checked.tar.gz
+    put $run formatter-macos-arm64 rattle-format
+    put $run macos-from
+    echo $run > "$RUNS/$run/macos-from/run"
+    for file in start-macos-arm64/{rattle,antt.shims} checked/checked.tar.gz antt-macos-arm64/{antt,libantt.dylib} rattle-macos-arm64/rattle; do
+      echo same > "$RUNS/$run/$file"
+    done
+    printf '%s=success\n' library compiler-for-macos formatter-for-macos antt-on-macos compiler-on-macos library-on-macos order-on-macos > "$RUNS/$run/jobs"
+  done
+  about 3 "bootstrap $script_commit"
+  about 4 "bootstrap $other"
+  about 5 "bootstrap $earlier_commit"
+  # Run 5 has nothing from a Mac.
+  rm -r "$RUNS"/5/{antt,rattle,checked}-macos-arm64 "$RUNS/5/macos-from"
+  for name in antt compiler library order; do job 5 $name-on-macos; done
+  cat > "$earlier" << END
+# A comment.
+run 3 $script_commit antt-on-macos library-on-macos
+differs rattle/bootstrap/macos.sh A script.
+
+run 4 $other compiler-on-macos order-on-macos
+differs rattle/bootstrap/macos.sh A script.
+differs rattle/b Another reason.
+says Why this is right.
+END
+}
+# change OLD NEW: in the file for run 5
+change() { OLD=$1 NEW=$2 perl -0pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/ or die' "$earlier"; }
+from_earlier
+gives 5 macos-arm64 "5 3 4"
+[ "$(ls "$work/files" | wc -l | tr -d ' ')" = 5 ]
+holds checked-macos-arm64.tar.gz "checked.tar.gz of checked-macos-arm64, run 3"
+holds rattle-format-macos-arm64 "rattle-format of formatter-macos-arm64, run 5"
+
+# Without that file, or for another run, nothing is less strict.
+mv "$earlier" "${earlier%5}6"
+refuses 5 macos-arm64 "the job antt-on-macos of run 5 is missing"
+rm "${earlier%5}6"
+from_earlier
+refuses 3 macos-arm64 "run 3 built other sources"
+
+# (a) Just the listed files differ, each with its reason, and the run itself is of these very sources.
+change "differs rattle/b Another reason." ""
+refuses 5 macos-arm64 "run 4 built other sources"
+from_earlier
+change "says" "differs antt/a No difference.
+says"
+refuses 5 macos-arm64 "run 4 built other sources"
+from_earlier
+change " Another reason." ""
+refuses 5 macos-arm64 "$earlier doesn't say why rattle/b makes no difference"
+from_earlier
+about 5 "bootstrap $script_commit"
+refuses 5 macos-arm64 "run 5 built other sources"
+from_earlier
+change "run 4 $other" "run 4 $script_commit"
+refuses 5 macos-arm64 "run 4 isn't one of the bootstrap workflow at commit $script_commit"
+
+# (b) The compiler is the one that the run made for macOS, and so is what the earlier runs started from.
+from_earlier
+echo other > "$RUNS/4/rattle-macos-arm64/rattle"
+refuses 5 macos-arm64 "the compiler of run 4 isn't the one that run 5 made for macOS"
+for run in 3 4; do
+  for file in rattle antt.shims; do
+    from_earlier
+    echo other > "$RUNS/$run/start-macos-arm64/$file"
+    refuses 5 macos-arm64 "start-macos-arm64 of run $run isn't that of run 5"
+  done
+  from_earlier
+  echo 1 > "$RUNS/$run/macos-from/run"
+  refuses 5 macos-arm64 "run $run went on from another run"
+done
+
+# (c) The earlier runs have the same AnTT.
+for file in antt libantt.dylib; do
+  from_earlier
+  echo other > "$RUNS/4/antt-macos-arm64/$file"
+  refuses 5 macos-arm64 "antt-macos-arm64 of run 4 isn't that of run 3"
+done
+
+# (d) The proof results for Linux are the same.
+from_earlier
+echo other > "$RUNS/5/checked/checked.tar.gz"
+refuses 5 macos-arm64 "checked of run 3 isn't that of run 5"
+
+# Every job that counts has passed, and each of the four on a Mac counts from one run.
+for job in "5 library" "5 compiler-for-macos" "5 formatter-for-macos" "3 library" "3 antt-on-macos" "3 library-on-macos" \
+  "4 antt-on-macos" "4 compiler-on-macos" "4 order-on-macos" "4 compiler-for-macos"; do
+  for result in failure ""; do
+    from_earlier
+    job $job "$result"
+    refuses 5 macos-arm64 "the job ${job#* } of run ${job% *} is missing or hasn't passed"
+  done
+done
+from_earlier
+job 4 library-on-macos failure
+gives 5 macos-arm64 "5 3 4"
+for part in " order-on-macos" " compiler-on-macos"; do
+  from_earlier
+  change "$part" ""
+  refuses 5 macos-arm64 "$earlier has to name each of these once"
+done
+from_earlier
+change " order-on-macos" " order-on-macos library-on-macos"
+refuses 5 macos-arm64 "$earlier has to name each of these once"
+from_earlier
+change "says Why this is right." ""
+refuses 5 macos-arm64 "$earlier has nothing for the release's notes"
 echo "gather.sh: all tests pass"

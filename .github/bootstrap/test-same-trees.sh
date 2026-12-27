@@ -69,6 +69,25 @@ from_base "the listed file is gone"
 git rm -q rattle/bootstrap/macos.sh; commit gone > /dev/null
 refuses "only-on-macos names rattle/bootstrap/macos.sh, which isn't a file of both commits" "$base" but-for-macos
 
+# With a list, just the listed files differ: no other, and none that is the same.
+from_base "a list"
+echo 2 > rattle/b; echo 1 > x86-model/new; git rm -q antt/a; mkdir -p antt; echo 1 > antt/z; chmod +x rattle/bootstrap/macos.sh; commit several > /dev/null
+list() { printf '%s\n' "$@" > "$work/.git/list"; }
+all=(x86-model/new antt/a antt/z rattle/b rattle/bootstrap/macos.sh)
+list "${all[@]}"
+same "$base" but-for "$work/.git/list"
+refuses "commit $base has other sources" "$base" but-for-macos
+for left_out in 0 1 2 3 4; do
+  some=("${all[@]}")
+  unset "some[$left_out]"
+  list "${some[@]}"
+  refuses "commit $base differs in other files than those listed" "$base" but-for "$work/.git/list"
+done
+for listed in x86-model/c rattle/bootstrap other rattle/no; do
+  list "${all[@]}" $listed
+  refuses "commit $base differs in other files than those listed" "$base" but-for "$work/.git/list"
+done
+
 from_base "a commit that isn't there"
 refuses "this checkout lacks commit" 1234567890123456789012345678901234567890 but-for-macos
 echo "same-trees.sh: all tests pass"

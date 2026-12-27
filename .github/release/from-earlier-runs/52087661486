@@ -1,0 +1,28 @@
+# What the release for macOS takes from earlier runs. gather.sh says how this is read, and checks it.
+
+run 52046706129 65dd9077348859d2cb4bf23dc05a260a356cb65a antt-on-macos library-on-macos
+differs rattle/bazel/checked.bzl Adds an option for the steps of other crates. The library's own are recorded as before.
+differs rattle/bazel/checked.sh Adds the same option, which these builds don't use.
+differs rattle/bazel/rules.bzl Lets a library leave out its tests. None of the crates that are built or proved here does.
+differs rattle/docs/REFERENCE.md A document.
+differs rattle/docs/THREAT_MODEL_DETAILS.md A document.
+differs rattle/library/std/macos/src/third_party/llvm_libc/LICENSE.TXT A copy of a licence, with the bytes of the file whose place it takes in a build for macOS.
+differs rattle/tests/config/checked.sh A test that no job on a Mac runs.
+differs rattle/tests/rules/defs.bzl A rule for tests that no job on a Mac runs.
+differs rattle/tests/runner/README.md A document.
+differs rattle/tests/runner/checked/BUILD.bazel Tests that no job on a Mac runs.
+
+run 51939273881 47189b25da90ed5d691b5ff166bef12ea7476024 compiler-on-macos order-on-macos
+differs rattle/bazel/checked.bzl Adds an option for the steps of other crates. The library's own are recorded as before.
+differs rattle/bazel/checked.sh Adds the same option, which these builds don't use.
+differs rattle/bazel/rules.bzl Lets a library leave out its tests. None of the crates that are built or proved here does.
+differs rattle/bootstrap/macos.sh Copies two more files, which only Bazel reads. The compiler's build doesn't use Bazel.
+differs rattle/docs/REFERENCE.md A document.
+differs rattle/docs/THREAT_MODEL_DETAILS.md A document.
+differs rattle/library/std/macos/src/third_party/llvm_libc/LICENSE.TXT A copy of a licence, with the bytes of the file whose place it takes in a build for macOS.
+differs rattle/tests/config/checked.sh A test that no job on a Mac runs.
+differs rattle/tests/rules/defs.bzl A rule for tests that no job on a Mac runs.
+differs rattle/tests/runner/README.md A document.
+differs rattle/tests/runner/checked/BUILD.bazel Tests that no job on a Mac runs.
+
+says Between those commits and this one, only build rules, a script, documents, tests and a copy of a licence differ, and none of them changes these files. This commit's own run made the compiler for macOS again, and the recorded proof results for Linux, and both have the same bytes as before.

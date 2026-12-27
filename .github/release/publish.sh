@@ -13,7 +13,8 @@
 # Nothing published is ever changed. For a tag that has a public release, it only says whether that holds the
 # same files, and fails if it doesn't. A draft that an earlier run left is refused too.
 #
-# RUNS has the ids of the runs of the bootstrap workflow that built the files, which the release's notes name.
+# RUNS has the ids of the runs of the bootstrap workflow that built the files, which the release's notes name. If the first
+# has a file in `from-earlier-runs`, which gather.sh describes, the others are the runs that this names.
 #
 # It runs with what a Mac and a GitHub runner have: bash 3.2, shasum and gh, which has to be logged in.
 
@@ -114,13 +115,40 @@ done < "$work/SHA256SUMS"
 
 built_by=
 for run in $RUNS; do built_by+="${built_by:+ and }[$run](https://github.com/$repo/actions/runs/$run)"; done
+origin="It is built from the sources of this repository's commit $commit, by the bootstrap workflow's $built_by, and"
+earlier=$(dirname "$0")/from-earlier-runs/${RUNS%% *}
+if [[ $platform == macos-* && -e $earlier ]]; then
+  made= named=${RUNS%% *} says=
+  while read -r word id of jobs; do
+    case $word in
+      run)
+        what=
+        for job in $jobs; do
+          case $job in
+            antt-on-macos) part="AnTT and its library" ;;
+            compiler-on-macos) part="the compiler" ;;
+            library-on-macos) part="the recorded proof results" ;;
+            order-on-macos) part="the test of the order of memory between threads" ;;
+            *) fail "$earlier: unknown job $job" ;;
+          esac
+          what+="${what:+, }$part"
+        done
+        named+=" $id"
+        made+="${made:+; }[$id](https://github.com/$repo/actions/runs/$id), of commit $of ($what)"
+        ;;
+      says) says="$id $of $jobs" ;;
+    esac
+  done < "$earlier"
+  [ "$named" = "$RUNS" ] || fail "RUNS names other runs than $earlier: $RUNS"
+  origin="It is for the sources of this repository's commit $commit. The bootstrap workflow's [${RUNS%% *}](https://github.com/$repo/actions/runs/${RUNS%% *}) built those, and the formatter here is from it. What was built and tested on a Mac is from earlier runs: $made. $says This release"
+fi
 library=
 if [[ $platform == macos-* ]]; then
   read -r xcode build < "$(dirname "$0")/../bootstrap/xcode"
   library=" The compiler loads \`libantt-$platform.dylib\`, which has to lie beside it as \`libantt.dylib\`. AnTT and that library are built with Xcode $xcode ($build)."
 fi
 cat > "$work/notes" << END
-An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library It is built from the sources of this repository's commit $commit, by the bootstrap workflow's $built_by, and is not affiliated with or endorsed by Rattle's authors.
+An experimental, unofficial build of the Rattle compiler for $platform (\`rattle-$platform\`), with its proof checker (\`antt-$platform\`), the recorded proof results of its library (\`checked-$platform.tar.gz\`), and a formatter for Rattle's sources (\`rattle-format-$platform\`).$library $origin is not affiliated with or endorsed by Rattle's authors.
 
 Rattle is under Apache-2.0 (\`LICENSE\`, \`NOTICE\`). \`THIRD-PARTY-NOTICES.txt\` holds the credits and licences of the work by others in it. \`SHA256SUMS\` covers every file.
 
