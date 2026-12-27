@@ -73,7 +73,8 @@ lay_out() {
   mkdir -p "$1/rattle"
   # As clones, which take no room of their own.
   cp -Rc "$sources"/{antt,x86-model} "$1"
-  for file in "$sources"/rattle/*; do
+  # The two hidden files are Bazel's settings and its version.
+  for file in "$sources"/rattle/{.bazelrc,.bazelversion,*}; do
     [ "${file##*/}" = build ] || cp -Rc "$file" "$1/rattle"
   done
   cd "$1/rattle"
