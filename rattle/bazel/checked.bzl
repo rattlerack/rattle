@@ -5,6 +5,11 @@
 
 With `--define checked=take`, each of their steps copies its outputs from build/checked, which is
 trusted. With `--define checked=record`, each runs as usual and also packs them. Otherwise this does nothing.
+
+`--define reuse=FOLDER:..` does the same for every other crate's contracts, theorems and typing, step by step. A step
+whose results are in one of those folders, which are trusted and given by their absolute paths, takes them. Any
+other runs as usual and packs its results. OUTPUT.record then holds the packed results, or KEY.taken with the
+folder that they came from. A verdict always runs.
 """
 
 CHECKED_ATTRIBUTES = {
@@ -12,6 +17,9 @@ CHECKED_ATTRIBUTES = {
     "_checked_by": attr.label(default = "//:bootstrapped"),
     "_checked_script": attr.label(default = "//bazel:checked.sh", allow_single_file = True),
 }
+
+# The steps that `reuse` covers, by mnemonic.
+_REUSED = ["RattleContracts", "RattleTheorem", "RattleTyping"]
 
 def _is_released(label):
     # Building a program also proves NAME.tests of each crate below it.
@@ -26,18 +34,30 @@ def actions_for(ctx):
     mode = ctx.var.get("checked", "off")
     if mode not in ["off", "record", "take"]:
         fail("--define checked has to be off, record or take")
-    if mode == "off" or not _is_released(ctx.label):
+    kept = ctx.var.get("reuse", "off")
+    if kept != "off" and [folder for folder in kept.split(":") if not folder.startswith("/")]:
+        fail("--define reuse has to be off, or absolute paths with a colon between them")
+
+    is_released = _is_released(ctx.label)
+    if not is_released and kept != "off":
+        mode = "reuse=" + kept
+    elif not is_released or mode == "off":
         return ctx.actions
 
     def run_shell(command, tools, arguments, inputs, outputs, progress_message, **kwargs):
-        # A release has only the theorem of NAME.tests, and not the steps that running its tests adds.
-        if ctx.label.name.endswith(".tests") and outputs[0].extension != "theorem":
+        if is_released:
+            # A release has only the theorem of NAME.tests, and not the steps that running its tests adds.
+            is_left_out = ctx.label.name.endswith(".tests") and outputs[0].extension != "theorem"
+        else:
+            is_left_out = kwargs["mnemonic"] not in _REUSED
+        if is_left_out:
             ctx.actions.run_shell(command = command, tools = tools, arguments = arguments, inputs = inputs, outputs = outputs, progress_message = progress_message, **kwargs)
             return
 
         # No other step reads antt's cache beside an output.
         results = _as_file(ctx, [file for file in outputs if file.extension != "cache"], expand_directories = False)
-        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, ctx.files._checked_by), _as_file(ctx, inputs), results, command]
+        compiler = ctx.files._checked_by if is_released else ctx.files._rattle
+        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), results, command]
         if mode == "take":
             folder, others = (ctx.label.workspace_root or ".") + "/build/checked", ctx.files._checked
             kwargs = {"mnemonic": "RattleTake", "progress_message": progress_message.replace("Checking", "Taking")}
@@ -50,7 +70,7 @@ def actions_for(ctx):
         ctx.actions.run_shell(
             command = 'exec bash %s "$@"' % ctx.file._checked_script.path,
             arguments = words + [folder] + arguments,
-            inputs = depset(ctx.files._checked_by + [ctx.file._checked_script] + others, transitive = [inputs]),
+            inputs = depset(compiler + [ctx.file._checked_script] + others, transitive = [inputs]),
             tools = tools,
             outputs = outputs,
             **kwargs

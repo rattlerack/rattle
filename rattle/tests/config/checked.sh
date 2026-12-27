@@ -89,3 +89,32 @@ run record "$two_files; rm -r checked; ln -s outside checked" step
 [ -z "$(ls outside)" ]
 
 refuses 'a link' record "$two_files; ln -s .. bin/out/c" step
+
+# With `reuse`, a step takes its outputs from the first of the named folders that has them, and says which. Otherwise it
+# runs, and leaves its own entry.
+rm -rf checked
+mkdir checked own given
+reuse=reuse=$PWD/own:$PWD/given
+run "$reuse" "$two_files" step
+entry=$(echo checked/*)
+cmp "$entry" whole
+mv "$entry" given
+key=$(basename "$entry" .tar)
+
+run "$reuse" false step
+[ "$(cat bin/out/*)" = $'a\nb' ]
+[ "$(ls checked)" = "$key.taken" ]
+[ "$(cat "checked/$key.taken")" = "$PWD/given" ]
+
+run "$reuse" "$two_files" another
+[ ! -e "checked/$key.tar" ]
+[ "$(ls checked/*.tar | wc -l)" = 1 ]
+
+cp "given/$key.tar" own
+run "$reuse" false step
+[ "$(cat "checked/$key.taken")" = "$PWD/own" ]
+
+# An entry that is there but isn't whole fails the step, though a later folder has a good one.
+echo planted > "own/$key.tar"
+refuses 'has a link' "$reuse" "$two_files" step
+[ ! -e bin/out ]

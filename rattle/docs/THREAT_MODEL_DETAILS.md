@@ -216,7 +216,7 @@ These are rarer:
 | MIR's semantics, and the statements of the theorems | Make a theorem mean less than it seems to |
 | Our description of Linux's system calls | Describe a kernel other than yours |
 | [What the bootstrap trusts](../bootstrap/BACKEND.md#what-is-trusted), the toolchain that builds AnTT, the foreign code that is linked into the compiler, and the source of the backends and of the steps that compile, optimize and link its objects, which build it with no verdict. Those steps also leave out what nothing refers to. [The recheck](../bootstrap/recheck/README.md) covers only the `verified` that it builds | Give a compiler that doesn't match its source, and that can pass any proof, its own included |
-| Prechecked proofs, if you pass `--define checked=take`: whatever produced them | Make any claim pass, since nothing checks them again |
+| Prechecked proofs, if you pass `--define checked=take`, or `--define reuse=FOLDER:..` for the crates that aren't the library's: whatever produced them | Make any claim pass, since nothing checks them again |
 | Bazel, our rules for it, and its caches | Supply a stale proof, or the wrong table of system calls |
 
 Some files, including parts of the logic and the specs, are symbolic links into a `third_party` folder. Each is trusted, and hashed, as the file at the link's place, so unpack the source with a tool that keeps links.

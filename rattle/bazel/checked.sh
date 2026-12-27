@@ -8,6 +8,9 @@
 # FOLDER holds a step's outputs under a hash of the compiler, the arguments and every input. It leaves
 # out the command and the environment, which the rules fix.
 #
+# MODE is take, record or reuse=KEPT:.., where each KEPT is another such folder. The last takes the outputs from the
+# first of those that has them, and leaves its name in FOLDER/KEY.taken, or else records them in FOLDER.
+#
 # It runs on Linux and on macOS, whose bash is 3.2. There a command substitution doesn't inherit `set -e`.
 set -euo pipefail
 # macOS's sha256sum is in /sbin.
@@ -84,6 +87,18 @@ pack() {
       --no-recursion -cf "$entry" -C "$1/copy" -T -
 }
 
+taken_from=
+if [[ $mode = reuse=* ]]; then
+  IFS=: read -ra kept <<< "${mode#reuse=}"
+  mode=record
+  for from in "${kept[@]}"; do
+    if [ -f "$from/$key.tar" ]; then
+      mode=take entry=$from/$key.tar taken_from=$from
+      break
+    fi
+  done
+fi
+
 if [ "$mode" = record ]; then
   bash -c "$command" - "$@"
   # The step can write here too.
@@ -107,6 +122,7 @@ elif [ -f "$entry" ]; then
     rm -rf "${bin:?}/$result"
     mv "$taken/$result" "$bin/$result"
   done
+  [ -z "$taken_from" ] || printf '%s\n' "$taken_from" > "$folder/$key.taken"
 else
   echo "error: build/checked has no ${results[0]} for this compiler, source and options" >&2
   echo "Unpack the release's there, or build with --define checked=off to check it yourself." >&2
