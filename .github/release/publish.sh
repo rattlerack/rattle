@@ -19,6 +19,8 @@
 # It runs with what a Mac and a GitHub runner have: bash 3.2, shasum and gh, which has to be logged in.
 
 set -euo pipefail
+# The same order of names on every machine, or SHA256SUMS would differ.
+export LC_ALL=C
 
 repo=${GITHUB_REPOSITORY:-rattlerack/rattle}
 platforms="linux-x86_64 macos-arm64"
@@ -31,7 +33,7 @@ names_for() {
     printf '%s\n' LICENSE NOTICE THIRD-PARTY-NOTICES.txt "antt-$1" "checked-$1.tar.gz" "rattle-$1" "rattle-format-$1"
     # There the compiler loads AnTT from a library.
     [[ $1 != macos-* ]] || echo "libantt-$1.dylib"
-  } | LC_ALL=C sort
+  } | sort
 }
 
 # Prints `public` or `draft`, or nothing if there is no such release.
@@ -73,7 +75,7 @@ if [ "${1:-}" = --make-public ]; then
   [ -f "$work/draft/SHA256SUMS" ] && digests "$work/draft" | cmp -s - "$work/draft/SHA256SUMS" ||
     fail "the draft $2 isn't complete: its files and its SHA256SUMS differ"
   platform=${2#rattle-????????????-}
-  names_for "$platform" | cmp -s - <(cd "$work/draft" && ls | grep -vx SHA256SUMS | LC_ALL=C sort) ||
+  names_for "$platform" | cmp -s - <(cd "$work/draft" && ls | grep -vx SHA256SUMS | sort) ||
     fail "the draft $2 doesn't hold the files that a release has"
   make_public "$2"
   exit
@@ -88,7 +90,7 @@ tag=rattle-$(printf %.12s "$commit")-$platform
 
 [ -d "$folder" ] || fail "$folder is no folder"
 names_for "$platform" > "$work/wanted"
-(cd "$folder" && ls -A) | LC_ALL=C sort > "$work/given"
+(cd "$folder" && ls -A) | sort > "$work/given"
 diff "$work/wanted" "$work/given" >&2 || fail "$folder has to hold just the files of a release (< missing, > not one of them)"
 while read -r name; do
   [ -f "$folder/$name" ] && [ ! -L "$folder/$name" ] && [ -s "$folder/$name" ] || fail "$name is empty or no plain file"

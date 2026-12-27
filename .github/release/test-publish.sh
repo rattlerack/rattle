@@ -74,7 +74,9 @@ passes "The draft $tag is complete" "${make[@]}"
 (cd "$RELEASES/$tag" && shasum -a 256 -c SHA256SUMS > /dev/null)
 refuses "$tag has a draft already" "${make[@]}"
 
-passes "$tag is public" --make-public "$tag"
+# GitHub's Linux makes the draft, and a machine whose language sorts names in another order can make it public.
+cut -c 67- "$RELEASES/$tag/SHA256SUMS" | LC_ALL=C sort -c
+LC_ALL=en_US.UTF-8 passes "$tag is public" --make-public "$tag"
 [ ! -e "$RELEASES/$tag.draft" ]
 passes "nothing is changed" --make-public "$tag"
 passes "nothing is changed" "${make[@]}"
