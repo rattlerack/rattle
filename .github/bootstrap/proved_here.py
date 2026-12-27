@@ -15,7 +15,7 @@ import json
 import re
 import sys
 
-STEPS = {"AnttCheck", "RattleContracts", "RattleLogic", "RattleTheorem", "RattleTyping"}
+STEPS = {"AnttCheck", "RattleContracts", "RattleLogic", "RattleTheorem", "RattleTyping", "RattleVerdict"}
 
 
 def ran(events):

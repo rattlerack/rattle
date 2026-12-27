@@ -1,0 +1,9 @@
+# What differs from the sources of that run. Its proofs and the verdicts made from them read none of these files themselves.
+# verdicts.sh says how this is read. Whether they hold is for Bazel to say, which compares every input of every step.
+differs rattle/bazel/check_antt.sh Only checks AnTT's own libraries, which is no step of these proofs. Changes where its temporary files are.
+differs rattle/bazel/checked.sh Only runs when results are recorded or taken from a release. Changes where its temporary files are.
+differs rattle/bazel/hash_library.sh Prints the same hashes. Changes where its temporary file is.
+differs rattle/bazel/run_tests.sh Only runs a crate's tests. Changes where its temporary file is.
+differs rattle/compiler/backend/abi/tables/listings/defs.bzl Makes the same source file. Changes where its temporary files are.
+differs rattle/tests/config/BUILD.bazel Declares a new test.
+differs rattle/tests/config/temporary.sh The new test.

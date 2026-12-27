@@ -81,7 +81,9 @@ jobs:
       - name: Check that the generated copies are up to date
         run: src/rattle/reference/mounts/generate.sh --check
       - name: Test how the sources of two commits are compared
-        run: src/.github/bootstrap/test-same-trees.sh
+        run: |
+          src/.github/bootstrap/test-same-trees.sh
+          src/.github/bootstrap/test-verdicts.sh
 
   from:
     needs: copies
