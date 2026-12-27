@@ -13,8 +13,8 @@
 # Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
 # programs that the two compilers write, which have to be the same bytes (same-programs.sh).
 #
-# Either way it makes the optimised AnTT, which only a bootstrap from nothing uses for the compiler itself, and Linux's proof
-# results for that AnTT and the compiler that was built.
+# Either way `antt` makes the optimised AnTT, which a bootstrap from a published compiler doesn't use for the compiler
+# itself. `built` puts the two together as a release has them. All proofs run with that pair, and so do the jobs after it.
 #
 # It also makes the formatter for Linux and for macOS, and the compiler that a build on a Mac starts from. With `macos`,
 # that build follows, on GitHub's Macs: AnTT and the compiler in two folders each, the library's proof results, and the
@@ -135,9 +135,35 @@ jobs:
           name: logs-from
           path: logs
 
+  # The compiler and AnTT of a release. A compiler that was broken on purpose never gets here.
+  built:
+    needs: [from, rest, antt]
+    if: ${{ !cancelled() && !inputs.broken && needs.antt.result == 'success' && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          path: compiler
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+      - name: Put them together
+        run: |
+          mkdir built
+          install -m 755 compiler/rattle antt/antt built
+          (cd built && sha256sum rattle antt) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: built
+          if-no-files-found: error
+
   tests:
-    needs: from
-    if: inputs.tests != ''
+    needs: built
+    if: ${{ !cancelled() && inputs.tests != '' && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -146,7 +172,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: built-from
+          name: built
           path: built
       - uses: ./src/.github/actions/bazel
         with:
@@ -172,8 +198,8 @@ jobs:
 
   # The contracts of every crate, which all the theorems read. They go to the next jobs as Bazel's cache.
   contracts:
-    needs: [from, rest]
-    if: ${{ !cancelled() && inputs.proofs && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    needs: built
+    if: ${{ !cancelled() && inputs.proofs && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -182,7 +208,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
       - uses: ./src/.github/actions/bazel
         with:
@@ -224,7 +250,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
       - uses: actions/download-artifact@v4
         with:
@@ -271,8 +297,8 @@ jobs:
   # The formatter for Rattle's sources, with its verdict. Everything below it is proved here too, which takes about ten
   # minutes, and 10 GB with one thread for each large theorem.
   formatter:
-    needs: [from, rest]
-    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    needs: built
+    if: ${{ !cancelled() && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -281,7 +307,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
       - uses: ./src/.github/actions/bazel
         with:
@@ -302,8 +328,8 @@ jobs:
 
   # What rattle/bootstrap/macos.sh starts from, on a Mac.
   compiler-for-macos:
-    needs: [from, rest]
-    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    needs: built
+    if: ${{ !cancelled() && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -312,7 +338,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
       - name: Make it
         run: |
@@ -326,8 +352,8 @@ jobs:
 
   # The formatter for macOS, proved here by a compiler that proves for macOS.
   formatter-for-macos:
-    needs: [from, rest]
-    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    needs: built
+    if: ${{ !cancelled() && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -336,7 +362,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
       - uses: ./src/.github/actions/prepare
         with:
@@ -590,8 +616,7 @@ jobs:
 
   # What only a bootstrap from nothing uses: AnTT's own compiler, and its backend with the proof. This takes two minutes.
   reference:
-    needs: [from, antt]
-    if: ${{ !cancelled() && (needs.from.result == 'success' || needs.antt.result == 'success') }}
+    needs: antt
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -600,7 +625,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'antt-elsewhere' }}
+          name: antt-elsewhere
           path: built
       - name: Check it
         working-directory: src/rattle
@@ -736,8 +761,8 @@ jobs:
           path: logs
 
   library:
-    needs: [from, rest, antt]
-    if: ${{ !cancelled() && needs.antt.result == 'success' && (needs.from.result == 'success' || needs.rest.result == 'success') }}
+    needs: built
+    if: ${{ !cancelled() && needs.built.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -746,14 +771,8 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
+          name: built
           path: built
-      - uses: actions/download-artifact@v4
-        with:
-          name: antt-elsewhere
-          path: antt
-      - name: Take the optimised AnTT
-        run: install -m 755 antt/antt built/antt
       - uses: ./src/.github/actions/bazel
         with:
           source: src

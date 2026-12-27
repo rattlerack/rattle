@@ -34,14 +34,8 @@ jobs=$(gh api --paginate "repos/$repository/actions/runs/$run/jobs?per_page=100"
 passed() {
   grep -qxF "$1=success" <<< "$jobs"
 }
-if passed from; then
-  built=built-from
-elif passed "rest (usual, src)"; then
-  built=built-usual
-else
-  fail "neither from nor rest passed in run $run, so it has no compiler"
-fi
 parts=({1..16})
+passed built || fail "the job built of run $run didn't pass, so it has no compiler"
 passed contracts || fail "the job contracts of run $run didn't pass"
 for part in "${parts[@]}"; do
   passed "theorems ($part)" || fail "the job theorems ($part) of run $run didn't pass"
@@ -66,7 +60,7 @@ take() {
   [ ! -e "$into.done" ] || return 0
   rm -rf "$into"
   gh run download "$run" -R "$repository" -D "$into" -n "$1"
-  if [ "$1" != "$built" ]; then
+  if [ "$1" != built ]; then
     zstd -dc "$into"/*.tar.zst | tar -C "$folder" -xf -
     rm "$into"/*.tar.zst
   fi
@@ -74,7 +68,7 @@ take() {
 }
 
 echo "== taking the compiler and the proofs of commit $commit from run $run, $(date -u +%FT%TZ)"
-for name in "$built" contracts "${parts[@]/#/theorems-}"; do
+for name in built contracts "${parts[@]/#/theorems-}"; do
   take "$name"
 done
 # What the cache answers with now is all the run's.
@@ -82,7 +76,7 @@ done
 du -sh "$folder/cache"
 
 mkdir -p "$root/rattle/build"
-install -m 755 "$folder/run/$built/rattle" "$folder/run/$built/antt" "$root/rattle/build"
+install -m 755 "$folder/run/built/rattle" "$folder/run/built/antt" "$root/rattle/build"
 echo 'build --@rattle//bazel:antt=@rattle//:prebuilt_antt' > "$root/rattle/user.bazelrc"
 sha256sum "$root/rattle/build/rattle" "$root/rattle/build/antt"
 

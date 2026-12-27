@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # same-sources.sh RUN exactly|but-for-macos JOB...: fails unless that run of the bootstrap workflow built the sources that are
-# checked out here (same-trees.sh says what `but-for-macos` leaves out), and each JOB of it passed. Its commit may be another one,
-# and its other jobs may have failed.
+# checked out here (same-trees.sh says what `but-for-macos` leaves out), and each JOB of it passed. A JOB may be two names
+# with `|` between them, for jobs of which a run has only one. The run's commit may be another one, and its other jobs may
+# have failed.
 
 set -euo pipefail
 [ $# -ge 3 ] && [[ $2 = exactly || $2 = but-for-macos ]] || { echo "usage: $0 RUN exactly|but-for-macos JOB..." >&2; exit 2; }
@@ -19,7 +20,7 @@ read -r name commit <<< "$found"
 
 jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | .name + "=" + (.conclusion // "none")')
 for job; do
-  grep -qxF -- "$job=success" <<< "$jobs" || { echo "error: the job $job of run $run is missing or hasn't passed" >&2; exit 1; }
+  grep -qxF -e "${job%%|*}=success" -e "${job#*|}=success" <<< "$jobs" || { echo "error: the job $job of run $run is missing or hasn't passed" >&2; exit 1; }
 done
 
 # A checkout of one commit alone lacks the run's.

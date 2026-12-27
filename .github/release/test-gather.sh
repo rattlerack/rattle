@@ -49,7 +49,7 @@ put() {
   mkdir -p "$RUNS/$1/$2"
   for file in "${@:3}"; do echo "$file of $2, run $1" > "$RUNS/$1/$2/$file"; done
 }
-put 1 built-usual rattle antt
+put 1 built rattle antt
 put 1 checked checked.tar.gz
 put 1 formatter-linux-x86_64 rattle-format
 put 1 formatter-macos-arm64 rattle-format
@@ -70,7 +70,7 @@ job() {
 usual() {
   about 1 "bootstrap $earlier"
   about 2 "bootstrap $released"
-  printf '%s=success\n' first "rest (usual, src)" "rest (elsewhere, another)" compare library formatter compiler-for-macos \
+  printf '%s=success\n' first built compare library formatter compiler-for-macos \
     formatter-for-macos antt-on-macos compiler-on-macos library-on-macos order-on-macos > "$RUNS/1/jobs"
   printf '%s=success\n' antt-on-macos compiler-on-macos library-on-macos order-on-macos > "$RUNS/2/jobs"
 }
@@ -87,7 +87,7 @@ holds() { [ "$(cat "$work/files/$1")" = "$2" ] || { echo "$1 is: $(cat "$work/fi
 usual
 gives 1 linux-x86_64 1
 [ "$(ls "$work/files" | xargs)" = "antt-linux-x86_64 checked-linux-x86_64.tar.gz rattle-format-linux-x86_64 rattle-linux-x86_64" ]
-holds rattle-linux-x86_64 "rattle of built-usual, run 1"
+holds rattle-linux-x86_64 "rattle of built, run 1"
 gives 1 macos-arm64 1
 holds libantt-macos-arm64.dylib "libantt.dylib of antt-macos-arm64, run 1"
 
@@ -98,11 +98,23 @@ holds rattle-macos-arm64 "rattle of rattle-macos-arm64, run 2"
 holds rattle-format-macos-arm64 "rattle-format of formatter-macos-arm64, run 1"
 
 # Each job that it takes a file from, or that tested one, has to be there and to have passed. The others don't matter.
-for name in "rest (usual, src)" compare library formatter; do
+for name in built library formatter; do
   for result in failure none ""; do
     usual
     job 1 "$name" "$result"
     refuses 1 linux-x86_64 "the job $name of run 1 is missing or hasn't passed"
+  done
+done
+
+# A run from nothing compares its folders, and one from a published compiler the programs.
+for name in compare same-programs; do
+  for result in failure skipped none ""; do
+    usual
+    job 1 compare skipped
+    job 1 "$name" success
+    gives 1 linux-x86_64 1
+    job 1 "$name" "$result"
+    refuses 1 linux-x86_64 "the job compare|same-programs of run 1 is missing or hasn't passed"
   done
 done
 for name in antt-on-macos compiler-on-macos library-on-macos order-on-macos; do

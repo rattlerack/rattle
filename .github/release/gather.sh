@@ -24,8 +24,9 @@ first=$run
 mkdir -p "$folder"
 case $platform in
   linux-x86_64)
-    compiler=built-usual antt=built-usual checked=checked
-    check "$run" but-for-macos "rest (usual, src)" compare library formatter
+    compiler=built antt=built checked=checked
+    # Of the last two, a bootstrap from nothing has the first, and one from a published compiler the second.
+    check "$run" but-for-macos built library formatter "compare|same-programs"
     ;;
   macos-arm64)
     compiler=rattle-macos-arm64 antt=antt-macos-arm64 checked=checked-macos-arm64
