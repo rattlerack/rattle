@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # gather.sh RUN PLATFORM FOLDER: puts what a run of the bootstrap workflow built for a platform into FOLDER, under the names of a
-# release, and prints which runs it is from. The run has to have passed, and to have built the sources of $GITHUB_SHA.
+# release, and prints which runs it is from. Each job that made or tested one of the files has to have passed, on the sources
+# that are checked out here. What Linux made may be of sources that differ in the files that only the jobs on a Mac read.
 #
 # A run that was started with `macos_from` has only what a Mac builds. The formatter is then from the run that it went on
 # from, for which the same holds.
@@ -15,20 +16,23 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-check() { "$here/../bootstrap/same-sources.sh" "$1" passed >&2; }
+check() { "$here/../bootstrap/same-sources.sh" "$@" >&2; }
 # take RUN ARTIFACT
 take() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "$work/$2"; }
 
-check "$run"
 first=$run
 mkdir -p "$folder"
 case $platform in
-  linux-x86_64) compiler=built-usual antt=built-usual checked=checked ;;
+  linux-x86_64)
+    compiler=built-usual antt=built-usual checked=checked
+    check "$run" but-for-macos "rest (usual, src)" compare library formatter
+    ;;
   macos-arm64)
     compiler=rattle-macos-arm64 antt=antt-macos-arm64 checked=checked-macos-arm64
+    check "$run" exactly antt-on-macos compiler-on-macos library-on-macos order-on-macos
     take "$run" macos-from
     first=$(cat "$work/macos-from/run")
-    [ "$first" = "$run" ] || check "$first"
+    check "$first" but-for-macos compiler-for-macos formatter-for-macos
     ;;
   *) echo "error: unknown platform $platform" >&2; exit 1 ;;
 esac

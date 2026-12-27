@@ -6,8 +6,9 @@
 # most memory last.
 #
 # RUN is a run of the bootstrap workflow with `proofs`. Its jobs that built the compiler and proved the theorems all
-# passed, on the folder rattle/ that this checkout has. The compiler and all that they proved come from there, so
-# what is left to prove is the library and the programs' own crates. All that it writes lies in FOLDER, but for
+# passed, on the sources that this checkout has, but for the files that `only-on-macos` lists. The compiler and all that
+# they proved come from there, so what is left to prove is the library and the programs' own crates. If a proof step read one
+# of those files after all, the run's result wouldn't be taken for it, and this fails. All that it writes lies in FOLDER, but for
 # rattle/build and rattle/user.bazelrc. If FOLDER is there from an earlier start with the same RUN, it goes on from
 # what that finished.
 #
@@ -26,8 +27,7 @@ fail() {
 }
 
 commit=$(gh api "repos/$repository/actions/runs/$run" --jq .head_sha)
-proved=$(git -C "$root" rev-parse --verify --quiet "$commit:rattle") || fail "this checkout lacks commit $commit, which run $run is of"
-[ "$(git -C "$root" rev-parse HEAD:rattle)" = "$proved" ] || fail "rattle/ isn't the same here as in commit $commit, which run $run is of"
+"$root/.github/bootstrap/same-trees.sh" "$commit" but-for-macos || fail "run $run is of commit $commit, which doesn't do here"
 [ -z "$(git -C "$root" status --porcelain)" ] || fail "this checkout has changes that aren't committed"
 
 jobs=$(gh api --paginate "repos/$repository/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | .name + "=" + (.conclusion // "none")')
@@ -36,7 +36,7 @@ passed() {
 }
 if passed from; then
   built=built-from
-elif passed rest; then
+elif passed "rest (usual, src)"; then
   built=built-usual
 else
   fail "neither from nor rest passed in run $run, so it has no compiler"

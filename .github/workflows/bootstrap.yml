@@ -13,6 +13,9 @@
 # Given a published compiler, it starts from that instead, and takes about an hour (`from`). It then compares the
 # programs that the two compilers write, which have to be the same bytes (same-programs.sh).
 #
+# Either way it makes the optimised AnTT, which only a bootstrap from nothing uses for the compiler itself, and Linux's proof
+# results for that AnTT and the compiler that was built.
+#
 # It also makes the formatter for Linux and for macOS, and the compiler that a build on a Mac starts from. With `macos`,
 # that build follows, on GitHub's Macs: AnTT and the compiler in two folders each, the library's proof results, and the
 # test of the order of memory between threads. With `macos_from`, it is all that runs.
@@ -77,6 +80,8 @@ jobs:
           path: src
       - name: Check that the generated copies are up to date
         run: src/rattle/reference/mounts/generate.sh --check
+      - name: Test how the sources of two commits are compared
+        run: src/.github/bootstrap/test-same-trees.sh
 
   from:
     needs: copies
@@ -384,7 +389,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MACOS_FROM: ${{ inputs.macos_from }}
-        run: src/.github/bootstrap/same-sources.sh "$MACOS_FROM"
+        run: src/.github/bootstrap/same-sources.sh "$MACOS_FROM" but-for-macos compiler-for-macos
       - uses: ./src/.github/actions/prepare
         with:
           source: src
@@ -649,7 +654,7 @@ jobs:
 
   antt:
     needs: copies
-    if: inputs.from == '' && inputs.macos_from == ''
+    if: inputs.macos_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -731,7 +736,8 @@ jobs:
           path: logs
 
   library:
-    needs: rest
+    needs: [from, rest, antt]
+    if: ${{ !cancelled() && needs.antt.result == 'success' && (needs.from.result == 'success' || needs.rest.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -740,8 +746,14 @@ jobs:
           path: src
       - uses: actions/download-artifact@v4
         with:
-          name: built-usual
+          name: ${{ inputs.from != '' && 'built-from' || 'built-usual' }}
           path: built
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+      - name: Take the optimised AnTT
+        run: install -m 755 antt/antt built/antt
       - uses: ./src/.github/actions/bazel
         with:
           source: src

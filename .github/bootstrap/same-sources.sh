@@ -2,22 +2,32 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# same-sources.sh RUN [passed]: fails unless that run of the bootstrap workflow built the sources of $GITHUB_SHA and, with
-# `passed`, has passed. Its commit may be another one, as long as everything that goes into the compiler and AnTT is the
-# same.
+# same-sources.sh RUN exactly|but-for-macos JOB...: fails unless that run of the bootstrap workflow built the sources that are
+# checked out here (same-trees.sh says what `but-for-macos` leaves out), and each JOB of it passed. Its commit may be another one,
+# and its other jobs may have failed.
 
 set -euo pipefail
-[ $# = 1 ] || [ "$#${2:-}" = 2passed ] || { echo "usage: $0 RUN [passed]" >&2; exit 2; }
-[[ $1 =~ ^[0-9]+$ ]] || { echo "error: $1 is no run's id" >&2; exit 1; }
+[ $# -ge 3 ] && [[ $2 = exactly || $2 = but-for-macos ]] || { echo "usage: $0 RUN exactly|but-for-macos JOB..." >&2; exit 2; }
+run=$1 how=$2
+shift 2
+[[ $run =~ ^[0-9]+$ ]] || { echo "error: $run is no run's id" >&2; exit 1; }
+here=$(cd "$(dirname "$0")" && pwd)
 
-sources() {
-  gh api "repos/$GITHUB_REPOSITORY/git/trees/$1" --jq '.tree[] | select(.path == "antt" or .path == "rattle" or .path == "x86-model") | .path + " " + .sha'
-}
-found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" --jq '[.name, .head_sha, .conclusion // .status] | join(" ")')
-read -r name commit result <<< "$found"
-[ "$name" = bootstrap ] || { echo "error: run $1 is no run of the bootstrap workflow" >&2; exit 1; }
-[ -z "${2:-}" ] || [ "$result" = success ] || { echo "error: run $1 hasn't passed: $result" >&2; exit 1; }
-theirs=$(sources "$commit") ours=$(sources "$GITHUB_SHA")
-[ "$(grep -c . <<< "$ours")" = 3 ] || { echo "error: $GITHUB_SHA lacks some of the sources" >&2; exit 1; }
-diff <(echo "$theirs") <(echo "$ours") || { echo "error: run $1 built other sources, those of $commit" >&2; exit 1; }
-echo "Run $1 built these sources, at commit $commit."
+found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.name, .head_sha] | join(" ")')
+read -r name commit <<< "$found"
+[ "$name" = bootstrap ] || { echo "error: run $run is no run of the bootstrap workflow" >&2; exit 1; }
+
+jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | .name + "=" + (.conclusion // "none")')
+for job; do
+  grep -qxF -- "$job=success" <<< "$jobs" || { echo "error: the job $job of run $run is missing or hasn't passed" >&2; exit 1; }
+done
+
+# A checkout of one commit alone lacks the run's.
+if ! git -C "$here" cat-file -e "$commit^{commit}" 2> /dev/null; then
+  depth=()
+  [ "$(git -C "$here" rev-parse --is-shallow-repository)" = false ] || depth=(--depth 1)
+  git -C "$here" fetch --quiet ${depth[@]+"${depth[@]}"} origin "$commit"
+fi
+if [ "$how" = exactly ]; then "$here/same-trees.sh" "$commit"; else "$here/same-trees.sh" "$commit" "$how"; fi ||
+  { echo "error: run $run built other sources, those of $commit" >&2; exit 1; }
+echo "Run $run built these sources, at commit $commit."
