@@ -10,7 +10,8 @@ PATH=$PATH:/sbin
 name=$1 folder=$2
 shift 2
 
-zero=$(mktemp)
+# macOS's mktemp heeds TMPDIR only in a template.
+zero=$(mktemp "${TMPDIR:-/tmp}/rattle.XXXXXX")
 trap 'rm "$zero"' EXIT
 printf '\0' > "$zero"
 

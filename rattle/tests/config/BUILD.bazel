@@ -263,3 +263,16 @@ sh_test(
     srcs = ["checked.sh"],
     data = ["//bazel:checked.sh"],
 )
+
+sh_test(
+    name = "temporary_test",
+    size = "small",
+    srcs = ["temporary.sh"],
+    data = [
+        "//bazel:check_antt.sh",
+        "//bazel:checked.sh",
+        "//bazel:hash_library.sh",
+        "//bazel:lay_out.sh",
+        "//bazel:run_tests.sh",
+    ],
+)

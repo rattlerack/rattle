@@ -105,7 +105,8 @@ if [ "$mode" = record ]; then
   rm -rf "$folder"
   mkdir "$folder"
   # An entry ends with its own hash, so one that is cut or renamed shows.
-  last=$(mktemp -d)
+  # macOS's mktemp heeds TMPDIR only in a template.
+  last=$(mktemp -d "${TMPDIR:-/tmp}/rattle.XXXXXX")
   trap 'rm -rf "$last"' EXIT
   echo "$key" > "$last/key"
   pack "$last"

@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 """Makes a crate from the text that an antt definition computes."""
 
@@ -8,7 +9,7 @@ load("//bazel:rules.bzl", "rattle_library")
 
 _COMMAND = """
 set -euo pipefail
-tree=$(mktemp -d)
+tree=$(mktemp -d "${{TMPDIR:-/tmp}}/rattle.XXXXXX")
 trap 'rm -rf "$tree"' EXIT
 {lay_out} "$tree" "$@"
 cat {header} > {out}

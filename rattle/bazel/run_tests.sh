@@ -52,7 +52,8 @@ has_message() {
   [[ $message == *"$wanted"* ]]
 }
 
-errors=$(mktemp)
+# macOS's mktemp heeds TMPDIR only in a template.
+errors=$(mktemp "${TMPDIR:-/tmp}/rattle.XXXXXX")
 trap 'rm "$errors"' EXIT
 
 passed=0 failed=0

@@ -24,7 +24,8 @@ for path in "$folder" "${layout[@]%%=*}"; do
   fi
 done
 
-work=$(mktemp -d)
+# macOS's mktemp heeds TMPDIR only in a template.
+work=$(mktemp -d "${TMPDIR:-/tmp}/rattle.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 "$(dirname "$0")/lay_out.sh" "$work/tree" "${layout[@]}"
 
