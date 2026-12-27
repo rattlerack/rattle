@@ -13,7 +13,8 @@ A binary gets a dev build, or with `o3 = True` the fastest code (compiler/backen
 by its verdict. In an unproved dev build, each object also reads the generic and inline bodies of every crate below.
 
 NAME.tests is the same crate as a library, with its tests. Building a proved crate proves that too, and every crate below.
-Building an unproved one proves nothing, and nor does building a library with `--output_groups=code`.
+Building an unproved one proves nothing, and nor does building a library with `--output_groups=code`. A library with
+`has_tests = False` has no NAME.tests, so whoever builds it needs none of the crates that only its tests name.
 
 A target with no optimizer gets the baseline generator's code everywhere, whatever `o3` and `fuel` say, since a build
 file is the same for every target. The verdict's note says that the code isn't optimized.
@@ -470,18 +471,22 @@ def _sizes(stack_size, table_space, foreign_stack):
         "table_space": str(table_space) if table_space else None,
     }
 
-def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core = True, test_deps = [], unproved_tests = [], **kwargs):
+def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core = True, test_deps = [], unproved_tests = [], has_tests = True, **kwargs):
     """A crate that others can depend on, made of its package's src/, specs/, lemmas/ and proofs/.
 
     A crate with `extern` blocks gives the libraries that define their items, in `cc_deps` or `rust_deps`.
     An empty list is enough for libc, and for a `rust_path` in `std`.
 
     `test_deps` has the crates that only its tests name, and `unproved_tests` is like `unproved`, for modules that only tests have.
+    With `has_tests = False`, NAME.tests isn't declared, so nothing builds or proves the crate's tests, and a `rattle_test` of them can't be built.
+    No target then has `test_deps` or `unproved_tests`, whose crates needn't exist. So `has_tests = module_version() == ""` leaves the tests to
+    whoever has the crate as the main module.
     """
     _export_files(name)
     attributes = _defaults(_root("src/lib", kwargs), deps, uses_core) | kwargs
     _add_dev(name, attributes)
-    _library(name = name, **_with_tests(name, test_deps, unproved_tests, _with_shims(name, cc_deps, rust_deps, attributes)))
+    attributes = _with_shims(name, cc_deps, rust_deps, attributes)
+    _library(name = name, **(_with_tests(name, test_deps, unproved_tests, attributes) if has_tests else attributes))
 
 def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = [], stack_size = 0, table_space = 0, foreign_stack = 0, test_deps = [], unproved_tests = [], **kwargs):
     """A crate with a `main`, linked into a Linux executable.

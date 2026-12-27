@@ -62,6 +62,7 @@ These are the common ones. [`rules.bzl`](../bazel/rules.bzl) and [`proofs.bzl`](
 | Attribute | Meaning |
 |---|---|
 | `deps`, `test_deps` | The crates that it names, and those that only its tests name |
+| `has_tests` | `False` leaves a library's tests out of every build. Its `test_deps` needn't exist then. Its own code is proved as before. |
 | `o3` | Makes a release build. The default is a dev build. |
 | `whole_program` | With `o3`, optimizes all the crates as one |
 | `profile` | With `o3`, a file of what ran when it was last measured, which guides the optimizer |

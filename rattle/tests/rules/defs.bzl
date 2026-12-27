@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 """A test of which proofs a build would run. It reads the action graph, and builds nothing."""
 
@@ -39,6 +40,11 @@ def _proves_test_impl(ctx):
     if not ctx.attr.proves and ctx.file._logic in needed:
         errors.append("runs a proof")
 
+    # Every step names its files after its target.
+    tests = ctx.attr.target.label.name + ".tests."
+    if ctx.attr.leaves_out_tests and [file for file in needed if file.basename.startswith(tests)]:
+        errors.append("builds its tests")
+
     script = ctx.actions.declare_file(ctx.label.name + ".sh")
     lines = ['echo "Building %s %s."\n' % (ctx.attr.target.label, error) for error in errors]
     ctx.actions.write(script, "#!/bin/sh\n%sexit %d\n" % ("".join(lines), 1 if errors else 0), is_executable = True)
@@ -48,6 +54,7 @@ _proves_test = rule(
     implementation = _proves_test_impl,
     # Bazel doesn't run a tool's validations.
     attrs = {
+        "leaves_out_tests": attr.bool(),
         "proves": attr.label_list(providers = [ProofInfo], cfg = "exec"),
         "target": attr.label(aspects = [_graph], cfg = "exec"),
         "_logic": attr.label(default = "//bazel:checked_logic", allow_single_file = True, cfg = "exec"),
@@ -56,5 +63,8 @@ _proves_test = rule(
 )
 
 def proves_test(**kwargs):
-    """Checks that building `target` proves the crates in `proves`, or with none, that it runs no proof."""
+    """Checks that building `target` proves the crates in `proves`, or with none, that it runs no proof.
+
+    With `leaves_out_tests`, it also checks that no step of the target's NAME.tests runs.
+    """
     _proves_test(**dict(kwargs, size = "small"))

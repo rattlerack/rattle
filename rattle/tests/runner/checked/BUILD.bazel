@@ -1,7 +1,9 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 load("//bazel:rules.bzl", "rattle_library", "rattle_test")
+load("//tests/rules:defs.bzl", "proves_test")
 
 rattle_library(
     name = "checked",
@@ -13,4 +15,34 @@ rattle_test(
     name = "checked_test",
     size = "small",
     crate = ":checked",
+)
+
+# The same crate for those who don't run its tests, and may lack what only they name.
+rattle_library(
+    name = "untested",
+    has_tests = False,
+    test_deps = ["//tests/runner:missing"],
+    unproved_tests = ["missing"],
+    deps = ["//library/std"],
+)
+
+proves_test(
+    name = "untested_test",
+    leaves_out_tests = True,
+    proves = [
+        ":untested",
+        "//library/core",
+        "//library/std",
+    ],
+    target = ":untested",
+)
+
+proves_test(
+    name = "halves_proved_test",
+    proves = [
+        ":checked",
+        ":checked.tests",
+        "//tests/runner/halves",
+    ],
+    target = ":checked",
 )

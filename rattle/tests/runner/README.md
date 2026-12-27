@@ -6,7 +6,7 @@ A `#[test] fn name() { .. }` passes if it returns. Each runs in a process of its
 - **`#[should_panic]`** makes it pass only if it panics, on any thread. With `(expected = "text")`, the message has to have that text.
 - **`#[ignore]`** compiles and proves it, but doesn't run it.
 
-A crate's `test_deps` are the crates that only its tests name, as in `checked`.
+A crate's `test_deps` are the crates that only its tests name, as in `checked`. With `has_tests = False` a library leaves its tests out, and those crates needn't exist.
 
 ## Tests are proved
 
@@ -61,3 +61,5 @@ An ordinary build reads a crate with its tests erased, and reads no `ForTests.an
 - A crate in `test_deps` can't depend on the crate that is tested, and has to be proved if that one is. That one has to list its axioms and its logic too, so its verdicts print those axioms.
 - Tests run on the default allocator, even if the crate has a `#[global_allocator]`.
 - The harness uses `std`, so it can't run tests that are inside `std` or a crate below it.
+
+<!-- Modified by RattleRack contributors, 2026. -->
