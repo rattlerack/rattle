@@ -9,7 +9,8 @@ trusted. With `--define checked=record`, each runs as usual and also packs them.
 `--define reuse=FOLDER:..` does the same for every other crate's contracts, theorems and typing, step by step. A step
 whose results are in one of those folders, which are trusted and given by their absolute paths, takes them. Any
 other runs as usual and packs its results. OUTPUT.record then holds the packed results, or KEY.taken with the
-folder that they came from. A verdict always runs.
+folder that they came from. A verdict always runs. With `--define record=off` too, for a build of which nobody collects these,
+there is no OUTPUT.record, and nothing is packed.
 With `checked=take` too, such a step empties antt's cache beside its output, which only another check of all that it proved reads.
 """
 
@@ -82,6 +83,10 @@ def actions_for(ctx, given_sums):
     if kept != "off" and [folder for folder in kept.split(":") if not folder.startswith("/")]:
         fail("--define reuse has to be off, or absolute paths with a colon between them")
 
+    record = ctx.var.get("record", "on")
+    if record not in ["on", "off"]:
+        fail("--define record has to be on or off")
+
     is_released = _is_released(ctx.label)
     if not is_released and kept != "off":
         mode = "reuse=" + kept
@@ -114,8 +119,10 @@ def actions_for(ctx, given_sums):
                 "progress_message": progress_message.replace("Checking", "Taking"),
             }
         else:
-            record = ctx.actions.declare_directory(outputs[0].basename + ".record")
-            folder, others, outputs = record.path, [], outputs + [record]
+            folder, others = "", []
+            if is_released or record == "on":
+                entry = ctx.actions.declare_directory(outputs[0].basename + ".record")
+                folder, outputs = entry.path, outputs + [entry]
             kwargs["progress_message"] = progress_message
             kwargs["execution_requirements"] = kwargs["execution_requirements"] | {"no-cache": ""}
 

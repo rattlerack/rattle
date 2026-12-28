@@ -19,7 +19,7 @@ echo bin/out > outputs
 # run MODE COMMAND ARGUMENT..
 run() {
   rm -rf bin/out
-  bash "$script" "$1" bin "" compiler inputs sums outputs "${cache:-}" "$2" checked "${@:3}" 2> errors
+  bash "$script" "$1" bin "" compiler inputs sums outputs "${cache:-}" "$2" "${folder-checked}" "${@:3}" 2> errors
 }
 
 # lay TAR..: unpacks packed outputs for `take`.
@@ -234,6 +234,22 @@ run "$reuse" "$two_files" another
 cp "given/$key.tar" own
 run "$reuse" false step
 [ "$(cat "checked/$key.taken")" = "$PWD/own" ]
+
+# With no folder for that, the outputs are the same, and nothing else is left.
+rm checked/*
+folder= cache=bin/out.cache
+mkdir bin/out.cache
+for command in false "$two_files; echo proof > bin/out.cache/a"; do
+  run "$reuse" "$command" step
+  [ "$(cat bin/out/*)" = $'a\nb' ] && [ -z "$(ls checked)$(ls bin/out.cache)" ]
+  [ "$(ls bin)" = $'out\nout.cache' ] && [ ! -e "$key.taken" ]
+  # The second time it has to run.
+  rm -f own/*.tar given/*.tar
+done
+unset folder cache
+rm -r bin/out.cache
+cp whole "own/$key.tar"
+cp whole "given/$key.tar"
 
 # An entry that is there but isn't whole fails the step, though a later folder has a good one.
 echo planted > "own/$key.tar"

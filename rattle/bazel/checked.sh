@@ -16,7 +16,7 @@
 # MODE is take, record or reuse=KEPT:.. With record, the step runs, and its outputs are packed as FOLDER/KEY.tar. With take,
 # they are links to the files of FOLDER/KEY, where they lie as `lay` unpacked them, so a build has no copy of them. Each KEPT
 # is a folder of packed outputs. The last mode takes a step's from the first of those that has them, and leaves its name in
-# FOLDER/KEY.taken, or else records them in FOLDER.
+# FOLDER/KEY.taken, or else records them in FOLDER. If FOLDER is empty, it leaves neither.
 #
 # With lay FOLDER KEY.tar.. in place of all that, it unpacks each as FOLDER/KEY.
 #
@@ -201,6 +201,7 @@ fi
 if [ "$mode" = record ]; then
   bash -c "$command" - "$@"
   [ -z "$cache" ] || find "$cache" -mindepth 1 -delete
+  [ -n "$folder" ] || exit 0
   # The step can write here too.
   rm -rf "$folder"
   mkdir "$folder"
@@ -219,7 +220,7 @@ elif [ "$mode" = reuse ]; then
     rm -rf "${bin:?}/$result"
     mv "$taken/$result" "$bin/$result"
   done
-  printf '%s\n' "$taken_from" > "$folder/$key.taken"
+  [ -z "$folder" ] || printf '%s\n' "$taken_from" > "$folder/$key.taken"
 elif [ -d "$folder/$key" ]; then
   # Bazel gives a step links to its inputs, and those go when the step ends.
   entry=$(cd -P "$folder/$key" && pwd)
