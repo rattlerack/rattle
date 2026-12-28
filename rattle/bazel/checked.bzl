@@ -15,7 +15,9 @@ folder that they came from. A verdict always runs.
 CHECKED_ATTRIBUTES = {
     "_checked": attr.label(default = "//:checked"),
     "_checked_by": attr.label(default = "//:bootstrapped"),
+    "_checked_by_sums": attr.label(default = "//bazel:bootstrapped_sums", allow_single_file = True),
     "_checked_script": attr.label(default = "//bazel:checked.sh", allow_single_file = True),
+    "_rattle_sums": attr.label(default = "//bazel:rattle_sums", allow_single_file = True),
 }
 
 # The steps that `reuse` covers, by mnemonic.
@@ -29,8 +31,49 @@ def _is_released(label):
 def _as_file(ctx, files, **kwargs):
     return ctx.actions.args().add_all(files, **kwargs).use_param_file("%s", use_always = True).set_param_file_format("multiline")
 
-def actions_for(ctx):
-    """Gives `ctx.actions`, or a stand-in whose `run` and `run_shell` go through checked.sh."""
+def sums_of(ctx, name, files):
+    """Hashes a depset of files once, for the steps that go through checked.sh and read them.
+
+    Each of those steps has to read all of the files, or a change in one that it doesn't read would run it again.
+
+    Args:
+      ctx: the rule's.
+      name: what the sums' file is named after.
+      files: the depset.
+
+    Returns:
+      The File of the sums.
+    """
+    output = ctx.actions.declare_file(name + ".sums")
+    ctx.actions.run_shell(
+        command = 'exec bash %s sums "$@"' % ctx.file._checked_script.path,
+        arguments = [_as_file(ctx, files), output.path],
+        inputs = depset([ctx.file._checked_script], transitive = [files]),
+        outputs = [output],
+        mnemonic = "RattleSums",
+        progress_message = "Hashing what %{label} gives to other steps",
+    )
+    return output
+
+def _sums_impl(ctx):
+    return [DefaultInfo(files = depset([sums_of(ctx, ctx.label.name, depset(ctx.files.of))]))]
+
+sums = rule(
+    doc = "The sums of a target's files, for checked.sh.",
+    implementation = _sums_impl,
+    attrs = {
+        "of": attr.label(allow_files = True),
+        "_checked_script": CHECKED_ATTRIBUTES["_checked_script"],
+    },
+)
+
+def actions_for(ctx, given_sums):
+    """Gives `ctx.actions`, or a stand-in whose `run` and `run_shell` go through checked.sh.
+
+    Args:
+      ctx: the rule's.
+      given_sums: what sums_of returned for files that the steps read.
+    """
     mode = ctx.var.get("checked", "off")
     if mode not in ["off", "record", "take"]:
         fail("--define checked has to be off, record or take")
@@ -57,7 +100,8 @@ def actions_for(ctx):
         # No other step reads antt's cache beside an output.
         results = _as_file(ctx, [file for file in outputs if file.extension != "cache"], expand_directories = False)
         compiler = ctx.files._checked_by if is_released else ctx.files._rattle
-        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), results, command]
+        sums = given_sums + [ctx.file._checked_by_sums if is_released else ctx.file._rattle_sums]
+        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), _as_file(ctx, sums), results, command]
         if mode == "take":
             folder, others = (ctx.label.workspace_root or ".") + "/build/checked", ctx.files._checked
             kwargs = {"mnemonic": "RattleTake", "progress_message": progress_message.replace("Checking", "Taking")}
@@ -70,7 +114,7 @@ def actions_for(ctx):
         ctx.actions.run_shell(
             command = 'exec bash %s "$@"' % ctx.file._checked_script.path,
             arguments = words + [folder] + arguments,
-            inputs = depset(compiler + [ctx.file._checked_script] + others, transitive = [inputs]),
+            inputs = depset(compiler + sums + [ctx.file._checked_script] + others, transitive = [inputs]),
             tools = tools,
             outputs = outputs,
             **kwargs

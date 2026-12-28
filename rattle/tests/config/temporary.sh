@@ -51,7 +51,8 @@ echo compiler > rattle
 echo rattle > compiler
 echo library/src/Lib.antt > inputs
 echo bin/result > outputs
-runs 1 checked.sh record bin "" compiler inputs outputs 'echo result > bin/result' checked
+: > sums
+runs 1 checked.sh record bin "" compiler inputs sums outputs 'echo result > bin/result' checked
 rm bin/result
-runs 1 checked.sh take bin "" compiler inputs outputs false checked
+runs 1 checked.sh take bin "" compiler inputs sums outputs false checked
 [ "$(cat bin/result)" = result ]

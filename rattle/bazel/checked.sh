@@ -2,22 +2,45 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
-# Takes MODE BIN REPOSITORY COMPILER INPUTS OUTPUTS COMMAND FOLDER ARGUMENT.., where COMPILER,
-# INPUTS and OUTPUTS list files. REPOSITORY is Bazel's name for this workspace, which is empty unless another module is the root.
+# Takes MODE BIN REPOSITORY COMPILER INPUTS SUMS OUTPUTS COMMAND FOLDER ARGUMENT.., where COMPILER,
+# INPUTS, SUMS and OUTPUTS list files. REPOSITORY is Bazel's name for this workspace, which is empty unless another module is the root.
 #
 # FOLDER holds a step's outputs under a hash of the compiler, the arguments and every input. It leaves
 # out the command and the environment, which the rules fix.
 #
+# Each file of SUMS is what sha256sum printed for files that many steps read, so that a build hashes those once. A file
+# that is in none of them is hashed here. So SUMS changes no key.
+#
 # MODE is take, record or reuse=KEPT:.., where each KEPT is another such folder. The last takes the outputs from the
 # first of those that has them, and leaves its name in FOLDER/KEY.taken, or else records them in FOLDER.
+#
+# With sums LIST OUTPUT in place of all that, it makes such a file of the listed files' sums.
 #
 # It runs on Linux and on macOS, whose bash is 3.2. There a command substitution doesn't inherit `set -e`.
 set -euo pipefail
 # macOS's sha256sum is in /sbin.
 export LC_ALL=C PATH=$PATH:/sbin
 
-mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 outputs=$6 command=$7 folder=$8
-shift 8
+# Prints what sha256sum does for the files that the standard input lists.
+sums_of() {
+  local list
+  list=$(cat)
+  # The sha256sum of many Linux systems doesn't use the processor's instructions for it, and takes five times as long.
+  # It also writes a name with a backslash in its own way.
+  if [[ $OSTYPE = linux* && $list != *\\* ]] && command -v openssl > /dev/null; then
+    tr '\n' '\0' <<< "$list" | xargs -0 openssl dgst -sha256 -r | sed -E 's/^([0-9a-f]{64}) \*/\1  /'
+  else
+    tr '\n' '\0' <<< "$list" | xargs -0 sha256sum --
+  fi
+}
+
+if [ "$1" = sums ]; then
+  sums_of < "$2" > "$3"
+  exit
+fi
+
+mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 sums=$6 outputs=$7 command=$8 folder=$9
+shift 9
 
 # Prints each word with its paths as they are when this workspace is the root, and with BIN for Bazel's
 # output folder, whose name depends on options that no proof reads.
@@ -47,11 +70,41 @@ if printf '%s\n' "$@" | grep -F BIN/ >&2; then
   exit 1
 fi
 
-listed=$(set -e; tr '\n' '\0' < "$inputs" | xargs -0 sha256sum --)
-compilers=$(set -e; while IFS= read -r file; do sha256sum < "$file"; done < "$compiler")
-sums=()
-while IFS= read -r sum; do sums+=("$sum"); done <<< "$listed"
-key=$(set -e; { echo "$compilers"; portable $# "$@"; portable "${sums[@]}" | sort -z; } | sha256sum)
+# with_sum IS_GIVEN < LIST: prints the given sum of each listed file that has one, or else the others' paths.
+with_sum() {
+  SUMS=$sums IS_GIVEN=$1 awk '
+    function lines_of(file, got) {
+      while ((got = (getline line < file)) > 0) given[substr(line, 67)] = line
+      if (got < 0) { print "error: cannot read " file > "/dev/stderr"; exit failed = 1 }
+      close(file)
+    }
+    BEGIN {
+      while ((more = (getline file < ENVIRON["SUMS"])) > 0) lines_of(file)
+      if (more < 0) { print "error: cannot read " ENVIRON["SUMS"] > "/dev/stderr"; exit failed = 1 }
+    }
+    ($0 in given) == ENVIRON["IS_GIVEN"] { print (ENVIRON["IS_GIVEN"] == 1 ? given[$0] : $0) }
+    END { exit failed }'
+}
+
+listed=$(set -e; with_sum 1 < "$inputs")
+others=$(set -e; with_sum 0 < "$inputs")
+if [ -n "$others" ]; then
+  others=$(set -e; sums_of <<< "$others")
+  [ -z "$listed" ] || listed+=$'\n'
+  listed+=$others
+fi
+compilers=$(
+  set -e
+  while IFS= read -r file; do
+    sum=$(set -e; with_sum 1 <<< "$file")
+    [ -n "$sum" ] || sum=$(set -e; sums_of <<< "$file")
+    # As sha256sum prints it for its standard input.
+    echo "${sum:0:64}  -"
+  done < "$compiler"
+)
+lines=()
+while IFS= read -r line; do lines+=("$line"); done <<< "$listed"
+key=$(set -e; { echo "$compilers"; portable $# "$@"; portable "${lines[@]}" | sort -z; } | sha256sum)
 key=${key%% *}
 entry=$folder/$key.tar
 

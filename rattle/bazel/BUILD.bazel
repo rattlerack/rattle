@@ -1,6 +1,7 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
+load(":checked.bzl", "sums")
 load(":limits.bzl", "LIMITS", "limit")
 load(":logic.bzl", "logic")
 load(":proofs.bzl", "checked_logic")
@@ -13,6 +14,20 @@ label_flag(
     tags = ["manual"],
     visibility = ["//visibility:public"],
 )
+
+# What the steps' keys take the compiler's sum from. A release's results are by the bootstrapped one.
+[
+    sums(
+        name = name + "_sums",
+        of = compiler,
+        tags = ["manual"],
+        visibility = ["//visibility:public"],
+    )
+    for name, compiler in [
+        ("bootstrapped", "//:bootstrapped"),
+        ("rattle", ":rattle"),
+    ]
+]
 
 # The antt that checks antt libraries: by default built from source, or a prebuilt one such as
 # //:prebuilt_antt. Modified by RattleRack contributors, 2026.

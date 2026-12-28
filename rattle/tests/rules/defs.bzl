@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
 
-"""A test of which proofs a build would run. It reads the action graph, and builds nothing."""
+"""Tests of which proofs a build would run, which read the action graph and build nothing, and one of the sums that kept results go by."""
 
+load("//bazel:logic.bzl", "LogicInfo")
 load("//bazel:proofs.bzl", "ProofInfo")
 
 _GraphInfo = provider(fields = {"actions": "A depset of a target's actions, and those of all the targets below it."})
@@ -68,3 +69,49 @@ def proves_test(**kwargs):
     With `leaves_out_tests`, it also checks that no step of the target's NAME.tests runs.
     """
     _proves_test(**dict(kwargs, size = "small"))
+
+def _sums_test_impl(ctx):
+    logic, crate = ctx.attr.logic[LogicInfo], ctx.attr.crate[ProofInfo]
+    pairs = [
+        (logic.sums, depset([logic.checked, logic.hashes], transitive = [logic.sources])),
+        (crate.contracts_sums, depset([crate.contracts])),
+        (ctx.file._compiler_sums, depset(ctx.files._compiler)),
+    ]
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    arguments, lines = [script.path], []
+    for number, (sums, files) in enumerate(pairs):
+        arguments += [sums.path, ctx.actions.args().add_all(files).use_param_file("%s", use_always = True).set_param_file_format("multiline")]
+        lines.append('check "$%d" "$%d"' % (2 * number + 2, 2 * number + 3))
+    ctx.actions.run_shell(
+        # macOS's sha256sum is in /sbin.
+        command = """
+set -euo pipefail
+export LC_ALL=C PATH=$PATH:/sbin
+check() {
+  [ -s "$2" ]
+  while IFS= read -r file; do printf '%s  %s\\n' "$(sha256sum < "$file" | cut -c 1-64)" "$file"; done < "$2" | sort > files
+  sort "$1" | diff - files > differ || { echo "$1 isn't the sums of its files:"; head -n 5 differ; exit 1; } >&2
+}
+""" + "\n".join(lines) + """
+printf '#!/bin/sh\\n' > "$1"
+""",
+        arguments = arguments,
+        inputs = depset([sums for sums, _ in pairs], transitive = [files for _, files in pairs]),
+        outputs = [script],
+    )
+    return [DefaultInfo(executable = script)]
+
+_sums_test = rule(
+    implementation = _sums_test_impl,
+    attrs = {
+        "crate": attr.label(providers = [ProofInfo]),
+        "logic": attr.label(providers = [LogicInfo]),
+        "_compiler": attr.label(default = "//bazel:rattle"),
+        "_compiler_sums": attr.label(default = "//bazel:rattle_sums", allow_single_file = True),
+    },
+    test = True,
+)
+
+def sums_test(**kwargs):
+    """Checks that the sums which a kept result's key takes are those of the compiler's files, of `crate`'s contracts and of all that a step reads of `logic`."""
+    _sums_test(**dict(kwargs, size = "small"))

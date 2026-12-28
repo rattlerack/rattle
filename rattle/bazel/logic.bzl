@@ -13,6 +13,7 @@ LogicInfo = provider(
         "hashes": "The File that lists the libraries, each with a hash of its files.",
         "roots": "Each library's name and a file directly in its src/, with dependencies first.",
         "sources": "A depset of the libraries' Files.",
+        "sums": "The File of the sums of `checked`, `hashes` and `sources`, if the libraries have been checked.",
     },
 )
 
@@ -60,6 +61,7 @@ def _logic_impl(ctx):
         hashes = hashes,
         roots = (base.roots if base else {}) | roots,
         sources = depset(sources, transitive = [base.sources] if base else []),
+        sums = None,
     )
     return [info, DefaultInfo(files = info.sources), OutputGroupInfo(hashes = [hashes])]
 

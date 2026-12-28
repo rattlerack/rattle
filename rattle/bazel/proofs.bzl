@@ -9,7 +9,7 @@ private static that a public constant or static gets its value from. The other i
 changes which thread locals a function needs.
 """
 
-load(":checked.bzl", "CHECKED_ATTRIBUTES", "actions_for")
+load(":checked.bzl", "CHECKED_ATTRIBUTES", "actions_for", "sums_of")
 load(":limits.bzl", "limit_words")
 load(":logic.bzl", "LogicInfo", unchecked_logic = "logic")
 load(":malloc.bzl", "MALLOC_TUNING")
@@ -18,12 +18,14 @@ ProofInfo = provider(
     doc = "A proved crate.",
     fields = {
         "all_contracts": "A depset of its contracts and those of all the crates below it, for type checks.",
+        "all_contracts_sums": "A depset of the `contracts_sums` of it and of all the crates below it, for type checks.",
         "all_records": "A depset of what the contracts steps of it and of all the crates below it read, for trials.",
         "checks": "A depset of its theorem, its tests' and those of all the crates below it, which a proved build needs.",
         "contracts": "The File that its direct dependents' proofs read.",
+        "contracts_sums": "The File of the sum of `contracts`, from sums_of.",
         "is_sliced": "Whether a verdict takes only what it reaches of the crate.",
         "layouts": "A depset of what else its dependents' type checks read, which shows private fields.",
-        "library": "The standard library's crates at or below it, by name, each with its contracts and passed_on.",
+        "library": "The standard library's crates at or below it, by name, each with its contracts, contracts_sums and passed_on.",
         "passed_on": "The File beside its contracts, of what its interface reaches in the crates below it.",
         "theorem": "The File of its theorem, or for a sliced crate one that says that its types check.",
         "theorems": "A depset of what a verdict reads of it and of all the crates below it, in link order.",
@@ -75,13 +77,16 @@ def is_library(ctx):
 def _library_below(ctx):
     return {name: it for dep in ctx.attr.deps for name, it in dep[ProofInfo].library.items()}
 
-def contracts_below(ctx):
-    """The contracts that a crate's steps read, each with the File beside it.
+def _read_below(ctx):
+    """The crates whose contracts a crate's steps read.
 
-    They are its direct dependencies' and the standard library's, which no crate passes on.
+    They are its direct dependencies and the standard library's, which no crate passes on.
     """
-    read = _library_below(ctx).values() + [dep[ProofInfo] for dep in ctx.attr.deps]
-    return {it.contracts: it.passed_on for it in read}
+    return _library_below(ctx).values() + [dep[ProofInfo] for dep in ctx.attr.deps]
+
+def contracts_below(ctx):
+    """The contracts that a crate's steps read, each with the File beside it."""
+    return {it.contracts: it.passed_on for it in _read_below(ctx)}
 
 def crate_words(ctx, library_below = []):
     """The options that name a crate and its conditions."""
@@ -160,7 +165,7 @@ def logic_for(ctx, step):
     own, linux = _checked(ctx.attr.logic), _checked(ctx.attr._linux_logic)
     return linux if step == "verdict" and linux.hashes not in own.bases else own
 
-def _run_step(ctx, step, arguments, inputs, other_outputs = [], extension = None):
+def _run_step(ctx, step, arguments, inputs, given_sums = [], other_outputs = [], extension = None):
     output = ctx.actions.declare_file("%s.%s" % (ctx.label.name, extension or step))
     logic = logic_for(ctx, step)
     arguments = ["--checked-logic", logic.checked.path] + limits_for(ctx, step) + arguments
@@ -168,7 +173,7 @@ def _run_step(ctx, step, arguments, inputs, other_outputs = [], extension = None
     # antt trusts the cache beside a step's output. Declaring it has Bazel empty it first.
     cache = ctx.actions.declare_directory(output.basename + ".cache")
     action = _prover_action(ctx, step, logic, output, ctx.attr.threads, arguments, [logic.checked] + inputs, other_outputs + [cache])
-    actions_for(ctx).run(executable = ctx.executable._rattle, tools = ctx.files._rattle, **action)
+    actions_for(ctx, [logic.sums] + given_sums).run(executable = ctx.executable._rattle, tools = ctx.files._rattle, **action)
     return output
 
 def _in_package(file):
@@ -211,7 +216,7 @@ def if_io_tests(ctx, interfaces):
 def _antt_files(ctx, option, folder, files):
     return [word for file in files for word in [option, "%s=%s" % (antt_name(ctx, folder, file), file.path)]]
 
-def _run_crate_step(ctx, step, interfaces, codegen_interfaces, contracts, options, other_inputs, other_outputs = [], extension = None):
+def _run_crate_step(ctx, step, interfaces, codegen_interfaces, contracts, given_sums, options, other_inputs, other_outputs = [], extension = None):
     arguments = ctx.actions.args()
     arguments.add_all(interfaces, before_each = "--interface")
     arguments.add_all(codegen_interfaces, before_each = "--codegen-interface")
@@ -221,7 +226,7 @@ def _run_crate_step(ctx, step, interfaces, codegen_interfaces, contracts, option
     # Otherwise any edit to a source would change the step's output, and so rerun its dependents.
     arguments.add("--untracked")
     arguments.add(ctx.file.root)
-    return _run_step(ctx, step, [arguments], ctx.files.srcs + interfaces + codegen_interfaces + contracts + other_inputs, other_outputs, extension)
+    return _run_step(ctx, step, [arguments], ctx.files.srcs + interfaces + codegen_interfaces + contracts + other_inputs, given_sums, other_outputs, extension)
 
 def _processor(ctx):
     return ["--processor", ctx.attr.processor] if ctx.attr.processor else []
@@ -238,7 +243,9 @@ def prove_crate(ctx, interfaces, codegen_interfaces, is_shared):
     if crate_name(ctx) in library:
         fail("a crate below this one is also named `%s`" % crate_name(ctx))
     direct, passed = contracts_below(ctx).keys(), contracts_below(ctx).values()
+    direct_sums = depset([it.contracts_sums for it in _read_below(ctx)]).to_list()
     below = depset(transitive = [dep.all_contracts for dep in deps]).to_list()
+    below_sums = depset(transitive = [dep.all_contracts_sums for dep in deps])
 
     passed_on = ctx.actions.declare_file(ctx.label.name + ".contracts.below")
     layouts = ctx.actions.declare_file(ctx.label.name + ".contracts.layouts")
@@ -248,37 +255,40 @@ def prove_crate(ctx, interfaces, codegen_interfaces, is_shared):
     layouts_below = depset(transitive = [dep.layouts for dep in deps])
 
     specs, proofs = read_by_contracts(ctx), ctx.files.proofs
-    contracts = _run_crate_step(ctx, "contracts", interfaces, codegen_interfaces, direct, _antt_files(ctx, "--antt", "specs", specs), passed + specs, [layouts, passed_on, records])
+    contracts = _run_crate_step(ctx, "contracts", interfaces, codegen_interfaces, direct, direct_sums, _antt_files(ctx, "--antt", "specs", specs), passed + specs, [layouts, passed_on, records])
+    contracts_sums = sums_of(ctx, contracts.basename, depset([contracts]))
 
     # The contracts and typing steps are for other crates to share, so a program skips both. Its theorem
     # checks its contracts, and its verdict checks its types. A crate with its tests does the same.
     options = selection(ctx) + _antt_files(ctx, "--antt", "proofs", proofs)
     if not is_shared:
         alone = options + if_io_tests(ctx, interfaces) + _antt_files(ctx, "--spec", "specs", specs)
-        theorem = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct, alone, passed + specs + proofs)
+        theorem = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct, direct_sums, alone, passed + specs + proofs)
         linked = theorem
 
         # A harness reads the contracts, so its verdict needs a theorem that has their records.
         if ctx.attr.keeps_tests:
-            linked = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct + [contracts], options, passed + [passed_on, records] + proofs, extension = "linked-theorem")
+            linked = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct + [contracts], direct_sums + [contracts_sums], options, passed + [passed_on, records] + proofs, extension = "linked-theorem")
     else:
         options += ["--sliced"] if ctx.attr.sliced else []
-        untyped = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct + [contracts], options, passed + [passed_on, records] + proofs)
+        untyped = _run_crate_step(ctx, "theorem", interfaces, codegen_interfaces, direct + [contracts], direct_sums + [contracts_sums], options, passed + [passed_on, records] + proofs)
         arguments = ctx.actions.args().add_all(below, before_each = "--contracts").add(untyped)
         arguments.add_all(["--sliced"] if ctx.attr.sliced else [])
-        theorem = _run_step(ctx, "typing", [arguments], [untyped] + below + layouts_below.to_list())
+        theorem = _run_step(ctx, "typing", [arguments], [untyped] + below + layouts_below.to_list(), below_sums.to_list())
 
         # A verdict type checks its own slice, so it needn't wait for the whole crate's check.
         linked = untyped if ctx.attr.sliced else theorem
 
     if is_library(ctx):
-        library[crate_name(ctx)] = struct(contracts = contracts, passed_on = passed_on)
+        library[crate_name(ctx)] = struct(contracts = contracts, contracts_sums = contracts_sums, passed_on = passed_on)
     tests = [ctx.attr.with_tests[ProofInfo]] if ctx.attr.with_tests else []
     return ProofInfo(
         all_contracts = depset([contracts], transitive = [dep.all_contracts for dep in deps]),
+        all_contracts_sums = depset([contracts_sums], transitive = [below_sums]),
         all_records = depset([records], transitive = [dep.all_records for dep in deps]),
         checks = depset([theorem] if ctx.attr.proves_on_build else [], transitive = [it.checks for it in deps + tests]),
         contracts = contracts,
+        contracts_sums = contracts_sums,
         is_sliced = ctx.attr.sliced,
         passed_on = passed_on,
         layouts = depset([layouts], transitive = [layouts_below]),
@@ -291,7 +301,7 @@ def prove_and_compile(ctx, proof, options, bodies, other_inputs = [], other_outp
     """Checks `main`'s contract of the whole program, and compiles the proved MIR. `bodies` only guide the optimizer. Returns the executable's File."""
     theorems = proof.theorems.to_list()
     hints = [word for file in bodies for word in ["--bodies", file.path]]
-    return _run_step(ctx, "verdict", options + _processor(ctx) + hints + [file.path for file in theorems], bodies + theorems + other_inputs, other_outputs)
+    return _run_step(ctx, "verdict", options + _processor(ctx) + hints + [file.path for file in theorems], bodies + theorems + other_inputs, other_outputs = other_outputs)
 
 PROOF_ATTRIBUTES = CHECKED_ATTRIBUTES | {
     "axioms": attr.string_list(doc = "The axioms that its specs and proofs may use: `Prim.Axiom.lem`, `Prim.Axiom.ac` or those of its logic's libraries. It needs all that its dependencies list."),
@@ -312,14 +322,15 @@ def _checked_logic_impl(ctx):
     # The output is antt's cache, so with a copy of the base's it checks only the other libraries.
     bases = [_checked(ctx.attr.base).checked] if ctx.attr.base else []
     lines = ["cp -RL {0}/. {1}\nchmod -R u+w {1}".format(base.path, output.path) for base in bases]
-    actions_for(ctx).run_shell(
+    actions_for(ctx, [_checked(ctx.attr.base).sums] if ctx.attr.base else []).run_shell(
         command = "\n".join(["set -e"] + lines + ['exec %s "$@"' % ctx.executable._rattle.path]),
         tools = ctx.files._rattle,
         **_prover_action(ctx, "logic", logic, output, threads = 1 if ctx.attr.base else 8, arguments = [], inputs = bases)
     )
+    sums = sums_of(ctx, ctx.label.name, depset([output, logic.hashes], transitive = [logic.sources]))
     return [
         DefaultInfo(files = depset([output])),
-        LogicInfo(bases = logic.bases, checked = output, hashes = logic.hashes, roots = logic.roots, sources = logic.sources),
+        LogicInfo(bases = logic.bases, checked = output, hashes = logic.hashes, roots = logic.roots, sources = logic.sources, sums = sums),
     ]
 
 checked_logic = rule(

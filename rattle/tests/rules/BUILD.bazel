@@ -3,7 +3,7 @@
 
 load("//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
 load("//tests:defs.bzl", "theorem_test")
-load(":defs.bzl", "proves_test")
+load(":defs.bzl", "proves_test", "sums_test")
 
 rattle_library(name = "below")
 
@@ -81,3 +81,15 @@ proves_test(
     proves = BELOW + [":proved_library"],
     target = ":theorem",
 )
+
+[
+    sums_test(
+        name = name + "_sums_test",
+        crate = "//library/core",
+        logic = "//bazel:" + name,
+    )
+    for name in [
+        "checked_linux_logic",
+        "checked_logic",
+    ]
+]
