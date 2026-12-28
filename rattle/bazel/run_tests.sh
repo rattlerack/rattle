@@ -27,12 +27,13 @@ reason_for() {
 # Each byte as a space and two digits, since a variable can't hold every byte.
 hexadecimal() { od -An -v -tx1 | awk '{ for (i = 1; i <= NF; i++) printf " %s", $i }'; }
 
-# within SECONDS COMMAND...: ends it after that time. macOS has no `timeout`, and there SIGALRM ends it.
+# within SECONDS COMMAND...: ends it after that time, with its errors in $errors. macOS has no `timeout`, and there SIGALRM ends it.
+# The errors are the command's alone: with the function's sent there, the shell's report of a signal would be among them.
 within() {
   if command -v timeout > /dev/null; then
-    timeout "$@"
+    timeout "$@" 2> "$errors"
   else
-    perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$@"
+    perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" 2> "$errors"
   fi
 }
 
@@ -66,7 +67,7 @@ while read -r id name expected text; do
   for executable in "$harness" "$io_harness"; do
     # The outer redirection hides only the shell's own report of a signal.
     status=0
-    { within "${4:-60}" "$executable" "$id" < /dev/null 2> "$errors"; } 2> /dev/null || status=$?
+    { within "${4:-60}" "$executable" "$id" < /dev/null; } 2> /dev/null || status=$?
     cat "$errors" >&2
     [ $status = 52 ] || break
   done
