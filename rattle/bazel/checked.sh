@@ -21,13 +21,18 @@ set -euo pipefail
 # macOS's sha256sum is in /sbin.
 export LC_ALL=C PATH=$PATH:/sbin
 
+# Whether there is an openssl that works, by the sum of no bytes. A sandbox may lack the configuration that it reads.
+has_openssl() {
+  [[ $(openssl dgst -sha256 -r < /dev/null 2> /dev/null) = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\ \** ]]
+}
+
 # Prints what sha256sum does for the files that the standard input lists.
 sums_of() {
   local list
   list=$(cat)
   # The sha256sum of many Linux systems doesn't use the processor's instructions for it, and takes five times as long.
   # It also writes a name with a backslash in its own way.
-  if [[ $OSTYPE = linux* && $list != *\\* ]] && command -v openssl > /dev/null; then
+  if [[ $OSTYPE = linux* && $list != *\\* ]] && has_openssl; then
     tr '\n' '\0' <<< "$list" | xargs -0 openssl dgst -sha256 -r | sed -E 's/^([0-9a-f]{64}) \*/\1  /'
   else
     tr '\n' '\0' <<< "$list" | xargs -0 sha256sum --

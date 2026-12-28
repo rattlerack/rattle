@@ -71,18 +71,19 @@ echo missing.sums > sums
 refuses 'cannot read missing.sums' take false step
 : > sums
 
-# It takes the sums from openssl if that is there. Without it, the entry and the given sums are the same.
-mkdir tools
-ln -sf /bin/* /usr/bin/* tools
-rm -f tools/openssl
-PATH=$PWD/tools run take false step
-printf '%s\n' lib.rt library rattle > listed
-bash "$script" sums listed given.sums
-PATH=$PWD/tools bash "$script" sums listed other.sums
-sha256sum -- lib.rt library rattle | tee expected.sums | cmp - given.sums
-cmp expected.sums other.sums
-echo missing > listed
-for path in "$PATH" "$PWD/tools"; do
+# It takes the sums from openssl if that is there and works. If not, the entry and the given sums are the same.
+mkdir without broken
+ln -sf /bin/* /usr/bin/* without
+rm -f without/openssl
+printf '#!/bin/sh\necho "no configuration" >&2\nexit 1\n' > broken/openssl
+chmod +x broken/openssl
+sha256sum -- lib.rt library rattle > expected.sums
+for path in "$PATH" "$PWD/without" "$PWD/broken:$PATH"; do
+  PATH=$path run take false step
+  printf '%s\n' lib.rt library rattle > listed
+  PATH=$path bash "$script" sums listed given.sums
+  cmp expected.sums given.sums
+  echo missing > listed
   if PATH=$path bash "$script" sums listed given.sums 2> errors; then
     echo "should refuse a missing file"
     exit 1
