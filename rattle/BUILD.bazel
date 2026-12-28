@@ -14,12 +14,13 @@ prebuilt_compiler(
     visibility = ["//visibility:public"],
 )
 
-# A release's proof results. bazel/checked.bzl says when the rules take them.
+# A release's proof results, each a folder. bazel/checked.bzl says when the rules take them.
 filegroup(
     name = "checked",
     srcs = glob(
-        ["build/checked/*.tar"],
+        ["build/checked/*"],
         allow_empty = True,
+        exclude_directories = 0,
     ),
     visibility = ["//visibility:public"],
 )

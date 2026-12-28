@@ -2,17 +2,23 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
-# Takes MODE BIN REPOSITORY COMPILER INPUTS SUMS OUTPUTS COMMAND FOLDER ARGUMENT.., where COMPILER,
+# Takes MODE BIN REPOSITORY COMPILER INPUTS SUMS OUTPUTS CACHE COMMAND FOLDER ARGUMENT.., where COMPILER,
 # INPUTS, SUMS and OUTPUTS list files. REPOSITORY is Bazel's name for this workspace, which is empty unless another module is the root.
 #
 # FOLDER holds a step's outputs under a hash of the compiler, the arguments and every input. It leaves
 # out the command and the environment, which the rules fix.
 #
+# CACHE is empty, or the folder of antt's cache beside the outputs. No other step reads that, so it is emptied when the step has run.
+#
 # Each file of SUMS is what sha256sum printed for files that many steps read, so that a build hashes those once. A file
 # that is in none of them is hashed here. So SUMS changes no key.
 #
-# MODE is take, record or reuse=KEPT:.., where each KEPT is another such folder. The last takes the outputs from the
-# first of those that has them, and leaves its name in FOLDER/KEY.taken, or else records them in FOLDER.
+# MODE is take, record or reuse=KEPT:.. With record, the step runs, and its outputs are packed as FOLDER/KEY.tar. With take,
+# they are links to the files of FOLDER/KEY, where they lie as `lay` unpacked them, so a build has no copy of them. Each KEPT
+# is a folder of packed outputs. The last mode takes a step's from the first of those that has them, and leaves its name in
+# FOLDER/KEY.taken, or else records them in FOLDER.
+#
+# With lay FOLDER KEY.tar.. in place of all that, it unpacks each as FOLDER/KEY.
 #
 # With sums LIST OUTPUT in place of all that, it makes such a file of the listed files' sums.
 #
@@ -44,8 +50,38 @@ if [ "$1" = sums ]; then
   exit
 fi
 
-mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 sums=$6 outputs=$7 command=$8 folder=$9
-shift 9
+# Whether ENTRY has only files and folders, with names that stay below the folder that they are unpacked in.
+has_only_files() {
+  local members names
+  members=$(tar -tvf "$1") && names=$(tar -Ptf "$1") &&
+    ! grep -q '^[^-d]' <<< "$members" && ! grep -qE '^/|(^|/)\.\.(/|$)' <<< "$names"
+}
+
+# unpack ENTRY KEY FOLDER [MEMBER]..: unpacks these members, or all, of an entry that is whole.
+unpack() {
+  has_only_files "$1" || { echo "error: $1 has a link, a special file or a name that leaves its folder" >&2; exit 1; }
+  [ "$(tar -xOf "$1" key)" = "$2" ] || { echo "error: $1 is damaged" >&2; exit 1; }
+  tar --no-same-owner --no-same-permissions -mxf "$1" -C "$3" "${@:4}"
+  # What was unpacked is checked again, before it gets its place.
+  [ -z "$(find "$3" ! -type d ! \( -type f -links 1 \))" ] || { echo "error: $1 hides a link or a special file" >&2; exit 1; }
+}
+
+if [ "$1" = lay ]; then
+  mkdir -p "$2"
+  taken=$(mktemp -d -p "$2")
+  trap 'rm -rf "$taken"' EXIT
+  for entry in "${@:3}"; do
+    key=$(basename "$entry" .tar)
+    mkdir "$taken/$key"
+    unpack "$entry" "$key" "$taken/$key"
+    rm -rf "${2:?}/$key"
+    mv "$taken/$key" "$2/$key"
+  done
+  exit
+fi
+
+mode=$1 bin=$2 repository=$3 compiler=$4 inputs=$5 sums=$6 outputs=$7 cache=$8 command=$9 folder=${10}
+shift 10
 
 # Prints each word with its paths as they are when this workspace is the root, and with BIN for Bazel's
 # output folder, whose name depends on options that no proof reads.
@@ -111,38 +147,43 @@ lines=()
 while IFS= read -r line; do lines+=("$line"); done <<< "$listed"
 key=$(set -e; { echo "$compilers"; portable $# "$@"; portable "${lines[@]}" | sort -z; } | sha256sum)
 key=${key%% *}
-entry=$folder/$key.tar
 
 bin+=${repository:+/external/$repository}
 results=()
 while IFS= read -r result; do results+=("${result#"$bin/"}"); done < "$outputs"
 
-# Only files and folders, with names that stay below the folder that they are unpacked in.
-has_only_files() {
-  local members names
-  members=$(tar -tvf "$entry") && names=$(tar -Ptf "$entry") &&
-    ! grep -q '^[^-d]' <<< "$members" && ! grep -qE '^/|(^|/)\.\.(/|$)' <<< "$names"
-}
-
-# pack LAST: makes the entry of the results, and of the key in the folder LAST.
+# pack ENTRY LAST: makes the entry of the results, and of the key in the folder LAST.
 pack() {
   local result
   if [[ $(tar --version) == *GNU* ]]; then
     tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX,a-st --hard-dereference \
-      -cf "$entry" -C "$bin" "${results[@]}" -C "$1" key
+      -cf "$1" -C "$bin" "${results[@]}" -C "$2" key
     return
   fi
   # macOS's tar takes a file's mode and time as they are, so it packs a copy. A link stays one, and is refused below.
   for result in "${results[@]}"; do
-    mkdir -p "$(dirname "$1/copy/$result")"
-    cp -RP "$bin/$result" "$1/copy/$result"
+    mkdir -p "$(dirname "$2/copy/$result")"
+    cp -RP "$bin/$result" "$2/copy/$result"
   done
-  mv "$1/key" "$1/copy"
-  chmod -R u=rwX,go=rX "$1/copy"
-  find "$1/copy" -exec env TZ=UTC0 touch -h -t 197001010000 {} +
-  (cd "$1/copy" && for result in "${results[@]}"; do find "$result" | sort; done; echo key) |
+  mv "$2/key" "$2/copy"
+  chmod -R u=rwX,go=rX "$2/copy"
+  find "$2/copy" -exec env TZ=UTC0 touch -h -t 197001010000 {} +
+  (cd "$2/copy" && for result in "${results[@]}"; do find "$result" | sort; done; echo key) |
     tar --no-mac-metadata --no-xattrs --no-acls --no-fflags --uid 0 --gid 0 --uname '' --gname '' \
-      --no-recursion -cf "$entry" -C "$1/copy" -T -
+      --no-recursion -cf "$1" -C "$2/copy" -T -
+}
+
+# link FROM TO: links to a file, or a folder of links to a folder's files, since a step's output has to be a folder of its own.
+link() {
+  local folder
+  if [ ! -d "$1" ]; then
+    ln -s "$1" "$2"
+    return
+  fi
+  while IFS= read -r folder; do
+    mkdir "$2$folder"
+    find "$1$folder" -mindepth 1 -maxdepth 1 -type f -exec bash -c 'ln -s "$@" "$0"' "$2$folder" {} +
+  done < <(cd "$1" && find . -type d | sed 's/^\.//')
 }
 
 taken_from=
@@ -151,7 +192,7 @@ if [[ $mode = reuse=* ]]; then
   mode=record
   for from in "${kept[@]}"; do
     if [ -f "$from/$key.tar" ]; then
-      mode=take entry=$from/$key.tar taken_from=$from
+      mode=reuse taken_from=$from
       break
     fi
   done
@@ -159,6 +200,7 @@ fi
 
 if [ "$mode" = record ]; then
   bash -c "$command" - "$@"
+  [ -z "$cache" ] || find "$cache" -mindepth 1 -delete
   # The step can write here too.
   rm -rf "$folder"
   mkdir "$folder"
@@ -167,21 +209,29 @@ if [ "$mode" = record ]; then
   last=$(mktemp -d "${TMPDIR:-/tmp}/rattle.XXXXXX")
   trap 'rm -rf "$last"' EXIT
   echo "$key" > "$last/key"
-  pack "$last"
-  has_only_files || { echo "error: ${results[0]} has a link or a special file" >&2; exit 1; }
-elif [ -f "$entry" ]; then
-  has_only_files || { echo "error: $entry has a link, a special file or a name that leaves its folder" >&2; exit 1; }
-  [ "$(tar -xOf "$entry" key)" = "$key" ] || { echo "error: $entry is damaged" >&2; exit 1; }
-  # What was unpacked is checked again, before it gets its place.
+  pack "$folder/$key.tar" "$last"
+  has_only_files "$folder/$key.tar" || { echo "error: ${results[0]} has a link or a special file" >&2; exit 1; }
+elif [ "$mode" = reuse ]; then
   taken=$(mktemp -d -p "$bin")
   trap 'rm -rf "$taken"' EXIT
-  tar --no-same-owner --no-same-permissions -mxf "$entry" -C "$taken" "${results[@]}"
-  [ -z "$(find "$taken" ! -type d ! \( -type f -links 1 \))" ] || { echo "error: $entry hides a link or a special file" >&2; exit 1; }
+  unpack "$taken_from/$key.tar" "$key" "$taken" "${results[@]}"
   for result in "${results[@]}"; do
     rm -rf "${bin:?}/$result"
     mv "$taken/$result" "$bin/$result"
   done
-  [ -z "$taken_from" ] || printf '%s\n' "$taken_from" > "$folder/$key.taken"
+  printf '%s\n' "$taken_from" > "$folder/$key.taken"
+elif [ -d "$folder/$key" ]; then
+  # Bazel gives a step links to its inputs, and those go when the step ends.
+  entry=$(cd -P "$folder/$key" && pwd)
+  [ -z "$(find "$entry" ! -type d ! -type f)" ] || { echo "error: $entry has a link or a special file" >&2; exit 1; }
+  for result in "${results[@]}"; do
+    [ -e "$entry/$result" ] || { echo "error: $entry is damaged: it has no $result" >&2; exit 1; }
+  done
+  [ "$(cat "$entry/key")" = "$key" ] || { echo "error: $entry is damaged" >&2; exit 1; }
+  for result in "${results[@]}"; do
+    rm -rf "${bin:?}/$result"
+    link "$entry/$result" "$bin/$result"
+  done
 else
   echo "error: build/checked has no ${results[0]} for this compiler, source and options" >&2
   echo "Unpack the release's there, or build with --define checked=off to check it yourself." >&2

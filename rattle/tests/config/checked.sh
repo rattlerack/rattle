@@ -19,8 +19,11 @@ echo bin/out > outputs
 # run MODE COMMAND ARGUMENT..
 run() {
   rm -rf bin/out
-  bash "$script" "$1" bin "" compiler inputs sums outputs "$2" checked "${@:3}" 2> errors
+  bash "$script" "$1" bin "" compiler inputs sums outputs "${cache:-}" "$2" checked "${@:3}" 2> errors
 }
+
+# lay TAR..: unpacks packed outputs for `take`.
+lay() { bash "$script" lay checked "$@" 2> errors; }
 
 # refuses MESSAGE MODE COMMAND ARGUMENT..
 refuses() {
@@ -29,10 +32,51 @@ refuses() {
 
 two_files='mkdir bin/out; echo a > bin/out/a; echo b > bin/out/b'
 run record "$two_files; touch checked/extra.tar" step
-entry=$(echo checked/*)
-[ -f "$entry" ]
+packed=$(echo checked/*)
+[ -f "$packed" ]
+mv "$packed" .
+packed=$(basename "$packed")
+entry=checked/${packed%.tar}
+refuses 'has no' take false step
+lay "$packed"
+[ "$(ls checked)" = "${packed%.tar}" ]
+
+# What it takes stays where it is: the build gets a folder of its own, with links to the files.
 run take false step
 [ "$(cat bin/out/*)" = $'a\nb' ]
+[ -d bin/out ] && [ ! -L bin/out ]
+[ "$(readlink bin/out/a)" = "$PWD/$entry/out/a" ]
+
+# In a step, the entry is itself a link, to a link, which both go when the step ends.
+mv checked real
+mkdir checked
+ln -s "$PWD/real/${packed%.tar}" between
+ln -s "$PWD/between" "$entry"
+run take false step
+[ "$(readlink bin/out/b)" = "$PWD/real/${packed%.tar}/out/b" ]
+rm -r checked between
+mv real checked
+
+# An output that is a file is a link, and a folder's folders are the build's own.
+run record 'mkdir -p bin/out/below/empty; echo a > bin/out/below/a' folders
+folders=$(echo checked/*.tar)
+mv "$folders" folders.tar
+bash "$script" lay checked folders.tar 2> errors && { echo "should refuse an entry of another name"; exit 1; }
+grep -qF damaged errors
+mkdir renamed
+mv folders.tar "renamed/$(basename "$folders")"
+lay renamed/*.tar "$packed"
+run take false folders
+[ -L bin/out/below/a ] && [ ! -L bin/out/below ] && [ -d bin/out/below/empty ]
+echo bin/one > outputs
+run record 'echo one > bin/one' file
+mv checked/*.tar renamed
+lay renamed/*.tar "$packed"
+run take false file
+[ -L bin/one ] && [ "$(cat bin/one)" = one ]
+echo bin/out > outputs
+rm -r bin/one checked renamed
+lay "$packed"
 refuses 'has no' take false another
 
 # A compiler's library has the prover, so with another one the entry doesn't count.
@@ -92,13 +136,18 @@ done
 
 # planted TAR_OPTION..: the entry has these members too.
 planted() {
-  cp whole "$entry"
-  tar --absolute-names -rf "$entry" "$@"
-  refuses 'a link' take false step
+  cp whole "given/$packed"
+  tar --absolute-names -rf "given/$packed" "$@"
+  refuses 'a link' "$reuse" false step
   [ ! -e escaped ] && [ ! -e bin/out ]
+  ! lay "given/$packed" && grep -qF 'a link' errors
+  [ ! -e escaped ] && [ ! -e "$entry" ]
 }
 
-cp "$entry" whole
+rm -r checked
+mkdir checked own given
+reuse=reuse=$PWD/own:$PWD/given
+cp "$packed" whole
 echo planted > new
 ln -s "$PWD" link
 ln new hard
@@ -113,22 +162,49 @@ tar() {
   command tar "$@" && { [[ $* != *-mxf* ]] || ln -s .. "$6/out/c"; }
 }
 export -f tar
-cp whole "$entry"
-refuses 'hides a link' take false step
+cp whole "given/$packed"
+refuses 'hides a link' "$reuse" false step
 [ ! -e bin/out ]
 unset -f tar
 
 # A member that is no result stays in the archive.
-cp whole "$entry"
-tar -rf "$entry" new
-run take false step
+cp whole "given/$packed"
+tar -rf "given/$packed" new
+run "$reuse" false step
 [ ! -e bin/new ]
 
-head -c 1536 whole > "$entry"
-refuses damaged take false step
+head -c 1536 whole > "given/$packed"
+refuses damaged "$reuse" false step
+rm "given/$packed" checked/*
 run record "$two_files" another
-cp whole checked/*
-refuses damaged take false another
+another=$(basename checked/*.tar)
+rm checked/*
+cp whole "given/$another"
+refuses damaged "$reuse" false another
+rm "given/$another"
+
+# Of a laid out entry, a link, a missing output or another key is refused.
+rm -rf checked
+cp whole "$packed"
+for harm in 'ln -s "$PWD/new" "$entry/out/c"' 'mkfifo "$entry/out/c"' 'rm -r "$entry/out"' 'echo other > "$entry/key"' 'rm "$entry/key"'; do
+  lay "$packed"
+  eval "$harm"
+  ! run take false step || { echo "should refuse: $harm"; exit 1; }
+  [ ! -e bin/out ]
+done
+lay "$packed"
+run take false step
+
+# antt's cache goes when a step has run, if its folder is named, and the folder stays. What was taken has none.
+cache=bin/out.cache
+mkdir -p bin/out.cache/deep
+run record "$two_files; echo proof > bin/out.cache/deep/a" step
+[ -d bin/out.cache ] && [ -z "$(ls bin/out.cache)" ]
+cmp checked/*.tar whole
+cache=
+run record "$two_files; echo proof > bin/out.cache/a" step
+[ "$(cat bin/out.cache/a)" = proof ]
+rm -r bin/out.cache
 
 mkdir outside
 run record "$two_files; rm -r checked; ln -s outside checked" step
@@ -138,9 +214,8 @@ refuses 'a link' record "$two_files; ln -s .. bin/out/c" step
 
 # With `reuse`, a step takes its outputs from the first of the named folders that has them, and says which. Otherwise it
 # runs, and leaves its own entry.
-rm -rf checked
+rm -rf checked own given
 mkdir checked own given
-reuse=reuse=$PWD/own:$PWD/given
 run "$reuse" "$two_files" step
 entry=$(echo checked/*)
 cmp "$entry" whole

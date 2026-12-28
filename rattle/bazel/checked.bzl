@@ -3,13 +3,14 @@
 # Modified by RattleRack contributors, 2026.
 """Takes the logic's and the library's proof results from a release, in place of checking them.
 
-With `--define checked=take`, each of their steps copies its outputs from build/checked, which is
+With `--define checked=take`, the outputs of each of their steps are links to the files in build/checked, which is
 trusted. With `--define checked=record`, each runs as usual and also packs them. Otherwise this does nothing.
 
 `--define reuse=FOLDER:..` does the same for every other crate's contracts, theorems and typing, step by step. A step
 whose results are in one of those folders, which are trusted and given by their absolute paths, takes them. Any
 other runs as usual and packs its results. OUTPUT.record then holds the packed results, or KEY.taken with the
 folder that they came from. A verdict always runs.
+With `checked=take` too, such a step empties antt's cache beside its output, which only another check of all that it proved reads.
 """
 
 CHECKED_ATTRIBUTES = {
@@ -99,12 +100,19 @@ def actions_for(ctx, given_sums):
 
         # No other step reads antt's cache beside an output.
         results = _as_file(ctx, [file for file in outputs if file.extension != "cache"], expand_directories = False)
+        caches = [file.path for file in outputs if file.extension == "cache"] if ctx.var.get("checked") == "take" else []
         compiler = ctx.files._checked_by if is_released else ctx.files._rattle
         sums = given_sums + [ctx.file._checked_by_sums if is_released else ctx.file._rattle_sums]
-        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), _as_file(ctx, sums), results, command]
+        words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), _as_file(ctx, sums), results, "".join(caches), command]
         if mode == "take":
             folder, others = (ctx.label.workspace_root or ".") + "/build/checked", ctx.files._checked
-            kwargs = {"mnemonic": "RattleTake", "progress_message": progress_message.replace("Checking", "Taking")}
+
+            # Bazel's own cache would copy what the links lead to.
+            kwargs = {
+                "execution_requirements": {"no-cache": ""},
+                "mnemonic": "RattleTake",
+                "progress_message": progress_message.replace("Checking", "Taking"),
+            }
         else:
             record = ctx.actions.declare_directory(outputs[0].basename + ".record")
             folder, others, outputs = record.path, [], outputs + [record]

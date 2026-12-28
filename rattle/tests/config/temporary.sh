@@ -52,7 +52,11 @@ echo rattle > compiler
 echo library/src/Lib.antt > inputs
 echo bin/result > outputs
 : > sums
-runs 1 checked.sh record bin "" compiler inputs sums outputs 'echo result > bin/result' checked
+runs 1 checked.sh record bin "" compiler inputs sums outputs "" 'echo result > bin/result' checked
 rm bin/result
-runs 1 checked.sh take bin "" compiler inputs sums outputs false checked
+runs 1 checked.sh "reuse=$PWD/checked" bin "" compiler inputs sums outputs "" false checked
+[ "$(cat bin/result)" = result ]
+rm bin/result
+runs 1 checked.sh lay laid checked/*.tar
+runs 0 checked.sh take bin "" compiler inputs sums outputs "" false laid
 [ "$(cat bin/result)" = result ]
