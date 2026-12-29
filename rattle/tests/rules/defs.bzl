@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
 
-"""Tests of which proofs a build would run, which read the action graph and build nothing, and one of the sums that kept results go by."""
+"""Tests of which steps a build would run, which read the action graph and build nothing, and one of the sums that kept results go by."""
 
 load("//bazel:logic.bzl", "LogicInfo")
 load("//bazel:proofs.bzl", "ProofInfo")
@@ -115,3 +115,31 @@ _sums_test = rule(
 def sums_test(**kwargs):
     """Checks that the sums which a kept result's key takes are those of the compiler's files, of `crate`'s contracts and of all that a step reads of `logic`."""
     _sums_test(**dict(kwargs, size = "small"))
+
+def _interfaces_test_impl(ctx):
+    expected = "RattleTake" if ctx.var.get("compiled") == "take" else "RattleInterface"
+    errors, found = [], False
+    for action in ctx.attr.target[_GraphInfo].actions.to_list():
+        for file in action.outputs.to_list():
+            if file.extension != "rti":
+                continue
+            of_library = file.owner.package.startswith("library/") and not file.owner.name.endswith(".tests")
+            found = found or of_library
+            if action.mnemonic != (expected if of_library else "RattleInterface"):
+                errors.append("%s is by %s" % (file.owner, action.mnemonic))
+    if not found:
+        errors.append("the target has no crate of the library's below it")
+
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    ctx.actions.write(script, "#!/bin/sh\n%sexit %d\n" % ("".join(['echo "%s"\n' % it for it in errors]), 1 if errors else 0), is_executable = True)
+    return [DefaultInfo(executable = script)]
+
+_interfaces_test = rule(
+    implementation = _interfaces_test_impl,
+    attrs = {"target": attr.label(aspects = [_graph])},
+    test = True,
+)
+
+def interfaces_test(**kwargs):
+    """Checks that with `--define compiled=take` a build takes the interfaces of the library's crates and compiles all others, and that without it compiles all."""
+    _interfaces_test(**dict(kwargs, size = "small"))

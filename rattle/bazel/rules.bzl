@@ -23,6 +23,7 @@ A crate is identified by its target's name alone, so two crates in one program c
 TODO(crate-ids): give each crate an id apart from its name.
 """
 
+load(":checked.bzl", "actions_for")
 load(":dev.bzl", "dev_script")
 load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "foreign_info", "image_library", "link_image")
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
@@ -66,6 +67,21 @@ def _run_step(ctx, step, extension, arguments, inputs, other_outputs = [], least
     if output.extension == "unproved":
         common.add("--unproved")
     common.add_all(limit_words(ctx))
+
+    if step == "interface" and is_library(ctx):
+        # A release has these.
+        actions_for(ctx, [], "compiled").run_shell(
+            command = 'exec %s "$@"' % ctx.executable._rattle.path,
+            tools = ctx.files._rattle,
+            arguments = [common, arguments],
+            inputs = depset(inputs),
+            outputs = [output] + other_outputs,
+            env = MALLOC_TUNING,
+            execution_requirements = {"cpu:%d" % threads: ""},
+            mnemonic = "RattleInterface",
+            progress_message = "Running the interface step of %{label}",
+        )
+        return output
 
     ctx.actions.run(
         executable = ctx.executable._rattle,

@@ -1,10 +1,13 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
-"""Takes the logic's and the library's proof results from a release, in place of checking them.
+"""Takes the logic's and the library's proof results from a release, in place of checking them, and the library's interfaces.
 
 With `--define checked=take`, the outputs of each of their steps are links to the files in build/checked, which is
 trusted. With `--define checked=record`, each runs as usual and also packs them. Otherwise this does nothing.
+
+`--define compiled=take` or `=record` does the same for the interfaces of the library's crates, which lie in the same folder.
+A verdict then rests on them as they were compiled there, and with `compiled=off`, the default, on those compiled here.
 
 `--define reuse=FOLDER:..` does the same for every other crate's contracts, theorems and typing, step by step. A step
 whose results are in one of those folders, which are trusted and given by their absolute paths, takes them. Any
@@ -69,16 +72,17 @@ sums = rule(
     },
 )
 
-def actions_for(ctx, given_sums):
+def actions_for(ctx, given_sums, define = "checked"):
     """Gives `ctx.actions`, or a stand-in whose `run_shell` goes through checked.sh.
 
     Args:
       ctx: the rule's.
       given_sums: what sums_of returned for files that the steps read.
+      define: which `--define` says what a step of a release's does: `checked`, or `compiled` for one that proves nothing.
     """
-    mode = ctx.var.get("checked", "off")
+    mode = ctx.var.get(define, "off")
     if mode not in ["off", "record", "take"]:
-        fail("--define checked has to be off, record or take")
+        fail("--define %s has to be off, record or take" % define)
     kept = ctx.var.get("reuse", "off")
     if kept != "off" and [folder for folder in kept.split(":") if not folder.startswith("/")]:
         fail("--define reuse has to be off, or absolute paths with a colon between them")
@@ -116,7 +120,7 @@ def actions_for(ctx, given_sums):
             kwargs = {
                 "execution_requirements": {"no-cache": ""},
                 "mnemonic": "RattleTake",
-                "progress_message": progress_message.replace("Checking", "Taking"),
+                "progress_message": progress_message.replace("Checking", "Taking").replace("Running", "Taking"),
             }
         else:
             folder, others = "", []
