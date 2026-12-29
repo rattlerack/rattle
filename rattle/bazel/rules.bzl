@@ -30,7 +30,7 @@ load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "fore
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load(":malloc.bzl", "MALLOC_TUNING")
 load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate", "script_words")
-load(":target.bzl", "HAS_OPTIMIZER", "LISTS_REACH")
+load(":target.bzl", "HAS_OPTIMIZER", "LISTS_REACH", "LOADS_FOREIGN_CODE")
 
 CrateInfo = provider(
     doc = "A compiled crate.",
@@ -315,7 +315,12 @@ def _hosted_binary_impl(ctx):
     crate = ctx.attr.crate[CrateInfo]
     executable = _link(ctx, "link", "unproved", _unproved_objects(ctx, crate), [ctx.executable.image])
     checks = ctx.attr.crate[ProofInfo].checks if ctx.attr.checks_proofs else depset()
-    return [crate, DefaultInfo(executable = _publish(ctx, executable)), OutputGroupInfo(_validation = checks)]
+    published, beside = _publish(ctx, executable), [ctx.executable.image] if LOADS_FOREIGN_CODE else []
+    return [
+        crate,
+        DefaultInfo(executable = published, files = depset([published] + beside), runfiles = ctx.runfiles(beside)),
+        OutputGroupInfo(_validation = checks, image = depset([ctx.executable.image])),
+    ]
 
 def _check_axioms(ctx):
     """Foreign code can run with no import, as a constructor does."""
@@ -585,7 +590,7 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     _imports(name = name + ".imports", crate = crate, **(common | ({} if foreign else level)))
     image = _identifier(name) + "_image"
     link = link_c_image if rust_deps == None else link_image
-    link(image, crate, name + ".imports", options)
+    image = link(image, crate, name + ".imports", options)
     if foreign:
         proving = _among(attributes, ["large", "logic", "proof_megabytes"])
         _conditional_binary(name = name, axioms = axioms, crate = crate, fallback = fallback, image = image, profile = profile, **(common | level | config | proving))

@@ -22,7 +22,8 @@ steps:
   bodies ROOT             write the crate's MIR, for the next two steps
   export BODIES           write the generic and inline bodies that other crates may copy
   object BODIES EXPORT... write machine code that no theorem covers, given every crate below
-  imports OBJECT...       write an ELF object that names their foreign functions, for an image
+  imports OBJECT...       write an ELF object that names their foreign functions, for an image, or for
+                          macOS a file of clang's options that make a library have them
   link OBJECT...          write an executable that runs the crate's main
   interpret MIR...        interpret the crate's main, print its output and write how it ended
   expand ROOT             write what the crate's macros write outside its bodies, for a reader
@@ -64,7 +65,8 @@ options:
   --codegen-interface FILE  the codegen interface of a dependency
   --codegen-output FILE     where the interface step also writes the codegen interface
   --export-output FILE      where the bodies step also writes what `export` would
-  --image FILE              what the system's linker made of the imports, foreign code and libc
+  --image FILE              what the system's linker made of the imports, foreign code and libc; for
+                            macOS a library, which the program finds at the path in its header
   --axiom PATH              let a verdict with an --image take the contracts of the foreign
                             functions in a crate or MODULE::*, or of this one, as axioms
   --axiom MODULE.NAME       let proofs use Prim.Axiom.lem, Prim.Axiom.ac or an axiom of a --logic;

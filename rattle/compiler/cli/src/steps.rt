@@ -183,8 +183,25 @@ pub fn shims(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
 #[unconfined]
 pub fn imports(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     let (_, objects) = read_objects(arguments, pool)?;
+    if let BuildTarget::Arm64Macos = arguments.target {
+        return imports_for_macos(arguments, objects);
+    }
     let boundary = boundary_of(arguments, &objects)?;
     disk::write(arguments.output, &hosted::imports(&boundary))
+}
+
+/// Writes options for clang, a line for each, that make a library have the program's foreign functions. An archive's are
+/// left out of one that doesn't ask for them.
+#[unconfined]
+fn imports_for_macos(arguments: &Arguments<'_>, objects: Vec<Object>) -> Result<(), String> {
+    let (_, names) = arm64_adapters::add(objects, arguments.limits).map_err(
+        |error| format!("error: {}", messages::macos_adapter_error(&error)),
+    )?;
+    let mut options = String::new();
+    for name in &names {
+        options.push_str(&format!("-Wl,-u,_{}\n", name.as_str()));
+    }
+    disk::write(arguments.output, options.as_bytes())
 }
 
 #[unconfined]

@@ -12,10 +12,14 @@ load("//bazel:target.bzl", "HAS_OPTIMIZER")
 PANICKED = 132
 OVERFLOWED = 133
 
-def _script(ctx, text, files):
+def _script(ctx, text, files, program = None):
+    """A test, whose `program` may need files of its own beside it."""
     script = ctx.actions.declare_file(ctx.label.name + ".sh")
     ctx.actions.write(script, "#!/bin/sh\n" + text, is_executable = True)
-    return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files))]
+    runfiles = ctx.runfiles(files)
+    if program:
+        runfiles = runfiles.merge(program[DefaultInfo].default_runfiles)
+    return [DefaultInfo(executable = script, runfiles = runfiles)]
 
 _SIGNAL = """ &
 while [ ! -s $TEST_TMPDIR/output ] && kill -0 $!; do sleep 0.01; done
@@ -39,7 +43,7 @@ echo "exited with $status"
         signal = _SIGNAL.format(ctx.attr.signal) if ctx.attr.signal else "",
         status = ctx.attr.status,
     )
-    return _script(ctx, text, [program] + ctx.files.input + ctx.files.output)
+    return _script(ctx, text, [program] + ctx.files.input + ctx.files.output, ctx.attr.program)
 
 _run_test = rule(
     implementation = _run_test_impl,

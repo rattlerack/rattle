@@ -11,6 +11,7 @@ load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_common", "rust_library", "rust_library_group", "rust_static_library")
 load(":proofs.bzl", "crate_name")
 load(":rust.bzl", "RUSTC_FLAGS")
+load(":target.bzl", "LOADS_FOREIGN_CODE")
 
 ForeignInfo = provider(
     doc = "The foreign code of a crate and of all the crates below it.",
@@ -69,6 +70,8 @@ _libraries = rule(
 )
 
 def _image_root_impl(ctx):
+    if LOADS_FOREIGN_CODE:
+        fail("on macOS these rules link only foreign code that is all in C, for a program that no C calls")
     shims = ctx.attr.crate[ForeignInfo].shims
 
     # The imports have `main`. Naming them here puts them before the archives that they refer to.
@@ -92,9 +95,24 @@ _image_root = rule(
 def link_c_image(name, crate, imports, options):
     """Runs the system's linker on a program's imports and its foreign code, which is all in C.
 
-    `options` has the targets of files with more options for it.
+    `options` has the targets of files with more options for it. Returns the image's name.
     """
     _libraries(name = name + "_libraries", crate = crate, only_c = True, tags = ["manual"])
+    if LOADS_FOREIGN_CODE:
+        # A program looks for each foreign function in this one library, so it has to give those of the system's too.
+        # macOS's loader takes the folder of the program for `@executable_path`.
+        library = "lib%s.dylib" % name
+        options = [imports] + options
+        cc_binary(
+            name = library,
+            additional_linker_inputs = options,
+            linkopts = ["-Wl,-install_name,@executable_path/" + library, "-Wl,-reexport-lSystem"] + ["@$(execpath %s)" % it for it in options],
+            linkshared = True,
+            tags = ["manual"],
+            deps = [name + "_libraries"],
+        )
+        return library
+
     cc_binary(
         name = name,
         srcs = [imports],
@@ -104,6 +122,7 @@ def link_c_image(name, crate, imports, options):
         tags = ["manual"],
         deps = [name + "_libraries"],
     )
+    return name
 
 def link_image(name, crate, imports, options):
     """The same by rustc, for foreign code of which some is in Rust."""
@@ -119,6 +138,7 @@ def link_image(name, crate, imports, options):
         deps = [name + "_root"],
         **_GENERATED
     )
+    return name
 
 def image_library(name, crate, imports, **kwargs):
     """Makes a C library of a crate's imports and its foreign code, for an image that other rules link."""

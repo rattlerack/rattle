@@ -6,6 +6,8 @@
 # Whether the compiler has an optimizer that writes code for it. The baseline generator writes code for every target.
 HAS_OPTIMIZER = False
 
+LOADS_FOREIGN_CODE = True
+
 # Whether a verdict writes NAME.verdict.reach.json, which says what it doesn't cover that Linux's does.
 LISTS_REACH = True
 

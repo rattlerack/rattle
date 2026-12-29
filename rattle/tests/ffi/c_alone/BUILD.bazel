@@ -24,7 +24,7 @@ load("//tests/rules:defs.bzl", "linker_test")
 
 linker_test(
     name = "linker_test",
-    image = ":unproved_image",
+    program = ":unproved",
 )
 
 # It lists what the verdict assumes of C, and nothing else.

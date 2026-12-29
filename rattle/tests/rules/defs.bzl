@@ -6,6 +6,7 @@
 
 load("//bazel:logic.bzl", "LogicInfo")
 load("//bazel:proofs.bzl", "ProofInfo")
+load("//bazel:target.bzl", "LOADS_FOREIGN_CODE")
 
 _GraphInfo = provider(fields = {"actions": "A depset of a target's actions, and those of all the targets below it."})
 
@@ -71,21 +72,30 @@ def proves_test(**kwargs):
     _proves_test(**dict(kwargs, size = "small"))
 
 def _linker_test_impl(ctx):
-    image = ctx.executable.image
-    makers = [action.mnemonic for action in ctx.attr.image[_GraphInfo].actions.to_list() if image in action.outputs.to_list()]
+    image = ctx.attr.program[OutputGroupInfo].image.to_list()[0]
+    makers = [action.mnemonic for action in ctx.attr.program[_GraphInfo].actions.to_list() if image in action.outputs.to_list()]
+
+    # An ELF file, or a library for macOS on arm64.
+    start = "cffaedfe0c0000010000000006000000" if LOADS_FOREIGN_CODE else "7f454c46"
     script = ctx.actions.declare_file(ctx.label.name + ".sh")
-    line = "" if makers == ["CppLink"] else 'echo "%s is linked by %s."; exit 1\n' % (image.basename, ", ".join(makers))
-    ctx.actions.write(script, "#!/bin/sh\n" + line, is_executable = True)
-    return [DefaultInfo(executable = script)]
+    ctx.actions.write(script, """#!/bin/sh
+[ "{makers}" = CppLink ] || {{ echo "{name} is linked by {makers}."; exit 1; }}
+start=$(head -c {count} {path} | od -An -v -tx1 | tr -d ' \\n')
+[ "$start" = {start} ] || {{ echo "{name} is no image for this system: it starts with $start."; exit 1; }}
+""".format(count = len(start) // 2, makers = ", ".join(makers), name = image.basename, path = image.short_path, start = start), is_executable = True)
+    return [DefaultInfo(executable = script, runfiles = ctx.runfiles([image]))]
 
 _linker_test = rule(
     implementation = _linker_test_impl,
-    attrs = {"image": attr.label(aspects = [_graph], executable = True, cfg = "target")},
+    attrs = {"program": attr.label(aspects = [_graph], executable = True, cfg = "target")},
     test = True,
 )
 
 def linker_test(**kwargs):
-    """Checks that the C toolchain links a program's `image`, and not rustc."""
+    """Checks that the C toolchain links the image of `program`, which calls foreign code and gets no verdict, and not rustc.
+
+    It links it, and looks at what that made.
+    """
     _linker_test(**dict(kwargs, size = "small"))
 
 def _sums_test_impl(ctx):

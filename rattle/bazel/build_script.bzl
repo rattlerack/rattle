@@ -96,7 +96,8 @@ def _build_script_impl(ctx):
             ctx,
             "run",
             [out.path, said.path, folder, ctx.executable.program.path],
-            ctx.files.data,
+            # Its program may load a library beside it.
+            ctx.files.data + ctx.files.program,
             [out, said],
             tools = [ctx.attr.program[DefaultInfo].files_to_run],
             # It has the user's own variables, such as CC.
