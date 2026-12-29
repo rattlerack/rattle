@@ -17,12 +17,14 @@ The C library starts the program, by `posix_spawnp`. So a program that uses this
 
 - **No call of this crate panics,** unless code that is passed to it does, such as an `AsRef` of your own.
 - **An argument reaches start.c byte for byte, after those before it.** `Command::new` and `arg` promise this of the text that they hold, in which each word ends with a zero. A word with a zero of its own is noticed, and then the program isn't started: the call gives `ErrorKind::InvalidInput`. `args` adds each by the same code, and has no contract.
-- **A descriptor that this crate opens for the program has an owner,** a value that closes it when it is dropped. So each is closed on every way out, errors too. That a drop closes it is `std`'s.
-- **A program is waited for at most once.** After that its number isn't used again, since it may be another program's by then. `wait` gives the same status again, and `kill` does nothing.
+## What is tested and not proved
 
-The last two hold by how the code is built, and no contract states them. `tests/starting` tests both.
+- **Every descriptor that this crate opens for the program is closed.** Each has an owner that closes it when it is dropped, on every way out, errors too.
+- **A program is waited for at most once,** and its number isn't used after that, since it may be another program's by then. `wait` gives the same status again, and `kill` does nothing.
 
-## What is assumed
+Both hold by how the code is built, and no contract states them. `tests/starting` tests them.
+
+## What is trusted
 
 `start.c` and the C library, by the three contracts in `src/ffi.rt`. They say only that the functions don't panic, and that `kill` ends. They take any arguments, and `start.c` checks what it needs of them, which `tests/refusing` tests.
 
