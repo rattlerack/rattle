@@ -531,9 +531,13 @@ rattle_library(name = "zlib", build_script = ":script", cc_deps = [":script"])
 
 - **It runs in the package's folder,** and writes its files to the folder that `OUT_DIR` names. It has Cargo's variables, such as `TARGET`, `NUM_JOBS` and `CARGO_PKG_VERSION`, and the network.
 - **It prints Cargo's words.** `cargo::rustc-link-lib`, `rustc-link-search` and `rustc-link-arg` say what to link. Then `cc_deps` has to name the script too, or the build fails. `cargo::warning` prints a warning, and `cargo::error` fails the build, as does an exit status other than 0. The build shows what the script printed.
-- **It runs again when any of its inputs changes.** So `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
 - **OUT_DIR may hold no link that leads out of it,** since a change in what that leads to would go unnoticed.
 - **It isn't proved, and neither is foreign code that it links.** It runs with whatever rights the build has, so a verdict trusts each script of the program's crates not to change the compiler, the checker or their results.
+
+It differs from Cargo's in these ways:
+
+- **It runs again when any of its inputs changes,** and those are by default all the package's files. `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
+- **A crate can include only files of OUT_DIR that are UTF-8,** and there is no `include_bytes!`. The build names each of the others.
 
 ## What is missing
 

@@ -63,7 +63,8 @@ status=0; ./main || status=$?
 [ $status = 42 ] || failed 'the options do not link the library'
 
 # A proof reads only these, so another C compiler's archive doesn't change its key.
-bash "$steps" texts out texts
+bash "$steps" texts out texts 2> errors
+[ "$(cut -d" " -f 1,2 errors)" = "note: libsum.a" ] || failed "what no crate can include is not named"
 has <(cd texts && find . -type f | sort) ./again.rt ./same/n.rt ./sum.c ./words/n.rt
 
 ! bash "$steps" unlinked said :script stamp 2> errors || failed 'a library that nobody links is let through'

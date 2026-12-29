@@ -7,7 +7,7 @@
 #   run OUT SAID FOLDER PROGRAM     runs PROGRAM in FOLDER, with an empty OUT as its OUT_DIR
 #   take OUT SAID WORDS LIST        the same results, from a run that came before: LIST has a line for each file, its
 #                                   path in OUT_DIR, a tab and where it lies, and WORDS is what the program printed
-#   texts OUT TEXTS                 copies the files that a crate can include
+#   texts OUT TEXTS                 copies the files that a crate can include, and names the others
 #   links OUT SAID LIBRARIES OWN    writes the linker's options, for whoever links the crate and for its own program
 #   unlinked SAID NAME STAMP        fails if there are any
 #
@@ -170,6 +170,8 @@ case $step in
       if iconv -f UTF-8 -t UTF-8 "$file" > /dev/null 2>&1; then
         mkdir -p "$(dirname "$texts/${file#"$out/"}")"
         cp "$file" "$texts/${file#"$out/"}"
+      else
+        echo "note: ${file#"$out/"} in OUT_DIR isn't UTF-8, so the crate can't include it, and only the linker reads it" >&2
       fi
     done < <(find "$out" -type f -print0) ;;
   links)
