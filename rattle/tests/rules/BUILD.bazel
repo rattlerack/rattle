@@ -70,6 +70,24 @@ BELOW = [
     ]
 ]
 
+# It gets no verdict, but its own crate is proved, as are those below it.
+rattle_binary(
+    name = "unjoined",
+    cc_deps = [],
+    tags = ["manual"],
+    verdict = False,
+    deps = [":below"],
+)
+
+proves_test(
+    name = "unjoined_test",
+    proves = BELOW + [
+        ":unjoined.crate",
+        ":unjoined.crate.tests",
+    ],
+    target = ":unjoined",
+)
+
 theorem_test(
     name = "theorem",
     crate = ":proved_library",

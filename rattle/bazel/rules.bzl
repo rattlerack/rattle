@@ -313,7 +313,8 @@ def _imports_impl(ctx):
 def _hosted_binary_impl(ctx):
     crate = ctx.attr.crate[CrateInfo]
     executable = _link(ctx, "link", "unproved", _unproved_objects(ctx, crate), [ctx.executable.image])
-    return [crate, DefaultInfo(executable = _publish(ctx, executable))]
+    checks = ctx.attr.crate[ProofInfo].checks if ctx.attr.checks_proofs else depset()
+    return [crate, DefaultInfo(executable = _publish(ctx, executable)), OutputGroupInfo(_validation = checks)]
 
 def _check_axioms(ctx):
     """Foreign code can run with no import, as a constructor does."""
@@ -403,7 +404,10 @@ _shims = rule(implementation = _shims_impl, attrs = _ATTRIBUTES)
 _imports = rule(implementation = _imports_impl, attrs = _LINK_ATTRIBUTES)
 _hosted_binary = rule(
     implementation = _hosted_binary_impl,
-    attrs = _LINK_ATTRIBUTES | _RUNTIME_CONFIG | {"image": attr.label(executable = True, cfg = "target")},
+    attrs = _LINK_ATTRIBUTES | _RUNTIME_CONFIG | {
+        "checks_proofs": attr.bool(doc = "Whether building it checks the proofs of its crate and of those below."),
+        "image": attr.label(executable = True, cfg = "target"),
+    },
     executable = True,
 )
 _conditional_binary = rule(
@@ -531,7 +535,7 @@ def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core 
     attributes = _with_shims(name, cc_deps, rust_deps, attributes)
     _library(name = name, **(_with_tests(name, test_deps, unproved_tests, attributes) if has_tests else attributes))
 
-def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = [], stack_size = 0, table_space = 0, foreign_stack = 0, test_deps = [], unproved_tests = [], build_script = None, **kwargs):
+def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = [], stack_size = 0, table_space = 0, foreign_stack = 0, test_deps = [], unproved_tests = [], build_script = None, verdict = True, **kwargs):
     """A crate with a `main`, linked into a Linux executable.
 
     The sizes are in bytes, and 0 means the compiler's default.
@@ -540,6 +544,9 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     needs an empty list here, of `rust_deps` if any calls Rust. Only then does rustc link the program. `axioms` has the crates, functions or
     modules, as `app::ffi::*`, whose foreign contracts that may assume, and NAME.verdict.axioms lists each one.
     Any program's `axioms` may also have the logic's, like `Prim.Axiom.lem`, which that file lists too.
+
+    With `verdict = False`, a program that calls foreign code gets no verdict, as when that code calls it, or on macOS. The proofs of its
+    crate and of each crate below it are checked, but no theorem covers the program, so nothing checks that they fit together.
 
     `build_script` is as for a library.
     """
@@ -550,13 +557,16 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     _add_dev(name, attributes)
     config = _sizes(stack_size, table_space, foreign_stack)
     if cc_deps == None and rust_deps == None:
+        if not verdict:
+            fail("%s calls no foreign code, so it can have a verdict" % name)
         if foreign_stack or foreign:
             fail("%s calls no foreign code, so it has no use for `foreign_stack` or foreign `axioms`" % name)
         _binary(name = name, **(_with_tests(name, test_deps, unproved_tests, attributes) | config))
         return
 
-    if attributes.get("proved", True) != bool(foreign):
-        fail("%s calls foreign code, so it needs either foreign `axioms` or `proved = False`" % name)
+    proved = attributes.get("proved", True)
+    if [bool(foreign), not verdict, not proved].count(True) != 1:
+        fail("%s calls foreign code, so it needs one of foreign `axioms`, `verdict = False` and `proved = False`" % name)
 
     crate = name + ".crate"
     level = {key: attributes.pop(key) for key in _LEVEL if key in attributes} | _among(attributes, _FUEL)
@@ -578,7 +588,7 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
         proving = _among(attributes, ["large", "logic", "proof_megabytes"])
         _conditional_binary(name = name, axioms = axioms, crate = crate, fallback = fallback, image = image, profile = profile, **(common | level | config | proving))
     else:
-        _hosted_binary(name = name, crate = crate, image = image, **(common | level | config))
+        _hosted_binary(name = name, crate = crate, image = image, checks_proofs = proved, **(common | level | config))
 
 def rattle_build_script(name, root = "build.rt", deps = [], crate = None, version = "", crate_features = [], env = {}, data = None, ran_in = None, said = None, visibility = None, tags = []):
     """Runs a program before the crate that has this as its `build_script` is compiled, as Cargo does build.rs.

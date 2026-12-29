@@ -102,6 +102,8 @@ Each dependency with `cc_deps` or `rust_deps` needs a path even if it has no imp
 
 By hand, that is `rattle verdict --image image --axiom PATH..`, with core's theorem made by `--sliced`. It refuses any other import, even a dependency's private one. It prints each axiom, with its type and the definitions that it relies on as the compiler resolved them, and writes that list beside the executable, with `.axioms` after its name. It compiles the program as any verdict does, but never makes its atomic operations plain, since foreign code may start threads.
 
+If a program can get no verdict, `verdict = False` in place of `axioms` checks each crate's proofs, and [says nothing of the program](../../../../docs/REFERENCE.md).
+
 A library may also come from [a build script](../../../../docs/REFERENCE.md#build-scripts), which `cc_deps` then names.
 
 ### Writing an axiom
