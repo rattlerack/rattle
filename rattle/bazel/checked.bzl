@@ -80,7 +80,8 @@ def actions_for(ctx, given_sums, define = "checked"):
       given_sums: what sums_of returned for files that the steps read.
       define: which `--define` says what a step of a release's does: `checked`, or `compiled` for one that proves nothing.
     """
-    mode = ctx.var.get(define, "off")
+    # Whoever packs a toolchain looks for these names, to give each option there.
+    mode = ctx.var.get("compiled", "off") if define == "compiled" else ctx.var.get("checked", "off")
     if mode not in ["off", "record", "take"]:
         fail("--define %s has to be off, record or take" % define)
     kept = ctx.var.get("reuse", "off")
