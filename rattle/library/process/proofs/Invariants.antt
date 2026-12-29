@@ -1,0 +1,13 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget, ◌≡◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.process.crate.given use words-lacks_zero-given
+from Rattle.process.specs use lacks_zero
+
+-- What is left of the bytes decides, since none before it was a zero.
+abbrev pub words-lacks_zero {𝓁} : words-lacks_zero-given {𝓁, _}
+words-lacks_zero = record {
+  loop-byte = λ now. lacks_zero now.byte-iterator ≡ lacks_zero now.bytes.now;
+}
