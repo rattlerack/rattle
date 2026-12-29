@@ -1,0 +1,16 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:rules.bzl", "rattle_library")
+
+cc_library(
+    name = "crc",
+    srcs = ["crc.c"],
+)
+
+rattle_library(
+    name = "checksum",
+    cc_deps = [":crc"],
+    visibility = ["//tests/ffi/c_alone:__pkg__"],
+)

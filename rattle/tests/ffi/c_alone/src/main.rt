@@ -1,0 +1,8 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A program whose foreign code is all in C, so no rustc links it.
+
+fn main() -> u8 {
+    if checksum::of_nothing() == 0 && checksum::checksum(b"123456789") == 0xcbf43926 { 42 } else { 1 }
+}

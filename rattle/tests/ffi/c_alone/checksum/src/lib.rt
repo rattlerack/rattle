@@ -1,0 +1,27 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A proved crate over a function in C. What it says of that function is an axiom of each program that uses it.
+
+#![total]
+
+mod ffi {
+    unsafe extern "C" {
+        #[total]
+        pub safe fn crc32(bytes: &[u8]) -> u32
+            ensures { length bytes.now ≡ 0 → result ≡ 0 };
+    }
+}
+
+pub fn checksum(bytes: &[u8]) -> u32
+    ensures { length bytes.now ≡ 0 → result ≡ 0 }
+{
+    ffi::crc32(bytes)
+}
+
+/// Its proof rests on the axiom.
+pub fn of_nothing() -> u32
+    ensures { result ≡ 0 }
+{
+    checksum(&[])
+}

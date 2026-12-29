@@ -8,7 +8,7 @@ load("//bazel:runfiles.bzl", "runfile")
 rattle_binary(
     name = "check",
     proved = False,
-    cc_deps = [],
+    rust_deps = [],
     const_eval = True,
     logic = "//compiler:backend_logic",
     threads = 4,
@@ -38,7 +38,7 @@ rattle_binary(
 rattle_binary(
     name = "check.proved",
     tags = ["manual"],
-    cc_deps = [],
+    rust_deps = [],
     const_eval = True,
     axioms = ["antt"],
     logic = "//compiler:backend_logic",

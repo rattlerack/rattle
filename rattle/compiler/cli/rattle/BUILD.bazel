@@ -9,7 +9,7 @@ rattle_binary(
     name = "rattle",
     proves_on_build = False,
     tags = ["manual"],
-    cc_deps = [],
+    rust_deps = [],
     const_eval = True,
     axioms = ["antt"],
     logic = "//compiler:logic",

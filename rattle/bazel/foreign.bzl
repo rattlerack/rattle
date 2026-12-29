@@ -1,9 +1,13 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 """The image of a program that calls foreign code, which has all of that code and libc."""
 
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_common", "rust_library", "rust_library_group", "rust_static_library")
 load(":proofs.bzl", "crate_name")
 load(":rust.bzl", "RUSTC_FLAGS")
@@ -12,11 +16,14 @@ ForeignInfo = provider(
     doc = "The foreign code of a crate and of all the crates below it.",
     fields = {
         "crates": "A depset with the name of each that has any.",
-        "shims": "A depset with a Rust crate for each of those, as rules_rust's DepVariantInfo.",
+        "libraries": "A depset with the CcInfo of each C library that they name.",
+        "shims": "A depset with a Rust crate for each that calls Rust, as rules_rust's DepVariantInfo.",
     },
 )
 
 FOREIGN_ATTRIBUTES = {
+    "calls_foreign": attr.bool(doc = "Whether it names foreign code, even if that is only libc."),
+    "libraries": attr.label_list(doc = "The C libraries that define its imports.", providers = [CcInfo]),
     "shims": attr.label(doc = "The result of `compile_shims`.", providers = [rust_common.crate_group_info]),
 }
 
@@ -28,21 +35,38 @@ def foreign_info(ctx):
     own = [ctx.attr.shims[rust_common.crate_group_info].dep_variant_infos] if ctx.attr.shims else []
     below = [dep[ForeignInfo] for dep in ctx.attr.deps]
     return ForeignInfo(
-        crates = depset([crate_name(ctx)] if own else [], transitive = [it.crates for it in below]),
+        crates = depset([crate_name(ctx)] if ctx.attr.calls_foreign else [], transitive = [it.crates for it in below]),
+        # A library comes before those that it may call, which are its dependencies'.
+        libraries = depset([it[CcInfo] for it in ctx.attr.libraries], transitive = [it.libraries for it in below], order = "topological"),
         shims = depset(transitive = own + [it.shims for it in below]),
     )
 
-def compile_shims(name, source, cc_deps, rust_deps):
-    """Makes one foreign crate of a Rattle crate's shims, which also brings its C libraries."""
+def compile_shims(name, source, rust_deps):
+    """Makes one foreign crate of a Rattle crate's shims."""
     rust_library(
         name = name + "_crate",
         srcs = [source],
-        link_deps = cc_deps,
         rustc_flags = RUSTC_FLAGS,
         deps = rust_deps,
         **_GENERATED
     )
     rust_library_group(name = name, deps = [name + "_crate"], tags = ["manual"])
+
+def _libraries_impl(ctx):
+    foreign = ctx.attr.crate[ForeignInfo]
+    if ctx.attr.only_c and foreign.shims:
+        fail("a crate below this program calls Rust, so the program needs `rust_deps = []`")
+    return [cc_common.merge_cc_infos(cc_infos = foreign.libraries.to_list())]
+
+_libraries = rule(
+    doc = "The C libraries of a crate and of all the crates below it.",
+    implementation = _libraries_impl,
+    attrs = {
+        "crate": attr.label(providers = [ForeignInfo]),
+        "only_c": attr.bool(),
+    },
+    provides = [CcInfo],
+)
 
 def _image_root_impl(ctx):
     shims = ctx.attr.crate[ForeignInfo].shims
@@ -65,14 +89,28 @@ _image_root = rule(
     },
 )
 
+def link_c_image(name, crate, imports):
+    """Runs the system's linker on a program's imports and its foreign code, which is all in C."""
+    _libraries(name = name + "_libraries", crate = crate, only_c = True, tags = ["manual"])
+    cc_binary(
+        name = name,
+        srcs = [imports],
+        # Each of Rattle's threads is one of these, and an older libc has them in a library of their own.
+        linkopts = ["-pthread"],
+        tags = ["manual"],
+        deps = [name + "_libraries"],
+    )
+
 def link_image(name, crate, imports):
-    """Runs the system's linker on a program's imports and its foreign code."""
+    """The same by rustc, for foreign code of which some is in Rust."""
+    _libraries(name = name + "_libraries", crate = crate, tags = ["manual"])
     _image_root(name = name + "_root", crate = crate, imports = imports, tags = ["manual"])
     workspace = native.package_relative_label(imports).workspace_root
     rust_binary(
         name = name,
         srcs = [name + "_root"],
         compile_data = [imports],
+        link_deps = [name + "_libraries"],
         rustc_flags = ["-Lnative=$(BINDIR)/%s/%s" % (workspace, native.package_name())],
         deps = [name + "_root"],
         **_GENERATED
@@ -80,6 +118,7 @@ def link_image(name, crate, imports):
 
 def image_library(name, crate, imports, **kwargs):
     """Makes a C library of a crate's imports and its foreign code, for an image that other rules link."""
+    _libraries(name = name + "_libraries", crate = crate, tags = ["manual"])
     _image_root(name = name + "_root", crate = crate, tags = ["manual"])
     rust_static_library(name = name + "_foreign_code", srcs = [name + "_root"], deps = [name + "_root"], **_GENERATED)
 
@@ -91,7 +130,7 @@ def image_library(name, crate, imports, **kwargs):
         # A thread runs our code as it ends, so a shared object has to stay loaded.
         linkopts = ["-Wl,-z,nodelete"],
         linkstatic = True,
-        deps = [name + "_foreign_code", name + "_libc"],
+        deps = [name + "_foreign_code", name + "_libraries", name + "_libc"],
         alwayslink = True,
         **kwargs
     )

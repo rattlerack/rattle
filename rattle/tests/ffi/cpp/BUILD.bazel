@@ -1,0 +1,24 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//tests:defs.bzl", "program_test")
+load("//tests/rules:defs.bzl", "linker_test")
+
+cc_library(
+    name = "words",
+    srcs = ["words.cc"],
+)
+
+program_test(
+    name = "cpp",
+    cc_deps = [":words"],
+    interpret = False,
+    proved = False,
+    status = 42,
+)
+
+linker_test(
+    name = "linker_test",
+    image = ":cpp_image",
+)

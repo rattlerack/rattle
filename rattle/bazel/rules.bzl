@@ -25,7 +25,7 @@ TODO(crate-ids): give each crate an id apart from its name.
 
 load(":checked.bzl", "actions_for")
 load(":dev.bzl", "dev_script")
-load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "foreign_info", "image_library", "link_image")
+load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "foreign_info", "image_library", "link_c_image", "link_image")
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load(":malloc.bzl", "MALLOC_TUNING")
 load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate")
@@ -269,7 +269,7 @@ def _build_whole(ctx, crate):
     return _run_step(ctx, "build", "unproved", ctx.actions.args().add_all(words), inputs)
 
 def _binary_impl(ctx):
-    if foreign_info(ctx).shims:
+    if foreign_info(ctx).crates:
         fail("a crate below this program calls foreign code, so the program needs `cc_deps = []`")
 
     crate, listed, checks, theorem = _compile(ctx), [], [], []
@@ -475,9 +475,13 @@ def _with_shims(name, cc_deps, rust_deps, attributes):
     if cc_deps == None and rust_deps == None:
         return attributes
 
+    attributes = attributes | {"calls_foreign": True, "libraries": cc_deps or []}
+    if rust_deps == None:
+        return attributes
+
     _shims(name = name + ".shims", **attributes)
     shims = _identifier(name) + "_shims"
-    compile_shims(shims, name + ".shims", cc_deps, rust_deps)
+    compile_shims(shims, name + ".shims", rust_deps)
     return attributes | {"shims": shims}
 
 def _sizes(stack_size, table_space, foreign_stack):
@@ -491,7 +495,7 @@ def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core 
     """A crate that others can depend on, made of its package's src/, specs/, lemmas/ and proofs/.
 
     A crate with `extern` blocks gives the libraries that define their items, in `cc_deps` or `rust_deps`.
-    An empty list is enough for libc, and for a `rust_path` in `std`.
+    An empty list of `cc_deps` is enough for libc, and one of `rust_deps` for a `rust_path` in `std`.
 
     `test_deps` has the crates that only its tests name, and `unproved_tests` is like `unproved`, for modules that only tests have.
     With `has_tests = False`, NAME.tests isn't declared, so nothing builds or proves the crate's tests, and a `rattle_test` of them can't be built.
@@ -509,7 +513,8 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
 
     The sizes are in bytes, and 0 means the compiler's default.
 
-    With `cc_deps` or `rust_deps`, libc starts it, and its verdict is conditional. `axioms` has the crates, functions or
+    With `cc_deps` or `rust_deps`, libc starts it, and its verdict is conditional. A crate below it that calls foreign code
+    needs an empty list here, of `rust_deps` if any calls Rust. Only then does rustc link the program. `axioms` has the crates, functions or
     modules, as `app::ffi::*`, whose foreign contracts that may assume, and NAME.verdict.axioms lists each one.
     Any program's `axioms` may also have the logic's, like `Prim.Axiom.lem`, which that file lists too.
     """
@@ -541,7 +546,8 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     # A verdict does its own optimizing.
     _imports(name = name + ".imports", crate = crate, **(common | ({} if foreign else level)))
     image = _identifier(name) + "_image"
-    link_image(image, crate, name + ".imports")
+    link = link_c_image if rust_deps == None else link_image
+    link(image, crate, name + ".imports")
     if foreign:
         proving = _among(attributes, ["large", "logic", "proof_megabytes"])
         _conditional_binary(name = name, axioms = axioms, crate = crate, fallback = fallback, image = image, profile = profile, **(common | level | config | proving))

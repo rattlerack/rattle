@@ -5,7 +5,7 @@ load("//bazel:rules.bzl", "rattle_binary")
 
 rattle_binary(
     name = "listing",
-    cc_deps = [],
+    rust_deps = [],
     proved = False,
     deps = [
         "//compiler/antt",

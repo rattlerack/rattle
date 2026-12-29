@@ -72,7 +72,7 @@ extern "Rust" {
 
 ## Building
 
-Under Bazel, a crate that has an `extern` block or calls through a C pointer names its libraries in `cc_deps` or `rust_deps`, and so does a binary above one. An empty list is enough for libc and Rust's std. The image is linked with Rust's toolchain and std even if there are only `cc_deps`, which can add a few megabytes of trusted code.
+Under Bazel, a crate that has an `extern` block or calls through a C pointer names its libraries in `cc_deps` or `rust_deps`, and so does a binary above one. An empty list of `cc_deps` is enough for libc, and one of `rust_deps` for Rust's std. The C toolchain links the image, unless the binary has `rust_deps`, which it needs if any crate below it does. Then rustc links it, and Rust's std can add a few megabytes of trusted code.
 
 The system's tools link all the foreign code into an *image*, which is an executable. It may be static or dynamic, and position independent or not. Our linker then adds the Rattle program to it:
 

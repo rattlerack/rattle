@@ -70,6 +70,24 @@ def proves_test(**kwargs):
     """
     _proves_test(**dict(kwargs, size = "small"))
 
+def _linker_test_impl(ctx):
+    image = ctx.executable.image
+    makers = [action.mnemonic for action in ctx.attr.image[_GraphInfo].actions.to_list() if image in action.outputs.to_list()]
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    line = "" if makers == ["CppLink"] else 'echo "%s is linked by %s."; exit 1\n' % (image.basename, ", ".join(makers))
+    ctx.actions.write(script, "#!/bin/sh\n" + line, is_executable = True)
+    return [DefaultInfo(executable = script)]
+
+_linker_test = rule(
+    implementation = _linker_test_impl,
+    attrs = {"image": attr.label(aspects = [_graph], executable = True, cfg = "target")},
+    test = True,
+)
+
+def linker_test(**kwargs):
+    """Checks that the C toolchain links a program's `image`, and not rustc."""
+    _linker_test(**dict(kwargs, size = "small"))
+
 def _sums_test_impl(ctx):
     logic, crate = ctx.attr.logic[LogicInfo], ctx.attr.crate[ProofInfo]
     pairs = [

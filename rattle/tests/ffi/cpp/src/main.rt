@@ -1,0 +1,12 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A program that calls C++, which needs that language's library.
+
+unsafe extern "C" {
+    safe fn different_words(text: &[u8]) -> usize;
+}
+
+fn main() -> u8 {
+    if different_words(b"the cat and the dog and the bird") == 5 { 42 } else { 1 }
+}

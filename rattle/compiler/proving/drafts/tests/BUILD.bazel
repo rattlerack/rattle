@@ -28,7 +28,7 @@ theorem_test(
 rattle_test(
     name = "drafts_tests_run",
     args = ["600"],
-    cc_deps = [],
+    rust_deps = [],
     const_eval = True,
     crate = ":drafts_tests",
     proved = False,
