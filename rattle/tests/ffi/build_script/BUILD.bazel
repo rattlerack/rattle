@@ -1,0 +1,57 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:rules.bzl", "rattle_build_script", "rattle_library")
+load("//tests:defs.bzl", "program_test")
+load("//tests/rules:defs.bzl", "proves_test")
+
+cc_library(
+    name = "twice",
+    srcs = ["twice.c"],
+    linkstatic = True,
+)
+
+# It copies the archive to its OUT_DIR, as if it had compiled that.
+rattle_build_script(
+    name = "script",
+    crate = "scripted",
+    data = [":twice"],
+    env = {"ARCHIVE": "../../../$(execpath :twice)"},
+    version = "1.2.3-rc.4",
+)
+
+rattle_library(
+    name = "scripted",
+    build_script = ":script",
+    cc_deps = [":script"],
+    proved = False,
+)
+
+program_test(
+    name = "calling",
+    cc_deps = [],
+    interpret = False,
+    proved = False,
+    status = 42,
+    deps = [":scripted"],
+)
+
+# The same script's results, as whoever ran it before gives them.
+rattle_build_script(
+    name = "earlier",
+    ran_in = "earlier/out",
+    said = "earlier/said",
+)
+
+rattle_library(
+    name = "quiet",
+    build_script = ":earlier",
+    tags = ["manual"],
+)
+
+proves_test(
+    name = "quiet_test",
+    proves = [":quiet"],
+    target = ":quiet",
+)

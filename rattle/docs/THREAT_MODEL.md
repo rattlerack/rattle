@@ -24,7 +24,7 @@ We make no claims about time, memory usage or side channels, and a contract abou
 - **The machine model**: We trust our models of x86 and Linux, whose Lean version is tested (often on an emulated processor) but not proven to match real systems.
 - **The driver**: We trust the code that invokes AnTT, acts on its answer and writes the executable.
 - **The** `rattle` **executable**: The backend's source is verified, but the executable that you run is not, so we also trust [its bootstrap](../bootstrap/README.md) and the AnTT and musl libraries it links.
-- **The build**: We trust Bazel, our build rules, their caches and SHA-256. If you tell Bazel to take prechecked proofs, you also trust whatever produced them.
+- **The build**: We trust Bazel, our build rules, their caches and SHA-256. We also trust each [build script](REFERENCE.md#build-scripts), which runs with the build's rights. If you tell Bazel to take prechecked proofs, you also trust whatever produced them.
 
 The borrow checker and proof generator are not trusted, since AnTT checks their output.
 

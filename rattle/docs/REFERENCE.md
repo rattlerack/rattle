@@ -518,9 +518,24 @@ Code that is generic in the count needs `LaneCount<N>: SupportedLaneCount`. Code
 
 The READMEs of [`core`](../library/core/README.md) and [`std`](../library/std/README.md) describe the libraries.
 
+## Build scripts
+
+A `rattle_build_script` compiles and runs `build.rt` before its crate is compiled, as Cargo does with `build.rs`:
+
+```starlark
+rattle_build_script(name = "script", crate = "zlib", version = "1.3.1")
+rattle_library(name = "zlib", build_script = ":script", cc_deps = [":script"])
+```
+
+- **It runs in the package's folder,** and writes its files to the folder that `OUT_DIR` names. It has Cargo's variables, such as `TARGET`, `NUM_JOBS` and `CARGO_PKG_VERSION`, and the network.
+- **It prints Cargo's words.** `cargo::rustc-link-lib`, `rustc-link-search` and `rustc-link-arg` say what to link. Then `cc_deps` has to name the script too, or the build fails. `cargo::warning` prints a warning, and `cargo::error` fails the build, as does an exit status other than 0. The build shows what the script printed.
+- **It runs again when any of its inputs changes.** So `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
+- **OUT_DIR may hold no link that leads out of it,** since a change in what that leads to would go unnoticed.
+- **It isn't proved, and neither is foreign code that it links.** It runs with whatever rights the build has, so a verdict trusts each script of the program's crates not to change the compiler, the checker or their results.
+
 ## What is missing
 
-- **Some of the language.** There is no `static mut`, `union`, `repr(packed)`, `repr(C)` or 128-bit `repr` on an enum, `asm!`, `core::arch` or `include_bytes!`, and no procedural macro, build script or package manager. `GlobalAlloc`, `read_volatile`, `#[link]`, `extern "system"` and statics in `extern` blocks are refused too.
+- **Some of the language.** There is no `static mut`, `union`, `repr(packed)`, `repr(C)` or 128-bit `repr` on an enum, `asm!`, `core::arch` or `include_bytes!`, and no procedural macro or package manager. `GlobalAlloc`, `read_volatile`, `#[link]`, `extern "system"` and statics in `extern` blocks are refused too.
 - **A full standard library.** It has most of the usual types, but lacks their rarer methods, and can't start a process. `Vec` and `Box` take an allocator, but `String`, the maps, `VecDeque`, `Rc` and `Arc` don't. `os::linux` has only some system calls, and not `mmap`, `mprotect`, `sigaltstack` or `io_uring`.
 - **Contracts for most of that library.** It is proved safe, but for a few modules that its READMEs name. Nothing yet says what some iterators yield, or what the collections' rarer methods do. So you can't prove a claim that depends on those.
 - **Proofs of foreign code.** A program that calls [a foreign function](../compiler/backend/abi/ffi/README.md#with-a-verdict) takes its contract as an axiom, and no theorem covers its executable. One that foreign code calls needs `proved = False`.

@@ -1,0 +1,16 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! It stands for one that compiles the archive.
+
+use std::{env, fs};
+
+fn main() {
+    let (out, archive) = (env::var("OUT_DIR").unwrap(), env::var("ARCHIVE").unwrap());
+    assert!(env::var("CARGO_PKG_NAME").unwrap() == "scripted");
+    assert!(env::var("CARGO_PKG_VERSION_PRE").unwrap() == "rc.4");
+    let bytes = fs::read(&archive).unwrap();
+    fs::write(&format!("{out}/libtwice.a"), &bytes).unwrap();
+    println!("cargo::rustc-link-search=native={out}");
+    println!("cargo::rustc-link-lib=static=twice");
+}

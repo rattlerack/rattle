@@ -49,6 +49,7 @@ label_flag(
 
 exports_files([
     "antt.BUILD.bazel",
+    "build_script.sh",
     "check_antt.sh",
     "checked.sh",
     "fit_threads.sh",

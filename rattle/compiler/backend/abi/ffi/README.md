@@ -102,6 +102,8 @@ Each dependency with `cc_deps` or `rust_deps` needs a path even if it has no imp
 
 By hand, that is `rattle verdict --image image --axiom PATH..`, with core's theorem made by `--sliced`. It refuses any other import, even a dependency's private one. It prints each axiom, with its type and the definitions that it relies on as the compiler resolved them, and writes that list beside the executable, with `.axioms` after its name. It compiles the program as any verdict does, but never makes its atomic operations plain, since foreign code may start threads.
 
+A library may also come from [a build script](../../../../docs/REFERENCE.md#build-scripts), which `cc_deps` then names.
+
 ### Writing an axiom
 
 An import's contract has to hold of every call, in every run and on any thread. So a clause about state that foreign code keeps in its own statics is easily false. Keep such state in a struct that the caller owns.

@@ -1,0 +1,6 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+unsafe extern "C" {
+    pub safe fn twice(x: u32) -> u32;
+}

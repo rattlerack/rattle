@@ -23,6 +23,7 @@ A crate is identified by its target's name alone, so two crates in one program c
 TODO(crate-ids): give each crate an id apart from its name.
 """
 
+load(":build_script.bzl", "build_script")
 load(":checked.bzl", "actions_for")
 load(":dev.bzl", "dev_script")
 load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "foreign_info", "image_library", "link_c_image", "link_image")
@@ -484,6 +485,25 @@ def _with_shims(name, cc_deps, rust_deps, attributes):
     compile_shims(shims, name + ".shims", rust_deps)
     return attributes | {"shims": shims}
 
+def _with_build_script(name, script, cc_deps, attributes):
+    """Adds the sources that the crate's build script writes, and returns the options that its program links with."""
+    if script == None:
+        return attributes, []
+
+    label = native.package_relative_label(script)
+    sources, options = [script], []
+    if label in [native.package_relative_label(it) for it in cc_deps or []]:
+        options = [_output_of(name, script, "own_options")]
+    else:
+        # What it links would go unnoticed.
+        sources.append(_output_of(name, script, "unlinked"))
+    return attributes | {"srcs": attributes["srcs"] + sources}, options
+
+def _output_of(name, script, group):
+    output = "%s.%s" % (name, group)
+    native.filegroup(name = output, srcs = [script], output_group = group, tags = ["manual"])
+    return ":" + output
+
 def _sizes(stack_size, table_space, foreign_stack):
     return {
         "foreign_stack": str(foreign_stack) if foreign_stack else None,
@@ -491,11 +511,13 @@ def _sizes(stack_size, table_space, foreign_stack):
         "table_space": str(table_space) if table_space else None,
     }
 
-def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core = True, test_deps = [], unproved_tests = [], has_tests = True, **kwargs):
+def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core = True, test_deps = [], unproved_tests = [], has_tests = True, build_script = None, **kwargs):
     """A crate that others can depend on, made of its package's src/, specs/, lemmas/ and proofs/.
 
     A crate with `extern` blocks gives the libraries that define their items, in `cc_deps` or `rust_deps`.
     An empty list of `cc_deps` is enough for libc, and one of `rust_deps` for a `rust_path` in `std`.
+
+    `build_script` has its `rattle_build_script`, which `cc_deps` has too if that links anything.
 
     `test_deps` has the crates that only its tests name, and `unproved_tests` is like `unproved`, for modules that only tests have.
     With `has_tests = False`, NAME.tests isn't declared, so nothing builds or proves the crate's tests, and a `rattle_test` of them can't be built.
@@ -504,11 +526,12 @@ def rattle_library(name, deps = [], cc_deps = None, rust_deps = None, uses_core 
     """
     _export_files(name)
     attributes = _defaults(_root("src/lib", kwargs), deps, uses_core) | kwargs
+    attributes, _ = _with_build_script(name, build_script, cc_deps, attributes)
     _add_dev(name, attributes)
     attributes = _with_shims(name, cc_deps, rust_deps, attributes)
     _library(name = name, **(_with_tests(name, test_deps, unproved_tests, attributes) if has_tests else attributes))
 
-def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = [], stack_size = 0, table_space = 0, foreign_stack = 0, test_deps = [], unproved_tests = [], **kwargs):
+def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = [], stack_size = 0, table_space = 0, foreign_stack = 0, test_deps = [], unproved_tests = [], build_script = None, **kwargs):
     """A crate with a `main`, linked into a Linux executable.
 
     The sizes are in bytes, and 0 means the compiler's default.
@@ -517,10 +540,13 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     needs an empty list here, of `rust_deps` if any calls Rust. Only then does rustc link the program. `axioms` has the crates, functions or
     modules, as `app::ffi::*`, whose foreign contracts that may assume, and NAME.verdict.axioms lists each one.
     Any program's `axioms` may also have the logic's, like `Prim.Axiom.lem`, which that file lists too.
+
+    `build_script` is as for a library.
     """
     _export_files(name)
     of_logic, foreign = [it for it in axioms if "." in it], [it for it in axioms if "." not in it]
     attributes = _defaults(_root("src/main", kwargs), deps, True) | kwargs | {"axioms": of_logic}
+    attributes, options = _with_build_script(name, build_script, cc_deps, attributes)
     _add_dev(name, attributes)
     config = _sizes(stack_size, table_space, foreign_stack)
     if cc_deps == None and rust_deps == None:
@@ -547,12 +573,29 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     _imports(name = name + ".imports", crate = crate, **(common | ({} if foreign else level)))
     image = _identifier(name) + "_image"
     link = link_c_image if rust_deps == None else link_image
-    link(image, crate, name + ".imports")
+    link(image, crate, name + ".imports", options)
     if foreign:
         proving = _among(attributes, ["large", "logic", "proof_megabytes"])
         _conditional_binary(name = name, axioms = axioms, crate = crate, fallback = fallback, image = image, profile = profile, **(common | level | config | proving))
     else:
         _hosted_binary(name = name, crate = crate, image = image, **(common | level | config))
+
+def rattle_build_script(name, root = "build.rt", deps = [], crate = None, version = "", crate_features = [], env = {}, data = None, ran_in = None, said = None, visibility = None, tags = []):
+    """Runs a program before the crate that has this as its `build_script` is compiled, as Cargo does build.rs.
+
+    build_script.bzl says what it can do. `deps` has the crates that it uses, and `crate`, `version` and `crate_features` are its crate's.
+    It runs in the package's folder, where it finds `data`, by default every file of the package. `env` has more variables for it, where
+    `$(execpath ..)` gives the path of one of `data` from the build's root.
+
+    If it has run before, `ran_in` is the folder of the package that has its OUT_DIR, and `said` is the file of what it printed, where
+    @OUT_DIR@ stands for that folder.
+    """
+    program = name + ".program"
+    if said == None:
+        rattle_binary(program, deps = [Label("//library/std")] + deps, cc_deps = [], proofs = [], proved = False, root = root, specs = [], srcs = [root], tags = ["manual"])
+    if data == None:
+        data = native.glob(["**"], allow_empty = True)
+    build_script(name, program, crate or name, version, crate_features, env, data, ran_in, said, tags = tags, visibility = visibility)
 
 def rattle_exports(name, crate, tags = [], **kwargs):
     """A C library with the functions that `crate` and the crates below it export.

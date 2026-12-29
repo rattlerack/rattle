@@ -89,19 +89,23 @@ _image_root = rule(
     },
 )
 
-def link_c_image(name, crate, imports):
-    """Runs the system's linker on a program's imports and its foreign code, which is all in C."""
+def link_c_image(name, crate, imports, options):
+    """Runs the system's linker on a program's imports and its foreign code, which is all in C.
+
+    `options` has the targets of files with more options for it.
+    """
     _libraries(name = name + "_libraries", crate = crate, only_c = True, tags = ["manual"])
     cc_binary(
         name = name,
         srcs = [imports],
+        additional_linker_inputs = options,
         # Each of Rattle's threads is one of these, and an older libc has them in a library of their own.
-        linkopts = ["-pthread"],
+        linkopts = ["-pthread"] + ["@$(execpath %s)" % it for it in options],
         tags = ["manual"],
         deps = [name + "_libraries"],
     )
 
-def link_image(name, crate, imports):
+def link_image(name, crate, imports, options):
     """The same by rustc, for foreign code of which some is in Rust."""
     _libraries(name = name + "_libraries", crate = crate, tags = ["manual"])
     _image_root(name = name + "_root", crate = crate, imports = imports, tags = ["manual"])
@@ -109,9 +113,9 @@ def link_image(name, crate, imports):
     rust_binary(
         name = name,
         srcs = [name + "_root"],
-        compile_data = [imports],
+        compile_data = [imports] + options,
         link_deps = [name + "_libraries"],
-        rustc_flags = ["-Lnative=$(BINDIR)/%s/%s" % (workspace, native.package_name())],
+        rustc_flags = ["-Lnative=$(BINDIR)/%s/%s" % (workspace, native.package_name())] + ["-Clink-arg=@$(execpath %s)" % it for it in options],
         deps = [name + "_root"],
         **_GENERATED
     )

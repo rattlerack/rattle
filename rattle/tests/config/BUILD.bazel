@@ -293,3 +293,10 @@ sh_test(
         "//bazel:run_tests.sh",
     ],
 )
+
+sh_test(
+    name = "build_script_test",
+    size = "small",
+    srcs = ["build_script.sh"],
+    data = ["//bazel:build_script.sh"],
+)
