@@ -7,6 +7,8 @@ set -euo pipefail
 
 script=$(realpath bazel/checked.sh)
 cd "$(mktemp -d)"
+# On macOS that is below a link, which the entries' paths don't have.
+cd "$(pwd -P)"
 mkdir bin checked
 echo compiler > rattle
 echo antt > library
@@ -134,10 +136,17 @@ for path in "$PATH" "$PWD/without" "$PWD/broken:$PATH"; do
   fi
 done
 
-# planted TAR_OPTION..: the entry has these members too.
+# planted TAR_OPTION..: the entry has these members too. macOS's tar has another name for GNU's --transform.
 planted() {
+  local word words=()
+  for word; do
+    if [[ $(tar --version) != *GNU* ]]; then
+      case $word in --transform) word=-s ;; s\|*) word=${word#s} ;; esac
+    fi
+    words+=("$word")
+  done
   cp whole "given/$packed"
-  tar --absolute-names -rf "given/$packed" "$@"
+  tar -P -rf "given/$packed" "${words[@]}"
   refuses 'a link' "$reuse" false step
   [ ! -e escaped ] && [ ! -e bin/out ]
   ! lay "given/$packed" && grep -qF 'a link' errors
@@ -229,7 +238,7 @@ run "$reuse" false step
 
 run "$reuse" "$two_files" another
 [ ! -e "checked/$key.tar" ]
-[ "$(ls checked/*.tar | wc -l)" = 1 ]
+[ "$(ls checked/*.tar | wc -l)" -eq 1 ]
 
 cp "given/$key.tar" own
 run "$reuse" false step
