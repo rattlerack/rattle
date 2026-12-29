@@ -536,7 +536,7 @@ rattle_library(name = "zlib", build_script = ":script", cc_deps = [":script"])
 
 It differs from Cargo's in these ways:
 
-- **It runs again when any of its inputs changes,** and those are by default all the package's files. `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
+- **It runs again when any of its inputs changes,** and all the package's files are among those. `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
 - **A crate can include only files of OUT_DIR that are UTF-8,** and there is no `include_bytes!`. The build names each of the others.
 
 ## What is missing

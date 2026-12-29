@@ -83,7 +83,7 @@ proves_test(
     name = "unjoined_test",
     proves = BELOW + [
         ":unjoined.crate",
-        ":unjoined.crate.tests",
+        ":unjoined.tests",
     ],
     target = ":unjoined",
 )

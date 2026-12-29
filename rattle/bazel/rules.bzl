@@ -565,7 +565,7 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
         return
 
     proved = attributes.get("proved", True)
-    if [bool(foreign), not verdict, not proved].count(True) != 1:
+    if len([it for it in [foreign, not verdict, not proved] if it]) != 1:
         fail("%s calls foreign code, so it needs one of foreign `axioms`, `verdict = False` and `proved = False`" % name)
 
     crate = name + ".crate"
@@ -590,11 +590,11 @@ def rattle_binary(name, deps = [], cc_deps = None, rust_deps = None, axioms = []
     else:
         _hosted_binary(name = name, crate = crate, image = image, checks_proofs = proved, **(common | level | config))
 
-def rattle_build_script(name, root = "build.rt", deps = [], crate = None, version = "", crate_features = [], env = {}, data = None, ran_in = None, said = None, visibility = None, tags = []):
+def rattle_build_script(name, root = "build.rt", deps = [], crate = None, version = "", crate_features = [], env = {}, data = [], ran_in = None, said = None, visibility = None, tags = []):
     """Runs a program before the crate that has this as its `build_script` is compiled, as Cargo does build.rs.
 
     build_script.bzl says what it can do. `deps` has the crates that it uses, and `crate`, `version` and `crate_features` are its crate's.
-    It runs in the package's folder, where it finds `data`, by default every file of the package. `env` has more variables for it, where
+    It runs in the package's folder, where it finds every file of the package. `data` has others that it reads. `env` has more variables for it, where
     `$(execpath ..)` gives the path of one of `data` from the build's root.
 
     If it has run before, `ran_in` is the folder of the package that has its OUT_DIR, and `said` is the file of what it printed, where
@@ -603,9 +603,7 @@ def rattle_build_script(name, root = "build.rt", deps = [], crate = None, versio
     program = name + ".program"
     if said == None:
         rattle_binary(program, deps = [Label("//library/std")] + deps, cc_deps = [], proofs = [], proved = False, root = root, specs = [], srcs = [root], tags = ["manual"])
-    if data == None:
-        data = native.glob(["**"], allow_empty = True)
-    build_script(name, program, crate or name, version, crate_features, env, data, ran_in, said, tags = tags, visibility = visibility)
+    build_script(name, program, crate or name, version, crate_features, env, native.glob(["**"], allow_empty = True) + data, ran_in, said, tags = tags, visibility = visibility)
 
 def rattle_exports(name, crate, tags = [], **kwargs):
     """A C library with the functions that `crate` and the crates below it export.
