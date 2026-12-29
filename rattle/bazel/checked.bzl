@@ -70,7 +70,7 @@ sums = rule(
 )
 
 def actions_for(ctx, given_sums):
-    """Gives `ctx.actions`, or a stand-in whose `run` and `run_shell` go through checked.sh.
+    """Gives `ctx.actions`, or a stand-in whose `run_shell` goes through checked.sh.
 
     Args:
       ctx: the rule's.
@@ -135,7 +135,4 @@ def actions_for(ctx, given_sums):
             **kwargs
         )
 
-    def run(executable, tools, **kwargs):
-        run_shell('exec %s "$@"' % executable.path, tools, **kwargs)
-
-    return struct(run = run, run_shell = run_shell)
+    return struct(run_shell = run_shell)

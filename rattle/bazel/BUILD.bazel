@@ -51,6 +51,7 @@ exports_files([
     "antt.BUILD.bazel",
     "check_antt.sh",
     "checked.sh",
+    "fit_threads.sh",
     "hash_library.sh",
     "hash_sources.sh",
     "lay_out.sh",

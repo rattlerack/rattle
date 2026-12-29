@@ -77,7 +77,7 @@ These are the common ones. [`rules.bzl`](../bazel/rules.bzl) and [`proofs.bzl`](
 | `logic` | A `rattle_logic`, if its specs or proofs import other AnTT libraries |
 | `sliced` | Each verdict takes only the items that the program reaches, which is faster for a large library |
 | `large`, `proof_megabytes` | Its steps of proving reserve more memory |
-| `threads` | Threads for each step. Raise it for a large crate. |
+| `threads` | Threads for each step. Raise it for a large crate. A step of proving has at least 12, but never more than there are processors for it. |
 
 ## Starting with no proofs
 

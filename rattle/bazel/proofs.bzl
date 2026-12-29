@@ -32,8 +32,8 @@ ProofInfo = provider(
     },
 )
 
-# A step has at least this many threads. Bazel reserves only the crate's `threads`, since a small crate
-# keeps the others busy only briefly.
+# A step has at least this many threads, or as many as there are processors for it if those are fewer (fit_threads.sh). Bazel
+# reserves only the crate's `threads`, since a small crate keeps the others busy only briefly.
 _PROOF_THREADS = 12
 
 # These steps keep few of them busy. Two theorems fill each other's gaps, and leave room for the contracts that
@@ -151,6 +151,17 @@ def _prover_action(ctx, step, logic, output, threads, arguments, inputs, other_o
         progress_message = "Checking the %s of %%{label}" % step,
     )
 
+def _run_rattle(ctx):
+    """The command that runs the compiler on a step's arguments, and the tools that it needs.
+
+    A step's key leaves both out, so its results have the same one however many processors a machine has.
+    """
+    script = ctx.file._fit_threads_script
+    return dict(
+        command = 'exec bash %s %s "$@"' % (script.path, ctx.executable._rattle.path),
+        tools = ctx.files._rattle + [script],
+    )
+
 def limits_for(ctx, step):
     """A crate with `needs_type_depth` is proved at that depth, so changing the build's doesn't prove it again."""
     return limit_words(ctx, ctx.attr.needs_type_depth if step in ("contracts", "theorem") else -1)
@@ -173,7 +184,7 @@ def _run_step(ctx, step, arguments, inputs, given_sums = [], other_outputs = [],
     # antt trusts the cache beside a step's output. Declaring it has Bazel empty it first.
     cache = ctx.actions.declare_directory(output.basename + ".cache")
     action = _prover_action(ctx, step, logic, output, ctx.attr.threads, arguments, [logic.checked] + inputs, other_outputs + [cache])
-    actions_for(ctx, [logic.sums] + given_sums).run(executable = ctx.executable._rattle, tools = ctx.files._rattle, **action)
+    actions_for(ctx, [logic.sums] + given_sums).run_shell(**(_run_rattle(ctx) | action))
     return output
 
 def _in_package(file):
@@ -303,7 +314,11 @@ def prove_and_compile(ctx, proof, options, bodies, other_inputs = [], other_outp
     hints = [word for file in bodies for word in ["--bodies", file.path]]
     return _run_step(ctx, "verdict", options + _processor(ctx) + hints + [file.path for file in theorems], bodies + theorems + other_inputs, other_outputs = other_outputs)
 
-PROOF_ATTRIBUTES = CHECKED_ATTRIBUTES | {
+_FIT_THREADS = {
+    "_fit_threads_script": attr.label(default = "//bazel:fit_threads.sh", allow_single_file = True),
+}
+
+PROOF_ATTRIBUTES = CHECKED_ATTRIBUTES | _FIT_THREADS | {
     "axioms": attr.string_list(doc = "The axioms that its specs and proofs may use: `Prim.Axiom.lem`, `Prim.Axiom.ac` or those of its logic's libraries. It needs all that its dependencies list."),
     "logic": attr.label(doc = "A rattle_logic, if its specs or proofs import other antt libraries. It needs all that its dependencies add.", default = "//bazel:checked_logic", providers = [LogicInfo]),
     "needs_type_depth": attr.int(doc = "Its theorem holds for every `max_type_depth` from this one up. It is proved at this depth, so its constants and futures have to fit. By default that is the build's.", default = -1),
@@ -322,9 +337,10 @@ def _checked_logic_impl(ctx):
     # The output is antt's cache, so with a copy of the base's it checks only the other libraries.
     bases = [_checked(ctx.attr.base).checked] if ctx.attr.base else []
     lines = ["cp -RL {0}/. {1}\nchmod -R u+w {1}".format(base.path, output.path) for base in bases]
+    rattle = _run_rattle(ctx)
     actions_for(ctx, [_checked(ctx.attr.base).sums] if ctx.attr.base else []).run_shell(
-        command = "\n".join(["set -e"] + lines + ['exec %s "$@"' % ctx.executable._rattle.path]),
-        tools = ctx.files._rattle,
+        command = "\n".join(["set -e"] + lines + [rattle["command"]]),
+        tools = rattle["tools"],
         **_prover_action(ctx, "logic", logic, output, threads = 1 if ctx.attr.base else 8, arguments = [], inputs = bases)
     )
     sums = sums_of(ctx, ctx.label.name, depset([output, logic.hashes], transitive = [logic.sources]))
@@ -336,7 +352,7 @@ def _checked_logic_impl(ctx):
 checked_logic = rule(
     doc = "Checks the logic once per build of the compiler, for every crate's proofs to reuse.",
     implementation = _checked_logic_impl,
-    attrs = CHECKED_ATTRIBUTES | {
+    attrs = CHECKED_ATTRIBUTES | _FIT_THREADS | {
         "axioms": attr.string_list(),
         "base": attr.label(doc = "The checked_logic of a logic that this one adds to.", providers = [LogicInfo]),
         "logic": attr.label(providers = [LogicInfo]),

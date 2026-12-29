@@ -265,6 +265,16 @@ sh_test(
 )
 
 sh_test(
+    name = "fit_threads_test",
+    size = "small",
+    srcs = ["fit_threads.sh"],
+    data = [
+        "//bazel:checked.sh",
+        "//bazel:fit_threads.sh",
+    ],
+)
+
+sh_test(
     name = "signals_test",
     size = "small",
     srcs = ["signals.sh"],
