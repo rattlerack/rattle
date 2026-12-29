@@ -1,0 +1,21 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+include!(concat!(env!("OUT_DIR"), "/squares.rt"));
+
+pub mod conditional;
+
+/// Its proof is by the contract that the build script wrote.
+pub fn sum() -> u8
+    ensures { result ≡ 5 }
+{
+    square_of_two() + 1
+}
+
+pub fn greeting() -> &'static str {
+    include_str!(concat!(env!("OUT_DIR"), "/greeting.txt"))
+}
+
+pub fn word() -> &'static str {
+    env!("WORD")
+}

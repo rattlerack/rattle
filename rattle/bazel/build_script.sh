@@ -9,6 +9,7 @@
 #                                   path in OUT_DIR, a tab and where it lies, and WORDS is what the program printed
 #   texts OUT TEXTS                 copies the files that a crate can include, and names the others
 #   links OUT SAID LIBRARIES OWN    writes the linker's options, for whoever links the crate and for its own program
+#   options SAID FILE               writes the compiler's options, a line for each word
 #   unlinked SAID NAME STAMP        fails if there are any
 #
 # In SAID, @OUT_DIR@ stands for the folder, so it is the same wherever that lies.
@@ -179,6 +180,18 @@ case $step in
     searched "$out" "$words" | while IFS= read -r folder; do option "-L$folder"; done > "$libraries"
     said "$words" rustc-link-lib | while IFS=$'\t' read -r key value; do library "$out" "$words" "$value"; done >> "$libraries"
     said "$words" rustc-link-arg rustc-link-arg-bins | while IFS=$'\t' read -r key value; do option "${value//@OUT_DIR@/$out}"; done > "$own" ;;
+  options)
+    words=$1 file=$2
+    said "$words" rustc-env rustc-cfg | while IFS=$'\t' read -r key value; do
+      case $key=$value in
+        rustc-env=OUT_DIR=* | rustc-env=*@OUT_DIR@*)
+          fail "the build script gives the crate the path of OUT_DIR ($key=$value), which would make its proofs depend on where it is built" ;;
+        rustc-env=*) printf '%s\n' --env "$value" ;;
+        rustc-cfg=feature=\"*\") value=${value#feature=\"}; printf '%s\n' --feature "${value%\"}" ;;
+        rustc-cfg=*=\"*\") value=${value%\"}; printf '%s\n' --cfg "${value%%=*}=${value#*=\"}" ;;
+        *) printf '%s\n' --cfg "$value" ;;
+      esac
+    done > "$file" ;;
   unlinked)
     words=$1 name=$2 stamp=$3
     found=$(said "$words" rustc-link-lib rustc-link-arg rustc-link-arg-bins | head -n 1)

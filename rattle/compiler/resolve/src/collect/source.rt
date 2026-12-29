@@ -5,7 +5,7 @@
 
 use crate::Definitions;
 use crate::collect::options::Extension;
-use crate::macros::whereabouts::Surroundings;
+use crate::macros::whereabouts::{IncludedFile, Surroundings};
 use base::ItemId;
 use expansion::{Configuration, Tests};
 use std::sync::Arc;
@@ -29,6 +29,7 @@ pub struct Source<'s> {
     pub(super) is_asked: bool,
     pub(super) is_expansion: bool,
     surroundings: Option<&'s Arc<Surroundings>>,
+    included: &'s [IncludedFile],
     /// If only some of the file's items count, the first of them and the one after the last.
     part: Option<(usize, usize)>,
 }
@@ -85,6 +86,7 @@ impl<'s> Source<'s> {
             is_asked: false,
             is_expansion: false,
             surroundings: None,
+            included: &[],
             part: None,
         }
     }
@@ -131,6 +133,16 @@ impl<'s> Source<'s> {
     pub fn with_surroundings(mut self, surroundings: &'s Arc<Surroundings>) -> Self {
         self.surroundings = Some(surroundings);
         self
+    }
+
+    /// The files that it names in an `include!`.
+    pub fn with_included(mut self, included: &'s [IncludedFile]) -> Self {
+        self.included = included;
+        self
+    }
+
+    pub(crate) fn included(&self) -> &'s [IncludedFile] {
+        self.included
     }
 
     pub(crate) fn byte_count(&self) -> usize {

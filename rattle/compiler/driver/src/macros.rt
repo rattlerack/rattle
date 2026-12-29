@@ -263,6 +263,15 @@ impl<'a> Placer<'a> {
     fn out_of_expansions(self, mut error: Diagnostic) -> Diagnostic {
         for it in self.expansions.iter().rev() {
             if it.id == error.module {
+                // The call shows nothing of what is in a file.
+                let included = self
+                    .modules
+                    .iter()
+                    .find(|module| module.id() == it.parent)
+                    .and_then(|module| module.id_of_included(&it.file));
+                if let Some(id) = included {
+                    error.in_macros.push((id, error.span));
+                }
                 error = moved_to(
                     self.traced(error, &it.file, &it.origins),
                     it.parent,

@@ -1,0 +1,160 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The files that an `include!` puts in its place.
+
+use driver::Session;
+use engine::Mode;
+use files::Memory;
+use limits::{CompilationConfig, EffortConfig};
+use pool::Pool;
+
+const ROOT: &str = "app/src/lib.rt";
+const OUT_DIR: &str = "bin/script.texts";
+const WRITTEN: &str = "include!(concat!(env!(\"OUT_DIR\"), \"/table.rt\"));";
+const TABLE: &str = "pub const N: u8 = 3; pub fn get() -> u8 ensures { result ≡ 3 } { N }";
+
+/// The macros that a crate has from `core`, which this one hasn't.
+const MACROS: &str = "
+    macro_rules! include { ($($path:tt)*) => { builtin # include }; }
+    macro_rules! include_str { ($($path:tt)*) => { builtin # include_str }; }
+    macro_rules! env { ($name:literal) => { builtin # env }; }
+";
+
+fn memory(files: &[(&str, &str)]) -> Memory {
+    let mut memory = Memory::new();
+    for (path, text) in files {
+        memory.insert(path, text.as_bytes().to_vec());
+    }
+    memory
+}
+
+fn open(out_dir: Option<&str>) -> Session {
+    let (limits, effort) = (CompilationConfig::default(), EffortConfig::default());
+    let mut session = Session::new(Mode::OneShot, "app", limits, effort, Vec::new(), &[]);
+    session.set_out_dir(out_dir.map(String::from));
+    session
+}
+
+/// Its errors, in words.
+fn errors(session: &mut Session, root: &str, others: &[(&str, &str)]) -> String {
+    let text = format!("{MACROS}{root}");
+    let mut files = vec![(ROOT, text.as_str())];
+    files.extend_from_slice(others);
+    assert!(session.load(&memory(&files), ROOT, &Pool::new(1)).is_ok());
+    match session.interface(&Pool::new(1)) {
+        Ok(_) => String::new(),
+        Err(errors) => format!("{errors:?}"),
+    }
+}
+
+#[test]
+fn finds_a_file_of_the_crate_or_of_its_build_script() {
+    let uses = "pub fn twice() -> u8 { get() + N }";
+    let own = format!("include!(\"table.rt\"); {uses}");
+    assert!(errors(&mut open(None), &own, &[("app/src/table.rt", TABLE)]).is_empty());
+
+    let written = format!("{WRITTEN} {uses}");
+    let files = [("bin/script.texts/table.rt", TABLE)];
+    assert!(errors(&mut open(Some(OUT_DIR)), &written, &files).is_empty());
+    assert!(errors(&mut open(None), &written, &files).contains("NotIncluded"));
+}
+
+#[test]
+fn records_what_it_read() {
+    let mut session = open(Some(OUT_DIR));
+    let files = [("bin/script.texts/table.rt", TABLE)];
+    assert!(errors(&mut session, WRITTEN, &files).is_empty());
+    let root = session.modules().first().expect("the root");
+    assert!(root.included_paths().len() == 1);
+    assert!(root.included_paths()[0].as_str() == "bin/script.texts/table.rt");
+    assert!(root.included_texts()[0] == TABLE);
+
+    // A change is seen, though the file that includes it stays the same.
+    let broken = [("bin/script.texts/table.rt", "pub const N: Missing = 3;")];
+    assert!(!errors(&mut session, WRITTEN, &broken).is_empty());
+}
+
+#[test]
+fn reads_nothing_outside_the_two_folders() {
+    let outside = [
+        ("secret.rt", TABLE),
+        ("app/secret.rt", TABLE),
+        ("bin/secret.rt", TABLE),
+        ("bin/script.texts-beside/secret.rt", TABLE),
+        ("/secret.rt", TABLE),
+        // As a disk would find them, if the path weren't refused.
+        ("app/src/../secret.rt", TABLE),
+        ("app/src/../../secret.rt", TABLE),
+        ("app/src//secret.rt", TABLE),
+        ("bin/script.texts/../secret.rt", TABLE),
+        ("bin/script.texts/../script.texts-beside/secret.rt", TABLE),
+        ("bin/script.texts//secret.rt", TABLE),
+    ];
+    for path in [
+        "\"../secret.rt\"",
+        "\"../../secret.rt\"",
+        "\"/secret.rt\"",
+        "concat!(env!(\"OUT_DIR\"), \"/../secret.rt\")",
+        "concat!(env!(\"OUT_DIR\"), \"/../script.texts-beside/secret.rt\")",
+        "concat!(env!(\"OUT_DIR\"), \"//secret.rt\")",
+    ] {
+        let (mut session, root) = (open(Some(OUT_DIR)), format!("include!({path});"));
+        assert!(errors(&mut session, &root, &outside).contains("NotIncluded"));
+        assert!(session.modules()[0].included_paths().is_empty());
+    }
+}
+
+#[test]
+fn leads_to_no_other_file() {
+    let more = ("app/src/more.rt", "pub const M: u8 = 1;");
+    for (text, error) in [
+        ("mod more;", "IncludesFiles"),
+        ("mod inner { mod more; }", "IncludesFiles"),
+        ("include!(\"more.rt\");", "MisplacedInclude"),
+    ] {
+        let files = [("app/src/first.rt", text), more];
+        let found = errors(&mut open(None), "include!(\"first.rt\");", &files);
+        assert!(found.contains(error));
+    }
+}
+
+#[test]
+fn stands_only_for_items_of_a_file() {
+    let files = [("app/src/table.rt", TABLE)];
+    let by_macro = "macro_rules! m { () => { include!(\"table.rt\"); }; } m!();";
+    assert!(errors(&mut open(None), by_macro, &files).contains("MisplacedInclude"));
+}
+
+#[test]
+fn says_where_the_file_is_wrong() {
+    let files = [("app/src/table.rt", "pub const N: u8 = 3;\n\n  pub fn (")];
+    let found = errors(&mut open(None), "include!(\"table.rt\");", &files);
+    assert!(found.contains("Included(3, "));
+}
+
+#[test]
+fn gives_nobody_the_folder_itself() {
+    let mut session = open(Some(OUT_DIR));
+    let root = "pub const FOLDER: &str = env!(\"OUT_DIR\");";
+    assert!(errors(&mut session, root, &[]).contains("OutDirAlone"));
+}
+
+#[test]
+fn shows_an_error_in_the_file_that_has_it() {
+    let (text, wrong) = ("include!(\"table.rt\");", "\npub const N: u8 = 3; pub const M: Missing = 1;");
+    let files = [(ROOT, format!("{MACROS}{text}")), ("app/src/table.rt", String::from(wrong))];
+    let mut memory = Memory::new();
+    for (path, text) in &files {
+        memory.insert(path, text.as_bytes().to_vec());
+    }
+    let mut session = open(None);
+    assert!(session.load(&memory, ROOT, &Pool::new(1)).is_ok());
+
+    let found = session.interface(&Pool::new(1)).err().expect("the type is missing");
+    let first = found.first().expect("an error");
+    let &(id, span) = first.in_macros().first().expect("a place in the file");
+    let (path, source) = session.modules()[0].included_file(id).expect("the file");
+    assert!(path == "app/src/table.rt" && source.as_str() == wrong);
+    assert!(&wrong[span.start() as usize..][..span.len() as usize] == "Missing");
+}

@@ -29,6 +29,7 @@ mod derive;
 mod docs;
 mod erase;
 mod fragment;
+mod included;
 mod matcher;
 mod print;
 mod program;
@@ -47,6 +48,7 @@ pub use conditions::{
 pub use contracts::{Binding, Constant};
 pub use derive::{Projection, projections_in};
 pub use erase::{ErasedFile, erase_in_file};
+pub use included::{OUT_DIR, in_out_dir, included_path};
 use limits::Limit;
 pub use rs_text::{find_forbidden_in_rs, rs_tokens};
 pub use rules::Macro;
@@ -77,7 +79,10 @@ pub enum Error {
     LocalAndWaiting,
     NeedsSource,
     NotIncluded,
+    MisplacedInclude,
+    IncludesFiles,
     NoVariable,
+    OutDirAlone,
     Requested,
     CannotConcatenate,
     FormatIsNoLiteral,
@@ -118,8 +123,14 @@ impl Error {
             Error::NeedsSource =>
                 "not supported yet: `line!`, `column!`, `file!` or `include_str!` in a body, from a macro that is renamed or that a macro names",
             Error::NotIncluded =>
-                "`include_str!` needs a UTF-8 file inside the folder of the crate's root, and can't get its path from a macro",
+                "this needs a UTF-8 file inside the folder of the crate's root, or as `concat!(env!(\"OUT_DIR\"), \"/name\")` one that its build script wrote, and can't get its path from another macro",
+            Error::MisplacedInclude =>
+                "`include!` stands for items, so it has to be in a file of the crate outside any body, and not in what a macro writes or a file that is included",
+            Error::IncludesFiles =>
+                "a file that is included can't lead to another, by a `mod name;` or an `include!`",
             Error::NoVariable => "the build gives no variable of this name, as with `--env`",
+            Error::OutDirAlone =>
+                "OUT_DIR is only for `include!` and `include_str!`, as in `include!(concat!(env!(\"OUT_DIR\"), \"/name.rt\"))`, since a program that had its path would differ from build to build",
             Error::Requested => "this expands to a `compile_error!`",
             Error::CannotConcatenate =>
                 "`concat!` takes strings, characters, numbers and booleans, as literals",

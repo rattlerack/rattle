@@ -887,6 +887,37 @@ step contracts
 echo '// after' > "$work/named.in"
 refused "named.in has changed"
 
+# A build script's results change what is read, and so the step refuses them once they have changed.
+mkdir "$work/made"
+echo 'pub fn seven() -> u8 ensures { result ≡ 7 } { 7 }' > "$work/made/seven.rt"
+printf '%s\n' --env WORD=before > "$work/said"
+made=(--out-dir "app=$work/made" --options "app=$work/said")
+echo 'macro_rules! include { ($($path:tt)*) => { builtin # include }; }
+include!(concat!(env!("OUT_DIR"), "/seven.rt"));
+fn main() -> u8 ensures { result ≡ 7 } { seven() }' > "$work/main.rt"
+step contracts "${made[@]}"
+step theorem --contracts "$work/contracts" "${made[@]}"
+refused "was made with another"
+printf '%s\n' --env WORD=after > "$work/said"
+refused "was made with another" "${made[@]}"
+printf '%s\n' --env WORD=before > "$work/said"
+echo 'pub fn seven() -> u8 ensures { result ≡ 7 } { 8 }' > "$work/made/seven.rt"
+refused "seven.rt has changed" "${made[@]}"
+step contracts "${made[@]}"
+refused "goal" "${made[@]}"
+
+# They can't change what counts as proved, or reach another crate.
+for words in '--axiom Prim.Axiom.lem' '--unproved-module other' '--out-dir app=/' '--options app=said' '--untracked --cfg'; do
+  printf '%s\n' $words > "$work/said"
+  refused "can't have the option" "${made[@]}"
+done
+printf '%s\n' --cfg target_os=macos > "$work/said"
+refused "which the compiler decides" "${made[@]}"
+printf '%s\n' --env OUT_DIR=/ > "$work/said"
+refused "is given by .--out-dir" "${made[@]}"
+printf '%s\n' --env > "$work/said"
+refused "has no value" "${made[@]}"
+
 cat > "$work/main.rt" << 'END'
 mod other;
 fn main() -> u8 ensures { result ≡ specs.status } { 7 }

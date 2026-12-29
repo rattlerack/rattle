@@ -9,6 +9,7 @@ private static that a public constant or static gets its value from. The other i
 changes which thread locals a function needs.
 """
 
+load(":build_script.bzl", "BuildScriptInfo")
 load(":checked.bzl", "CHECKED_ATTRIBUTES", "actions_for", "sums_of")
 load(":limits.bzl", "limit_words")
 load(":logic.bzl", "LogicInfo", unchecked_logic = "logic")
@@ -102,6 +103,14 @@ def crate_words(ctx, library_below = []):
     for variable, value in getattr(ctx.attr, "crate_env", {}).items():
         words += ["--env", "%s/%s=%s" % (name, variable, value)]
     return words + (["--tests"] if getattr(ctx.attr, "keeps_tests", False) else [])
+
+def script_words(ctx, is_run = False):
+    """The options for what a crate's build script made, which a step that reads the crate's source takes. With `is_run`, for a script that Bazel runs."""
+    if not getattr(ctx.attr, "build_script", None):
+        return []
+    made, name = ctx.attr.build_script[BuildScriptInfo], crate_name(ctx)
+    pairs = [("--out-dir", made.texts), ("--options", made.options)]
+    return [word for option, file in pairs for word in [option, "%s=%s" % (name, file.short_path if is_run else file.path)]]
 
 def axiom_words(ctx):
     return [word for name in ctx.attr.axioms for word in ["--axiom", name]]
@@ -233,6 +242,7 @@ def _run_crate_step(ctx, step, interfaces, codegen_interfaces, contracts, given_
     arguments.add_all(codegen_interfaces, before_each = "--codegen-interface")
     arguments.add_all(contracts, before_each = "--contracts")
     arguments.add_all(options)
+    arguments.add_all(script_words(ctx))
 
     # Otherwise any edit to a source would change the step's output, and so rerun its dependents.
     arguments.add("--untracked")

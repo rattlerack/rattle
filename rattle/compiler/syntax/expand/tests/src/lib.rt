@@ -11,6 +11,7 @@
 mod characters;
 #[cfg(test)]
 mod eased_words;
+mod included;
 #[cfg(test)]
 mod nesting;
 #[cfg(test)]

@@ -13,9 +13,11 @@ use syntax::{Feature, TokenKind};
 /// `name` is the one that the error points at, if any.
 pub fn error_about(error: &Error, name: Option<&str>) -> String {
     match error {
-        Error::Resolve(inner) if !matches!(inner, resolve::Error::Syntax(_)) => inner.message_about(
-            name,
-        ),
+        Error::Resolve(inner)
+            if !matches!(
+                inner,
+                resolve::Error::Syntax(_) | resolve::Error::Included(..)
+            ) => inner.message_about(name),
         _ => compile_error(error),
     }
 }
@@ -24,6 +26,10 @@ pub fn compile_error(error: &Error) -> String {
     match error {
         Error::Syntax(error) | Error::Resolve(resolve::Error::Syntax(error)) => syntax_error(
             *error,
+        ),
+        Error::Resolve(resolve::Error::Included(line, column, error)) => format!(
+            "the file that this includes has an error at {line}:{column}: {}",
+            syntax_error(*error)
         ),
         Error::Resolve(error) => error.message(),
         Error::Traits(error, about) => with_name(trait_error(*error), about),

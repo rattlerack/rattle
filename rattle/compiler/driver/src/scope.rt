@@ -285,6 +285,7 @@ fn sources_of(session: &Session) -> Vec<Source<'_>> {
                 .with_named(module.named())
                 .with_asked(module.is_asked())
                 .with_surroundings(module.surroundings())
+                .with_included(module.included())
                 .with_configuration(&session.configuration),
         );
     }

@@ -1,0 +1,10 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+fn main() -> u8 {
+    if table::greeting().len() == 5 && table::word().len() == 5 {
+        if table::conditional::answer() == 37 { 37 + table::sum() } else { 2 }
+    } else {
+        1
+    }
+}

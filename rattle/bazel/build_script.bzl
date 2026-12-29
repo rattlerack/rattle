@@ -19,7 +19,10 @@ load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 # for the linker, so they aren't among the inputs of a proof.
 BuildScriptInfo = provider(
     doc = "What a build script made for its crate.",
-    fields = {"texts": "The File of that folder."},
+    fields = {
+        "options": "The File for `--options`, from what the script said.",
+        "texts": "The File of that folder, for `--out-dir`.",
+    },
 )
 
 _TARGETS = {
@@ -74,6 +77,7 @@ def _build_script_impl(ctx):
     name = ctx.label.name
     out, texts = ctx.actions.declare_directory(name + ".out"), ctx.actions.declare_directory(name + ".texts")
     said, unlinked = ctx.actions.declare_file(name + ".said"), ctx.actions.declare_file(name + ".unlinked")
+    options = ctx.actions.declare_file(name + ".options")
     libraries, own = ctx.actions.declare_file(name + ".libraries"), ctx.actions.declare_file(name + ".own")
 
     if ctx.file.said:
@@ -104,6 +108,7 @@ def _build_script_impl(ctx):
 
     _step(ctx, "texts", [out.path, texts.path], [out], [texts], progress_message = "Reading what the build script of %{label} wrote")
     _step(ctx, "links", [out.path, said.path, libraries.path, own.path], [out, said], [libraries, own], progress_message = "Reading what the build script of %{label} links")
+    _step(ctx, "options", [said.path, options.path], [said], [options], progress_message = "Reading what the build script of %{label} says to the compiler")
     _step(ctx, "unlinked", [said.path, ":" + name, unlinked.path], [said], [unlinked], progress_message = "Reading whether the build script of %{label} links anything")
 
     linked = cc_common.create_linker_input(
@@ -113,8 +118,8 @@ def _build_script_impl(ctx):
         user_link_flags = depset(["@" + libraries.path]),
     )
     return [
-        DefaultInfo(files = depset([texts])),
-        BuildScriptInfo(texts = texts),
+        DefaultInfo(files = depset([texts, options])),
+        BuildScriptInfo(options = options, texts = texts),
         CcInfo(linking_context = cc_common.create_linking_context(linker_inputs = depset([linked]))),
         OutputGroupInfo(
             out_dir = depset([out]),

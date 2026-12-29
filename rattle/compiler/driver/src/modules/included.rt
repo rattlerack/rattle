@@ -1,42 +1,88 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The files that a source includes. They are read with it, before any macro is expanded.
 
 use super::paths::{folder_of, within};
-use super::read_source;
+use super::{Contents, read_source};
+use crate::error::Error;
+use expansion::{Configuration, in_out_dir, included_path};
 use files::Files;
-use resolve::Surroundings;
-use syntax::TokenKind::{OpenBrace, OpenBracket, OpenParen};
-use syntax::{escapes, token_after};
+use resolve::{Breaks, Extension, IncludedFile, Surroundings};
 
 /// `top` is the folder of the crate's root. A file that can't be read is left out, since only a call that
-/// is expanded needs its file.
-pub(super) fn surroundings<F: Files>(files: &F, top: &str, path: &str, text: &str) -> Surroundings {
+/// is expanded needs its file. Those of an `include!` are parsed too, by the rules of this source.
+pub(super) fn surroundings<F: Files>(
+    files: &F,
+    top: &str,
+    path: &str,
+    text: &str,
+    extension: Extension,
+    configuration: &Configuration,
+) -> (Surroundings, Vec<IncludedFile>) {
     let (mut included, mut included_paths, mut rest) = (Vec::new(), Vec::new(), text);
+    let mut parsed = Vec::new();
     while let Some((before, after)) = rest.split_once('!') {
-        if before.trim_end().ends_with("include_str")
-            && let Some(written) = literal_argument(after)
-            && let Some(full) = within(top, folder_of(path), written.as_str())
-            && let Ok(source) = &read_source(files, full.as_str())
+        let (before, mut has_items) = (before.trim_end(), false);
+        if before.ends_with("include") {
+            has_items = true;
+        } else if !before.ends_with("include_str") {
+            rest = after;
+            continue;
+        }
+
+        if let Some(written) = included_path(after)
+            && let Some(full) = place_of(top, path, written.as_str(), configuration)
+            && let Ok(source) = read_source(files, full.as_str())
         {
             included.push((written.clone(), String::from(source.as_str())));
             included_paths.push(full.clone());
+            if has_items {
+                let contents = Contents::parse(source, extension, configuration);
+                parsed.push(parse(written, full, contents));
+            }
         }
         rest = after;
     }
-    Surroundings {
-        path: String::from(path),
-        included,
-        included_paths,
+    (
+        Surroundings {
+            path: String::from(path),
+            included,
+            included_paths,
+        },
+        parsed,
+    )
+}
+
+/// Where a file is. Its path stays inside the folder of the crate's root, or that of what its build script wrote.
+fn place_of(
+    top: &str,
+    path: &str,
+    written: &str,
+    configuration: &Configuration,
+) -> Option<String> {
+    match (in_out_dir(written), &configuration.out_dir) {
+        (Some(name), Some(folder)) => within(folder.as_str(), folder.as_str(), name),
+        (Some(_), None) => None,
+        (None, _) => within(top, folder_of(path), written),
     }
 }
 
-/// `call` follows the `!`.
-fn literal_argument(call: &str) -> Option<String> {
-    let (start, Some((OpenBrace | OpenBracket | OpenParen, _))) = token_after(call, 0) else {
-        return None;
-    };
-    let (_, argument) = token_after(call, start.saturating_add(1)).1?;
-    escapes::string_of(argument)
+fn parse(path: String, place: String, contents: Contents) -> IncludedFile {
+    let file = contents.file.clone();
+    let error = contents.errors.first().map(|(span, error)| match error {
+        Error::Syntax(error) => {
+            let text = contents.text_as_read();
+            let (line, column) = Breaks::of(text).line_and_column(span.start() as usize);
+            resolve::Error::Included(line, column, *error)
+        }
+        Error::Resolve(error) => *error,
+        _ => resolve::Error::Macro(expansion::Error::WritesContract),
+    });
+    IncludedFile {
+        path,
+        place,
+        file,
+        error,
+    }
 }

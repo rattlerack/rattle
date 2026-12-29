@@ -16,7 +16,7 @@ use crate::rules::Rule;
 use crate::splice::text_of;
 use crate::token::{Group, Tokens, push_one, read};
 use crate::trace::Traces;
-use crate::{Conditions, Error};
+use crate::{Conditions, Error, OUT_DIR};
 use format::Mode;
 use syntax::{
     ExprKind, Fragment, Input, Kind, Nonterminal, Origin, Scratch, StatementKind, TokenBuf,
@@ -84,6 +84,8 @@ impl<'a> BuiltIn<'a> {
             "with_tests" => self.with_tests(first, conditions, false),
             "with_io_tests" => self.with_tests(first, conditions, true),
             "derive_debug" => debug::write(self, first),
+            // The resolver puts the files of the others in place.
+            "include" => Err(Error::MisplacedInclude),
             _ => Err(Error::MalformedRules),
         }
     }
@@ -198,7 +200,11 @@ impl<'a> BuiltIn<'a> {
         conditions: Conditions<'_>,
     ) -> Result<TokenBuf, Error> {
         let mut out = TokenBuf::new();
-        match conditions.configuration.variable(&name_in(name)?) {
+        let name = name_in(name)?;
+        if name.as_str() == OUT_DIR {
+            return Err(Error::OutDirAlone);
+        }
+        match conditions.configuration.variable(&name) {
             Some(value) => {
                 self.quote("$::Some(", &mut out)?;
                 push_string(value, &mut out)?;
@@ -259,6 +265,9 @@ fn may_be_place(expression: &TokenBuf) -> bool {
 
 fn variable(name: Value<'_>, conditions: Conditions<'_>) -> Result<TokenBuf, Error> {
     let name = name_in(name)?;
+    if name.as_str() == OUT_DIR {
+        return Err(Error::OutDirAlone);
+    }
     let value = conditions.configuration.variable(&name);
     let mut out = TokenBuf::new();
     push_string(value.ok_or(Error::NoVariable)?, &mut out)?;

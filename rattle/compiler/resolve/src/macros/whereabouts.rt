@@ -1,14 +1,16 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
-//! What `line!`, `column!`, `file!`, `module_path!` and `include_str!` need to know.
+//! What `line!`, `column!`, `file!`, `module_path!`, `include!` and `include_str!` need to know.
 
 use super::{Expansion, Found};
-use crate::Definitions;
+use crate::{Definitions, Error};
 use crate::collect::Source;
 use base::{ItemId, Span};
-use expansion::{Error, Question};
+use expansion::Question;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use syntax::ParsedFile;
 
 /// A source's path, and the files that it includes.
 #[derive(Drop, PartialEq)]
@@ -18,6 +20,19 @@ pub struct Surroundings {
     pub included: Vec<(String, String)>,
     /// Where they were read from.
     pub included_paths: Vec<String>,
+}
+
+/// A file that an `include!` names. It is read by the rules of the source that has the call, so its contracts are the
+/// crate's own.
+#[derive(Drop)]
+pub struct IncludedFile {
+    /// What [`expansion::included_path`] gives for the call.
+    pub path: String,
+    /// Where it was read from.
+    pub place: String,
+    pub file: Arc<ParsedFile>,
+    /// The first error in it.
+    pub error: Option<Error>,
 }
 
 /// The sources and the expansions, by id. Each source comes with its breaks.
@@ -36,6 +51,24 @@ impl<'a, 's> Files<'a, 's> {
             expansions: HashMap::new(),
             are_given: false,
         }
+    }
+
+    /// The file that an `include!` in this source names. A source is a file of the crate, and no expansion.
+    pub(super) fn included(
+        &self,
+        source: ItemId,
+        path: &str,
+    ) -> Result<&'s IncludedFile, expansion::Error> {
+        let (source, _) = self
+            .sources
+            .get(&source)
+            .ok_or(expansion::Error::MisplacedInclude)?;
+        for it in source.included() {
+            if it.path.as_str() == path {
+                return Ok(it);
+            }
+        }
+        Err(expansion::Error::NotIncluded)
     }
 
     pub(super) fn of(
@@ -181,11 +214,11 @@ impl<'a> Whereabouts<'a> {
         })
     }
 
-    pub(super) fn answer(&self, question: &Question) -> Result<String, Error> {
+    pub(super) fn answer(&self, question: &Question) -> Result<String, expansion::Error> {
         match question {
             Question::Line(call) => Ok(self.line_and_column(*call).0.to_string()),
             Question::Column(call) => Ok(self.line_and_column(*call).1.to_string()),
-            Question::Text(path) => self.text(path.as_str()).ok_or(Error::NotIncluded),
+            Question::Text(path) => self.text(path.as_str()).ok_or(expansion::Error::NotIncluded),
             _ => Ok(String::from(self.path)),
         }
     }

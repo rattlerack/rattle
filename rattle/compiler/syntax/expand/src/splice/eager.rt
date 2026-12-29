@@ -10,7 +10,7 @@ use crate::arguments::Arguments;
 use crate::built_in::push_string;
 use crate::contracts::Written;
 use crate::token::{Tokens, push_one, read};
-use crate::{Error, Macro};
+use crate::{Error, Macro, included_path};
 use base::Span;
 use syntax::{
     Call, ExprKind, Input, Kind, Literal, Nonterminal, Origin, Piece, Scratch, StatementKind,
@@ -226,10 +226,9 @@ fn question_of(built_in: &str, arguments: Input<'_>, cause: Span) -> Result<Ques
         ("file", 0) => Question::File,
         ("line", 0) => Question::Line(cause),
         ("module_path", 0) => Question::Module,
-        ("include_str", 1) => Question::Text(text_of(tokens.spelling(0), false).ok_or(
-            Error::NotIncluded,
-        )?),
-        ("include_str", _) => return Err(Error::NotIncluded),
+        ("include_str", _) => Question::Text(
+            included_path(&format!("({})", arguments.as_str())).ok_or(Error::NotIncluded)?,
+        ),
         _ => return Err(Error::NoRuleMatches),
     })
 }

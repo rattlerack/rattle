@@ -53,7 +53,13 @@ options:
                             skip their `debug_assert!`s
   --edition CRATE/YEAR      the edition of that crate's `.rs` files; before 2024, some temporaries
                             end later, and nothing else changes
+  --cfg CRATE/NAME[=VALUE]  make `cfg(NAME)` or `cfg(NAME = \"VALUE\")` hold in that crate's `.rs` files
   --env CRATE/NAME=VALUE    what `env!(\"NAME\")` gives in that crate
+  --out-dir CRATE=FOLDER    the folder with what that crate's build script wrote, for its `include!`
+                            and `include_str!`; a file that it doesn't include is never read
+  --options CRATE=FILE      take more of --cfg, --env and --feature for that crate from a file, such as
+                            what its build script says; each option and each value has a line of its
+                            own there, and the values don't name the crate
   --interface FILE          the interface of a dependency
   --codegen-interface FILE  the codegen interface of a dependency
   --codegen-output FILE     where the interface step also writes the codegen interface
@@ -67,7 +73,7 @@ options:
   --logic-hashes FILE       the list of those libraries with their hashes
   --untracked               don't record what a proof is made from, as the build keeps it current;
                             otherwise each step that reads it needs its crate's --feature,
-                            --no-debug-assertions, --edition and --env too
+                            --no-debug-assertions, --edition, --cfg, --env and --out-dir too
   --sliced                  let a verdict take only what it reaches; the crates below need it too.
                             The typing step then writes only that it passed
   --mir                     make a verdict write the MIR that it verified, in place of an executable;
@@ -190,6 +196,8 @@ pub struct Arguments<'a> {
     /// Each with its crate's name first.
     features: Vec<(&'a str, &'a str)>,
     variables: Vec<(&'a str, &'a str)>,
+    conditions: Vec<(&'a str, &'a str)>,
+    out_dirs: Vec<(&'a str, &'a str)>,
     without_debug_assertions: Vec<&'a str>,
     editions: Vec<(&'a str, u16)>,
     pub output: &'a str,
@@ -248,6 +256,8 @@ impl<'a> Arguments<'a> {
             library_crates: Vec::new(),
             features: Vec::new(),
             variables: Vec::new(),
+            conditions: Vec::new(),
+            out_dirs: Vec::new(),
             without_debug_assertions: Vec::new(),
             editions: Vec::new(),
             output: "",
@@ -404,6 +414,12 @@ impl<'a> Arguments<'a> {
             self.check_listed(krate)?;
         }
         for &(krate, _) in &self.variables {
+            self.check_listed(krate)?;
+        }
+        for &(krate, _) in &self.conditions {
+            self.check_listed(krate)?;
+        }
+        for &(krate, _) in &self.out_dirs {
             self.check_listed(krate)?;
         }
         for &krate in &self.without_debug_assertions {
@@ -589,6 +605,26 @@ impl<'a> Arguments<'a> {
         variables
     }
 
+    /// Each name, with its value if it has one.
+    pub fn conditions_of(&self, krate: &str) -> Vec<(String, Option<String>)> {
+        let mut conditions = Vec::new();
+        for &(owner, setting) in &self.conditions {
+            if owner == krate {
+                conditions.push(match setting.split_once('=') {
+                    Some((name, value)) => (String::from(name), Some(String::from(value))),
+                    None => (String::from(setting), None),
+                });
+            }
+        }
+        conditions
+    }
+
+    /// The last one that was given counts.
+    pub fn out_dir_of(&self, krate: &str) -> Option<String> {
+        let given = self.out_dirs.iter().rfind(|it| it.0 == krate)?;
+        Some(String::from(given.1))
+    }
+
     fn set_level(&mut self, word: &str) -> Result<(), String> {
         let level = parse_level(word)?;
         if self.level.is_some() {
@@ -607,6 +643,8 @@ impl<'a> Arguments<'a> {
             "--no-debug-assertions" => self.without_debug_assertions.push(parse_name(value)?),
             "--edition" => self.editions.push(parse_edition(value)?),
             "--env" => self.variables.push(parse_variable(value)?),
+            "--cfg" => self.conditions.push(parse_condition(value)?),
+            "--out-dir" => self.out_dirs.push(parse_of_crate(value)?),
             "--output" => self.output = value,
             "--interface" => self.interfaces.push(value),
             "--codegen-interface" => self.codegen_interfaces.push(value),
@@ -791,11 +829,57 @@ fn parse_edition(word: &str) -> Result<(&str, u16), String> {
 
 fn parse_variable(word: &str) -> Result<(&str, &str), String> {
     match word.split_once('/') {
+        Some((_, setting)) if matches!(setting.split_once('='), Some(("OUT_DIR", _))) => {
+            Err(String::from("error: OUT_DIR is given by `--out-dir`, and not by `--env`"))
+        }
         Some((krate, setting)) if setting.contains('=') => Ok((parse_name(krate)?, setting)),
         _ => Err(format!(
             "error: expected CRATE/NAME=VALUE, and found `{word}`"
         )),
     }
+}
+
+/// The compiler decides some conditions itself, so a build can't give those.
+fn parse_condition(word: &str) -> Result<(&str, &str), String> {
+    let malformed = format!("error: expected CRATE/NAME or CRATE/NAME=VALUE, and found `{word}`");
+    let (krate, setting) = word.split_once('/').ok_or(malformed)?;
+    let name = setting.split_once('=').map_or(setting, |parts| parts.0);
+    parse_name(name)?;
+    if name.starts_with("target_")
+        || matches!(
+            name,
+            "debug_assertions" | "false" | "feature" | "panic" | "test" | "true" | "unix" | "windows"
+        )
+    {
+        return Err(format!("error: `--cfg` can't set `{name}`, which the compiler decides"));
+    }
+    Ok((parse_name(krate)?, setting))
+}
+
+pub fn parse_of_crate(word: &str) -> Result<(&str, &str), String> {
+    match word.split_once('=') {
+        Some((krate, path)) if !path.is_empty() => Ok((parse_name(krate)?, path)),
+        _ => Err(format!("error: expected CRATE=PATH, and found `{word}`")),
+    }
+}
+
+/// The words of a file that `--options` names. A build script decides them, so they may only say what the crate's
+/// source means, and never what counts as proved.
+pub fn words_in_file(krate: &str, path: &str, text: &str) -> Result<Vec<String>, String> {
+    let mut words: Vec<String> = Vec::new();
+    for line in text.lines() {
+        if words.len() % 2 == 1 {
+            words.push(format!("{krate}/{line}"));
+        } else if matches!(line, "--cfg" | "--env" | "--feature") {
+            words.push(String::from(line));
+        } else {
+            return Err(format!("error: {path} can't have the option `{line}`"));
+        }
+    }
+    if words.len() % 2 == 1 {
+        return Err(format!("error: the last option in {path} has no value"));
+    }
+    Ok(words)
 }
 
 fn parse_level(word: &str) -> Result<Level, String> {

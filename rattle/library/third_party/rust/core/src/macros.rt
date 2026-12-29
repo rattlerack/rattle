@@ -180,8 +180,15 @@ macro_rules! option_env {
     ($name:literal $(,)?) => { builtin # option_env $crate::option::Option };
 }
 
-/// A file's text. The path is from the source's folder, and stays inside that of the crate's root.
+/// A file's text. The path is from the source's folder, and stays inside that of the crate's root. Or it is
+/// `concat!(env!("OUT_DIR"), "/name")`, for a file that the crate's build script wrote.
 #[macro_export]
 macro_rules! include_str {
-    ($path:literal $(,)?) => { builtin # include_str };
+    ($($path:tt)*) => { builtin # include_str };
+}
+
+/// The items in a file, as if they were written in the place of the call. The path is as for `include_str!`.
+#[macro_export]
+macro_rules! include {
+    ($($path:tt)*) => { builtin # include };
 }

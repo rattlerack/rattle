@@ -24,7 +24,7 @@ use files::Files;
 pub(crate) use paths::Asked;
 use paths::{Declared, children_of};
 use pool::Pool;
-use resolve::{Extension, Surroundings};
+use resolve::{Extension, IncludedFile, Surroundings};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::Arc;
@@ -36,6 +36,8 @@ pub struct Module {
     place: Place,
     contents: Contents,
     surroundings: Arc<Surroundings>,
+    /// The files that it names in an `include!`.
+    included: Vec<IncludedFile>,
 }
 
 #[derive(Clone, Drop)]
@@ -82,7 +84,7 @@ impl Module {
         self.place.path.as_str()
     }
 
-    /// Of the files that it names in an `include_str!`.
+    /// Of the files that it names in an `include!` or an `include_str!`.
     pub fn included_paths(&self) -> &[String] {
         self.surroundings.included_paths.as_slice()
     }
@@ -94,10 +96,23 @@ impl Module {
     }
 
     pub fn text_as_read(&self) -> &str {
-        match &self.contents.original {
-            Some(original) => original.as_str(),
-            None => self.source().as_str(),
-        }
+        self.contents.text_as_read()
+    }
+
+    /// If it names a file in an `include!`, the id that [`crate::Diagnostic::in_macros`] has for that.
+    pub(crate) fn id_of_included(&self, file: &Arc<ParsedFile>) -> Option<ItemId> {
+        let found = self.included.iter().find(|it| Arc::ptr_eq(&it.file, file))?;
+        Some(self.id().child(&found.path))
+    }
+
+    /// The path and the text of the file with that id.
+    pub fn included_file(&self, id: ItemId) -> Option<(&str, &SourceFile)> {
+        let found = self.included.iter().find(|it| self.id().child(&it.path) == id)?;
+        Some((found.place.as_str(), found.file.source()))
+    }
+
+    pub(crate) fn included(&self) -> &[IncludedFile] {
+        self.included.as_slice()
     }
 
     /// The other names that a submodule's file could have. A load fails if one is taken.
@@ -220,6 +235,13 @@ impl Contents {
         }
     }
 
+    fn text_as_read(&self) -> &str {
+        match &self.original {
+            Some(original) => original.as_str(),
+            None => self.file.source().as_str(),
+        }
+    }
+
     fn is_from(&self, source: &SourceFile) -> bool {
         match &self.original {
             Some(original) => original.as_str() == source.as_str(),
@@ -331,6 +353,16 @@ impl Session {
     /// And here.
     pub fn set_variables(&mut self, variables: Vec<(String, String)>) {
         self.configuration.variables = variables;
+    }
+
+    /// And here.
+    pub fn set_options(&mut self, options: Vec<(String, Option<String>)>) {
+        self.configuration.options = options;
+    }
+
+    /// And here. It is the folder with what the crate's build script wrote.
+    pub fn set_out_dir(&mut self, out_dir: Option<String>) {
+        self.configuration.out_dir = out_dir;
     }
 
     /// Reads the root and every file that it leads to. An error comes with its file's path, and leaves
@@ -550,8 +582,15 @@ fn read<F: Files>(
         Ok(source) => source,
         Err(error) => return Err((place.path.clone(), error)),
     };
-    let surroundings = included::surroundings(files, top, place.path.as_str(), source.as_str());
     let extension = place.extension();
+    let (surroundings, included) = included::surroundings(
+        files,
+        top,
+        place.path.as_str(),
+        source.as_str(),
+        extension,
+        configuration,
+    );
     let (contents, is_new) = match old.get(&place.id) {
         Some(old) if old.extension == extension && old.is_from(&source) => (old.clone(), false),
         _ => (Contents::parse(source, extension, configuration), true),
@@ -561,6 +600,7 @@ fn read<F: Files>(
             place: place.clone(),
             contents,
             surroundings: Arc::new(surroundings),
+            included,
         },
         is_new,
     ))

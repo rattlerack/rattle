@@ -264,3 +264,28 @@ cp whole "given/$key.tar"
 echo planted > "own/$key.tar"
 refuses 'has a link' "$reuse" "$two_files" step
 [ ! -e bin/out ]
+
+# key_under BIN TEXT: prints the key of a step whose crate includes a file of this text, which its build script wrote
+# below that output folder.
+key_under() {
+  rm -rf keyed
+  mkdir -p keyed "$1/app.texts"
+  (
+    echo "$2" > "$1/app.texts/table.rt"
+    echo lib.rt > "$1.inputs"
+    find "$1/app.texts" -type f | sort >> "$1.inputs"
+    echo "$1/out" > "$1.outputs"
+    : > none
+    bash "$script" record "$1" "" compiler "$1.inputs" none "$1.outputs" "" 'echo proved > "$5"' keyed \
+      theorem --out-dir "app=$1/app.texts" --output "$1/out"
+  ) 2> errors > /dev/null || { cat errors >&2; exit 1; }
+  basename keyed/*.tar
+}
+
+# The place of a build is in no key, and each file of the folder is.
+first=$(key_under made-fast 'pub const N: u8 = 3;')
+[ "$(key_under made-slow 'pub const N: u8 = 3;')" = "$first" ]
+[ "$(key_under made-fast 'pub const N: u8 = 4;')" != "$first" ] || { echo "a changed file has the old key"; exit 1; }
+[ "$(key_under made-fast 'pub const N: u8 = 3;')" = "$first" ]
+echo more > made-fast/app.texts/more.rt
+[ "$(key_under made-fast 'pub const N: u8 = 3;')" != "$first" ] || { echo "an added file has the old key"; exit 1; }

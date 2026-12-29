@@ -48,7 +48,7 @@ pub use headers::declared_uses;
 pub use here::THIS_TARGET;
 pub use interface::{HiddenMarker, HiddenMarkers, Interface, MadeItems};
 pub use macros::transcript::Transcript;
-pub use macros::whereabouts::{Breaks, Surroundings, Whereabouts};
+pub use macros::whereabouts::{Breaks, IncludedFile, Surroundings, Whereabouts};
 pub use macros::{Expansion, Rounds};
 pub use resolver::{
     Bounded, Diagnostic, Loaded, Location, Resolved, Setup, resolve_crate, resolve_from,

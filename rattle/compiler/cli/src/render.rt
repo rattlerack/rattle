@@ -64,7 +64,14 @@ fn are_apart(this: Span, that: Span) -> bool {
 fn excerpt_in(session: &Session, id: ItemId, span: Span, note: Option<&str>) -> String {
     match session.modules().iter().find(|it| it.id() == id) {
         Some(module) => excerpt(module.path(), module.source(), span, note),
-        None => String::new(),
+        None => {
+            for module in session.modules() {
+                if let Some((path, source)) = module.included_file(id) {
+                    return excerpt(path, source, span, note);
+                }
+            }
+            String::new()
+        }
     }
 }
 

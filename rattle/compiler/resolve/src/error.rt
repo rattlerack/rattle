@@ -139,6 +139,8 @@ pub enum Error {
     Reached(Limit),
     /// In an item that is in a body.
     Syntax(syntax::Error),
+    /// In a file that an `include!` names, at this line and column.
+    Included(usize, usize, syntax::Error),
     MissingLangItem(LangItem),
     Unsupported(Feature),
 }
@@ -413,6 +415,7 @@ impl Error {
             Error::Macro(error) => error.message(),
             Error::Reached(limit) => limit.message(),
             Error::Syntax(_) => "this item has a syntax error",
+            Error::Included(..) => "the file that this includes has a syntax error",
             Error::MissingLangItem(lang) => {
                 return format!("this needs the lang item `{}`", lang.name());
             }

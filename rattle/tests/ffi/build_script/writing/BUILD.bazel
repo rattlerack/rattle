@@ -1,0 +1,31 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//bazel:rules.bzl", "rattle_build_script", "rattle_library")
+load("//tests:defs.bzl", "program_test")
+
+# It writes a part of its crate, which is proved with the rest.
+rattle_build_script(name = "script")
+
+rattle_library(
+    name = "table",
+    build_script = ":script",
+)
+
+program_test(
+    name = "writing",
+    status = 42,
+    deps = [":table"],
+)
+
+# The same crate as the build script says otherwise, whose contract is then false. Building it has to fail.
+rattle_build_script(
+    name = "wrong_script",
+    env = {"WRONG": "yes"},
+)
+
+rattle_library(
+    name = "wrong",
+    build_script = ":wrong_script",
+    tags = ["manual"],
+)

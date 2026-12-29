@@ -23,13 +23,13 @@ A crate is identified by its target's name alone, so two crates in one program c
 TODO(crate-ids): give each crate an id apart from its name.
 """
 
-load(":build_script.bzl", "build_script")
+load(":build_script.bzl", "BuildScriptInfo", "build_script")
 load(":checked.bzl", "actions_for")
 load(":dev.bzl", "dev_script")
 load(":foreign.bzl", "FOREIGN_ATTRIBUTES", "ForeignInfo", "compile_shims", "foreign_info", "image_library", "link_c_image", "link_image")
 load(":limits.bzl", "LIMIT_ATTRIBUTES", "limit_words")
 load(":malloc.bzl", "MALLOC_TUNING")
-load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate")
+load(":proofs.bzl", "PROOF_ATTRIBUTES", "ProofInfo", "crate_name", "crate_words", "if_io_tests", "is_io_harness", "is_library", "prove_and_compile", "prove_crate", "script_words")
 load(":target.bzl", "HAS_OPTIMIZER", "LISTS_REACH")
 
 CrateInfo = provider(
@@ -101,6 +101,7 @@ def _run_source_step(ctx, step, extension, codegen_interfaces = [], other_output
     interfaces = [dep[CrateInfo].interface for dep in ctx.attr.deps]
 
     arguments = ctx.actions.args().add_all(options)
+    arguments.add_all(script_words(ctx))
     arguments.add_all(interfaces, before_each = "--interface")
     arguments.add_all(codegen_interfaces, before_each = "--codegen-interface")
     for option, file in other_outputs.items():
@@ -362,6 +363,7 @@ _FALLBACK = {
 _LINK_ATTRIBUTES = _STEP_ATTRIBUTES | _FUEL | _LEVEL | {"crate": attr.label(providers = [CrateInfo])}
 
 _ATTRIBUTES = _STEP_ATTRIBUTES | _FUEL | FOREIGN_ATTRIBUTES | PROOF_ATTRIBUTES | {
+    "build_script": attr.label(doc = "What its build script made. `srcs` has the files.", providers = [BuildScriptInfo]),
     "const_eval": attr.bool(doc = "Its constants run another crate's `const fn`, or need the layout of another crate's type."),
     "crate_edition": attr.string(doc = "The edition that its `.rs` files were written for. Before 2024, some temporaries end later.", values = ["", "2015", "2018", "2021", "2024"]),
     "crate_env": attr.string_dict(doc = "What `env!` and `option_env!` find."),
@@ -501,7 +503,7 @@ def _with_build_script(name, script, cc_deps, attributes):
     else:
         # What it links would go unnoticed.
         sources.append(_output_of(name, script, "unlinked"))
-    return attributes | {"srcs": attributes["srcs"] + sources}, options
+    return attributes | {"build_script": script, "srcs": attributes["srcs"] + sources}, options
 
 def _output_of(name, script, group):
     output = "%s.%s" % (name, group)

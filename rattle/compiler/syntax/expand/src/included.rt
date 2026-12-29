@@ -1,0 +1,98 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Which file an `include!` or an `include_str!` names.
+
+use syntax::TokenKind::{
+    Bang, CloseBrace, CloseBracket, CloseParen, Comma, End, Identifier, OpenBrace, OpenBracket,
+    OpenParen,
+};
+use syntax::{TokenKind, escapes, token_after};
+
+/// The folder that the crate's build script writes its files in. It is no variable: a text with its path would
+/// make a proof depend on where the crate is built.
+pub const OUT_DIR: &str = "OUT_DIR";
+
+/// What the path of a file in that folder starts with. No path from a source's folder starts with a slash.
+const IN_OUT_DIR: &str = "/OUT_DIR";
+
+/// The file that a call names, from the text that follows its `!`. It is a path from the source's folder, or one
+/// that [`in_out_dir`] knows.
+///
+/// The files are read before any macro expands, so this takes just two forms: a string, and
+/// `concat!(env!("OUT_DIR"), "/name.rt")`.
+pub fn included_path(call: &str) -> Option<String> {
+    let mut tokens = Reader { text: call, at: 0 };
+    tokens.open()?;
+    let (kind, first) = tokens.next()?;
+    let path = if kind == Identifier {
+        if first != "concat" {
+            return None;
+        }
+        tokens.take(Bang)?;
+        tokens.open()?;
+        if tokens.take(Identifier)? != "env" {
+            return None;
+        }
+        tokens.take(Bang)?;
+        tokens.open()?;
+        if tokens.string()?.as_str() != OUT_DIR {
+            return None;
+        }
+        tokens.close()?;
+        tokens.take(Comma)?;
+        let name = tokens.string()?;
+        if !name.as_str().starts_with("/") {
+            return None;
+        }
+        tokens.close()?;
+        format!("{IN_OUT_DIR}{name}")
+    } else {
+        escapes::string_of(first).filter(|it| !it.as_str().starts_with("/"))?
+    };
+    tokens.close()?;
+    Some(path)
+}
+
+/// The path from the build script's folder, if it is of a file there.
+pub fn in_out_dir(path: &str) -> Option<&str> {
+    path.strip_prefix(IN_OUT_DIR)?.strip_prefix("/")
+}
+
+/// The tokens of a source's text.
+#[derive(Drop)]
+struct Reader<'a> {
+    text: &'a str,
+    at: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn next(&mut self) -> Option<(TokenKind, &'a str)> {
+        let (start, found) = token_after(self.text, self.at);
+        let (kind, spelling) = found?;
+        self.at = start.saturating_add(spelling.len());
+        (kind != End).then_some((kind, spelling))
+    }
+
+    fn take(&mut self, wanted: TokenKind) -> Option<&'a str> {
+        let (kind, spelling) = self.next()?;
+        (kind == wanted).then_some(spelling)
+    }
+
+    fn string(&mut self) -> Option<String> {
+        escapes::string_of(self.next()?.1)
+    }
+
+    fn open(&mut self) -> Option<()> {
+        matches!(self.next()?.0, OpenBrace | OpenBracket | OpenParen).then_some(())
+    }
+
+    /// A comma may come before it.
+    fn close(&mut self) -> Option<()> {
+        let mut kind = self.next()?.0;
+        if kind == Comma {
+            kind = self.next()?.0;
+        }
+        matches!(kind, CloseBrace | CloseBracket | CloseParen).then_some(())
+    }
+}

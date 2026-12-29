@@ -12,6 +12,7 @@ mod dependencies;
 mod edits;
 #[cfg(test)]
 mod ids;
+mod included;
 #[cfg(test)]
 mod lasting;
 #[cfg(test)]

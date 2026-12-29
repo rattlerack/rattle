@@ -200,7 +200,7 @@ impl Inputs {
             let krate = krate.as_str();
             if options_of(arguments, krate) != *recorded {
                 return Err(format!(
-                    "error: {proof} was made with another `--feature`, `--no-debug-assertions`, `--edition` or `--env` for `{krate}` than this step has"
+                    "error: {proof} was made with another `--feature`, `--no-debug-assertions`, `--edition`, `--cfg`, `--env` or `--out-dir` for `{krate}` than this step has"
                 ));
             }
         }
@@ -285,6 +285,18 @@ fn options_of(arguments: &Arguments<'_>, krate: &str) -> u64 {
     }
     for (name, value) in &variables {
         words.push_str(&format!("\0--env {name}={value}"));
+    }
+    let mut conditions = arguments.conditions_of(krate);
+    conditions.sort();
+    conditions.dedup();
+    for (name, value) in &conditions {
+        words.push_str(&format!("\0--cfg {name}"));
+        if let Some(value) = value {
+            words.push_str(&format!("={value}"));
+        }
+    }
+    if let Some(folder) = arguments.out_dir_of(krate) {
+        words.push_str(&format!("\0--out-dir {folder}"));
     }
     checksum(words.as_bytes())
 }

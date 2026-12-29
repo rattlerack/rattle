@@ -72,6 +72,7 @@ These are the common ones. [`rules.bzl`](../bazel/rules.bzl) and [`proofs.bzl`](
 | `stack_size` | The stack size in bytes, when `ulimit -s` is too large. [A library that foreign code calls](../compiler/backend/abi/ffi/README.md#a-library) ignores `ulimit -s`. |
 | `processor` | Which processor's `asm fn`s run their code. A verdict with such code holds only there. |
 | `const_eval` | Its constants run another crate's `const fn`, or need the layout of another crate's type |
+| `build_script` | [What runs before the crate is compiled](#build-scripts) |
 | `crate_edition`, `crate_features`, `crate_env`, `debug_assertions` | The edition, `cfg` features, `env!` values and debug assertions of its `.rs` files |
 | `proved` | `False` skips its proofs |
 | `unproved` | Modules that its theorem leaves out, except for what the crate's other modules use, which still needs a proof. A program that needs the rest at run time gets no verdict. A constant that is computed while compiling may call into such a module, since proofs see only its value. |
@@ -529,6 +530,7 @@ rattle_build_script(name = "script", crate = "zlib", version = "1.3.1")
 rattle_library(name = "zlib", build_script = ":script", cc_deps = [":script"])
 ```
 
+- **Its crate takes in what it writes** by `include!(concat!(env!("OUT_DIR"), "/table.rt"));`, which puts the file's items in the place of the call. Their contracts are proved with the crate's own. `include_str!` takes the same path, for a text. Either also takes a string, for a file beside the source.
 - **It runs in the package's folder,** and writes its files to the folder that `OUT_DIR` names. It has Cargo's variables, such as `TARGET`, `NUM_JOBS` and `CARGO_PKG_VERSION`, and the network.
 - **It prints Cargo's words.** `cargo::rustc-link-lib`, `rustc-link-search` and `rustc-link-arg` say what to link. Then `cc_deps` has to name the script too, or the build fails. `cargo::warning` prints a warning, and `cargo::error` fails the build, as does an exit status other than 0. The build shows what the script printed.
 - **OUT_DIR may hold no link that leads out of it,** since a change in what that leads to would go unnoticed.
@@ -537,6 +539,9 @@ rattle_library(name = "zlib", build_script = ":script", cc_deps = [":script"])
 It differs from Cargo's in these ways:
 
 - **It runs again when any of its inputs changes,** and all the package's files are among those. `cargo::rerun-if-changed` and `rerun-if-env-changed` have no effect.
+- **`env!("OUT_DIR")` works only inside `include!` and `include_str!`,** in that one form, since a program that had the path would have other proofs in each folder that it is built in. For the same reason `cargo::rustc-env` can't pass it on.
+- **`cargo::rustc-cfg` reaches only `.rs` files,** as any `cfg` does, and can't set what the compiler decides, such as `target_os`.
+- **An included file stands for items,** and not for an expression. It is read by the rules of the file that includes it, and may have no `mod name;` or `include!` of its own. A macro can't write the call.
 - **A crate can include only files of OUT_DIR that are UTF-8,** and there is no `include_bytes!`. The build names each of the others.
 
 ## What is missing

@@ -11,8 +11,8 @@ use crate::collect::blocks::Blocks;
 use crate::names::{Namespace, Position, Target, dollar_crate};
 use crate::{Definitions, Error};
 use base::{ItemId, Name, Span};
-use expansion::{Conditions, Expander, Macro, Origins, Question, Scope};
-use syntax::{Input, Origin, ParsedFile};
+use expansion::{Conditions, Expander, Macro, Origins, Question, Scope, names_in};
+use syntax::{Call, Input, Item, ItemKind, Origin, ParsedFile};
 
 /// Finds macros from one module.
 #[derive(Drop)]
@@ -128,6 +128,24 @@ impl<'d> Finder<'d> {
             return Err(Error::AmbiguousName);
         }
         Ok(target)
+    }
+
+    /// The arguments of the `include!` that an item is, in brackets. Under another name it is no such item, and gives an
+    /// error as it is expanded.
+    pub(super) fn include_in(&mut self, item: Item<'_>, calls: &[Call<'_>]) -> Option<String> {
+        let [call] = calls else {
+            return None;
+        };
+        let path = names_in(call.path);
+        if !matches!(item.kind(), ItemKind::Macro { .. })
+            || !matches!(path.last(), Some((name, _)) if name.as_str() == "include")
+        {
+            return None;
+        }
+
+        self.move_to(call.span);
+        let is_built_in = self.find(path)?.built_in() == "include";
+        is_built_in.then(|| format!("({})", call.arguments.as_str()))
     }
 
     /// What `std`'s macro with this name adds next to an item, or `alloc`'s if the crate has no `std`.

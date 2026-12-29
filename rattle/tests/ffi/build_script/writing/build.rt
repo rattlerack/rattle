@@ -1,0 +1,14 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+use std::{env, fs};
+
+fn main() {
+    let out = env::var("OUT_DIR").unwrap();
+    let last = if env::var("WRONG").is_ok() { 5 } else { 4 };
+    let text = format!("pub fn square_of_two() -> u8 ensures {{ result ≡ 4 }} {{ {last} }}\n");
+    fs::write(&format!("{out}/squares.rt"), text).unwrap();
+    fs::write(&format!("{out}/greeting.txt"), "hello").unwrap();
+    println!("cargo::rustc-env=WORD=there");
+    println!("cargo::rustc-cfg=answers");
+}

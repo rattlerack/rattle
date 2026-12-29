@@ -1,0 +1,45 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Which calls name a file.
+
+use expansion::{in_out_dir, included_path};
+
+#[test]
+fn takes_two_forms() {
+    let written = "/OUT_DIR/a.rt";
+    for (call, path) in [
+        ("(\"a.rt\")", "a.rt"),
+        ("[ r\"b/a.rt\" , ] ; more", "b/a.rt"),
+        ("{\"a\\x2ert\"}", "a.rt"),
+        ("(concat!(env!(\"OUT_DIR\"), \"/a.rt\"))", written),
+        ("( concat ! [ env ! {\"OUT_DIR\",} , /* here */ \"/a.rt\" , ] , )", written),
+    ] {
+        assert!(included_path(call).as_deref() == Some(path));
+    }
+    assert!(in_out_dir(written) == Some("a.rt"));
+    assert!(in_out_dir("a.rt").is_none());
+}
+
+#[test]
+fn takes_no_other() {
+    for call in [
+        "",
+        "()",
+        "(a)",
+        "(\"a.rt\" \"b.rt\")",
+        "(\"/OUT_DIR/a.rt\")",
+        "(\"/etc/passwd\")",
+        "('a')",
+        "(b\"a.rt\")",
+        "(env!(\"OUT_DIR\"))",
+        "(concat!(\"a\", \".rt\"))",
+        "(concat!(env!(\"HOME\"), \"/a.rt\"))",
+        "(concat!(env!(\"OUT_DIR\"), \"a.rt\"))",
+        "(concat!(env!(\"OUT_DIR\"), \"/a\", \".rt\"))",
+        "(concat!(option_env!(\"OUT_DIR\"), \"/a.rt\"))",
+        "(\"a.rt\"",
+    ] {
+        assert!(included_path(call).is_none());
+    }
+}

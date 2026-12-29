@@ -80,7 +80,7 @@ impl Expansion {
     }
 }
 
-type Rewritten = Outcome<(ParsedFile, Origins)>;
+type Rewritten = Outcome<(Arc<ParsedFile>, Origins)>;
 
 /// A `macro_rules!`.
 #[derive(Drop)]
@@ -608,7 +608,7 @@ fn drop_optional(sites: &mut Vec<Site<'_>>) {
 fn add_expansion<'s>(
     site: Site<'s>,
     found: Vec<Found>,
-    file: ParsedFile,
+    file: Arc<ParsedFile>,
     origins: Origins,
     expanded: &mut Expanded<'s>,
 ) -> Written {
@@ -618,7 +618,7 @@ fn add_expansion<'s>(
     expanded.ids.insert(key, id);
     expanded.has_called |= !matches!(site.kind, SiteKind::Hoisted { .. });
 
-    let (file, module) = (Arc::new(file), site.module.clone());
+    let module = site.module.clone();
     expanded.expansions.push(Expansion {
         id,
         file: file.clone(),
@@ -723,7 +723,9 @@ fn expand_site(
     let limits = definitions.items().limits();
     let mut locals = Locals::new(definitions.names().root(), start);
     let bodies = match site.kind {
-        SiteKind::Hoisted { offset } => return (parse_hoisted(input, start, offset), Vec::new()),
+        SiteKind::Hoisted { offset } => {
+            return (shared(parse_hoisted(input, start, offset)), Vec::new());
+        }
         SiteKind::Calls => early_bodies(&definitions.writers, site.item),
         SiteKind::Derive(_) | SiteKind::Allocator | SiteKind::Program => Vec::new(),
     };
@@ -740,6 +742,13 @@ fn expand_site(
         locals.all.as_slice(),
         locals.imports.as_slice(),
     );
+    if matches!(site.kind, SiteKind::Calls)
+        && let Some(call) = finder.include_in(site.item, &calls)
+    {
+        let outcome = include(files, site, &call);
+        return (outcome, finder.into_found());
+    }
+
     finder.whereabouts = Whereabouts::of(files, site.source, start);
     let outcome = match site.kind {
         SiteKind::Derive(path) => {
@@ -751,8 +760,49 @@ fn expand_site(
         _ => Expander::item(&mut finder, input, TokenBuf::new(), start, &calls, limits),
     };
 
-    let outcome = explained(&finder, outcome);
+    let outcome = shared(explained(&finder, outcome));
     (outcome, finder.into_found())
+}
+
+/// Puts a file in the place of an `include!`, whose arguments these are.
+fn include(files: &Files<'_, '_>, site: &Site<'_>, arguments: &str) -> Rewritten {
+    let (span, macro_error) = (
+        site.item.span(),
+        |error| (site.item.span(), Error::Macro(error)),
+    );
+    if !files.are_given {
+        return Err(macro_error(expansion::Error::NeedsSource));
+    }
+
+    let path = expansion::included_path(arguments)
+        .ok_or(macro_error(expansion::Error::NotIncluded))?;
+    let found = files.included(site.source, &path).map_err(macro_error)?;
+    if let Some(error) = found.error {
+        return Err((span, error));
+    }
+    if declares_file(&found.file) {
+        return Err(macro_error(expansion::Error::IncludesFiles));
+    }
+    Ok((found.file.clone(), Origins::of_file(span.len())))
+}
+
+/// Whether it has a `mod name;`, whose file would be beside another's.
+fn declares_file(file: &ParsedFile) -> bool {
+    let mut walk = Walk::new(file.file().items(), ());
+    while let Some(item) = walk.next() {
+        if let ItemKind::Module { items, .. } = item.kind() {
+            match items {
+                Some(inner) => walk.enter(inner, ()),
+                None => return true,
+            }
+        }
+    }
+    false
+}
+
+fn shared(outcome: Outcome<(ParsedFile, Origins)>) -> Rewritten {
+    let (file, origins) = outcome?;
+    Ok((Arc::new(file), origins))
 }
 
 fn calls_and_locals<'a>(
@@ -771,7 +821,7 @@ fn calls_and_locals<'a>(
 fn explained(
     finder: &Finder<'_>,
     outcome: Result<(ParsedFile, Origins), (Span, expansion::Error)>,
-) -> Rewritten
+) -> Outcome<(ParsedFile, Origins)>
     ensures { IfOk result λ it. outcome ≡ Ok it }
 {
     match outcome {

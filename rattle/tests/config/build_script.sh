@@ -67,6 +67,16 @@ bash "$steps" texts out texts 2> errors
 [ "$(cut -d" " -f 1,2 errors)" = "note: libsum.a" ] || failed "what no crate can include is not named"
 has <(cd texts && find . -type f | sort) ./again.rt ./same/n.rt ./sum.c ./words/n.rt
 
+# The compiler takes these for the crate. Another crate, or what counts as proved, can't be named there.
+printf 'cargo::%s\n' 'rustc-env=GREETING=a "b" = c' 'rustc-cfg=has_sum' 'rustc-cfg=feature="fast"' 'rustc-cfg=level="2"' > asked
+bash "$steps" options asked options
+has options --env 'GREETING=a "b" = c' --cfg has_sum --feature fast --cfg level=2
+for words in OUT_DIR=x 'AT=@OUT_DIR@/a'; do
+  echo "cargo::rustc-env=$words" > asked
+  ! bash "$steps" options asked options 2> errors || failed "$words reaches the crate"
+  grep -qF 'the path of OUT_DIR' errors || failed "$words gives another error"
+done
+
 ! bash "$steps" unlinked said :script stamp 2> errors || failed 'a library that nobody links is let through'
 grep -qF 'cc_deps = [":script"]' errors || failed 'the error does not say what to do'
 echo 'cargo::rerun-if-changed=build.rt' > quiet

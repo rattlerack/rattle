@@ -26,7 +26,7 @@ mod proved;
 mod sources;
 mod testing;
 
-use cli::arguments::{Arguments, Level, Step, USAGE};
+use cli::arguments::{Arguments, Level, Step, USAGE, parse_of_crate, words_in_file};
 use cli::disk;
 use pool::{Pool, Started};
 use std::io::Write;
@@ -56,6 +56,29 @@ fn start() -> ExitCode
     }
 }
 
+/// Puts the words of each file that an `--options` names in its place.
+#[unconfined]
+fn with_options_files(words: Vec<String>) -> Result<Vec<String>, String> {
+    let (mut all, mut is_file) = (Vec::with_capacity(words.len()), false);
+    for word in words {
+        if is_file {
+            let (krate, path) = parse_of_crate(word.as_str())?;
+            let bytes = disk::read(path)?;
+            let text = std::str::from_utf8(&bytes).map_err(|_| format!("error: {path} isn't UTF-8"))?;
+            all.append(&mut words_in_file(krate, path, text)?);
+            is_file = false;
+        } else if word.as_str() == "--options" {
+            is_file = true;
+        } else {
+            all.push(word);
+        }
+    }
+    if is_file {
+        return Err(String::from("error: `--options` needs a value"));
+    }
+    Ok(all)
+}
+
 #[unconfined]
 fn run() -> Result<(), String>
     panics_only_if { AnttMayPanic }
@@ -63,7 +86,7 @@ fn run() -> Result<(), String>
     let Ok(words) = std::env::try_args() else {
         return Err(String::from("error: can't read the arguments as UTF-8"));
     };
-    let words: Vec<String> = words.skip(1).collect();
+    let words: Vec<String> = with_options_files(words.skip(1).collect())?;
     if asks_for_help(&words) {
         return print_usage();
     }
