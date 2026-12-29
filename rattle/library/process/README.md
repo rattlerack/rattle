@@ -17,6 +17,7 @@ The C library starts the program, by `posix_spawnp`. So a program that uses this
 
 - **No call of this crate panics,** unless code that is passed to it does, such as an `AsRef` of your own.
 - **An argument reaches start.c byte for byte, after those before it.** `Command::new` and `arg` promise this of the text that they hold, in which each word ends with a zero. A word with a zero of its own is noticed, and then the program isn't started: the call gives `ErrorKind::InvalidInput`. `args` adds each by the same code, and has no contract.
+
 ## What is tested and not proved
 
 - **Every descriptor that this crate opens for the program is closed.** Each has an owner that closes it when it is dropped, on every way out, errors too.
