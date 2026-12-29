@@ -25,6 +25,7 @@ BuildScriptInfo = provider(
     },
 )
 
+# As labels where they are used, since `select` would read a string in the crate's repository, which needn't know `platforms`.
 _TARGETS = {
     "@platforms//cpu:aarch64": "aarch64",
     "@platforms//cpu:x86_64": "x86_64",
@@ -158,7 +159,7 @@ def build_script(name, program, crate, version, crate_features, env, data, ran_i
         fail("%s needs both `ran` and `said`, or neither" % name)
     _build_script(
         name = name,
-        cpu = select({it: _TARGETS[it] for it in _TARGETS if "//cpu:" in it}),
+        cpu = select({Label(it): _TARGETS[it] for it in _TARGETS if "//cpu:" in it}),
         crate = crate,
         data = data if is_run else [],
         env = env,
@@ -167,7 +168,7 @@ def build_script(name, program, crate, version, crate_features, env, data, ran_i
         ran = [] if is_run else native.glob([ran_in + "/**"], allow_empty = True),
         ran_in = ran_in or "",
         said = said,
-        system = select({it: _TARGETS[it] for it in _TARGETS if "//os:" in it}),
+        system = select({Label(it): _TARGETS[it] for it in _TARGETS if "//os:" in it}),
         version = version,
         **kwargs
     )

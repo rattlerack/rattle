@@ -1,9 +1,13 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
-load("@rattle//bazel:rules.bzl", "rattle_binary")
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_build_script")
+
+rattle_build_script(name = "script")
 
 rattle_binary(
     name = "program",
+    build_script = ":script",
     deps = ["@rattle//library/std"],
 )
