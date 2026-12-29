@@ -90,6 +90,22 @@ Foreign code runs on its caller's stack, which has a guard below it. It can coun
 
 The program gets a copy of the arguments and the environment that libc passes to `main`. It doesn't see later changes.
 
+### On macOS
+
+A program for `aarch64-macos` isn't joined to its foreign code. It loads that from one library, which it finds by the path in the library's own header, and gets no verdict.
+
+```sh
+rattle imports --crate-name app --output options OBJECTS..
+clang -dynamiclib -Wl,-install_name,@executable_path/libapp.dylib -Wl,-reexport-lSystem @options helpers.c -o libapp.dylib
+rattle link --unproved --crate-name app --output app --image libapp.dylib OBJECTS..
+```
+
+There `imports` writes clang's options, which have the linker take each function that the program calls, even from an archive. The library passes on the system's functions too, since the program looks in no other.
+
+- Under Bazel the library is `libNAME_image.dylib`, beside the program NAME. Move the two together.
+- Foreign code can't call the program there, and Bazel's rules link none that is in Rust.
+- If Xcode is selected, Bazel's own C toolchain refuses each C file, for an "absolute path inclusion" of `SDKSettings.json`, since it knows only the SDK of the Command Line Tools. Set `SDKROOT` to `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk` and put `/Library/Developer/CommandLineTools/usr/bin` first on `PATH`. Or list `apple_support` above `rules_cc` in `MODULE.bazel`, whose toolchain Bazel then takes.
+
 ### With a verdict
 
 A proved binary says whose foreign contracts it takes as axioms. Each path is a crate, a function, or a module with `::*` for all that is below it, as in [this example](../../../../tests/programs/assuming).
