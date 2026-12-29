@@ -316,7 +316,7 @@ optimize_crate() {
   for below in $(crates "$3" | grep -vx -- "$3"); do
     inputs+=("$2/$(name "$below").bodies")
   done
-  step "$1" "$2" "$3" object "${@:4}" "$own.bodies" "${inputs[@]}" 2>&1 | awk '!/no theorem covers it/' >&2
+  step "$1" "$2" "$3" object "${@:4}" "$own.bodies" ${inputs[@]+"${inputs[@]}"} 2>&1 | awk '!/no theorem covers it/' >&2
 }
 
 # Cargo hashes a crate's path into its symbols, and that path is relative only inside the workspace.
