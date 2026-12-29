@@ -1,0 +1,22 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#![dialect(Rust)]
+
+use process::Command;
+use std::env;
+
+fn run(command: &mut Command) {
+    assert!(command.status().unwrap().success());
+}
+
+fn main() {
+    let out = env::var("OUT_DIR").unwrap();
+    let compiler = env::var("CC").unwrap_or(String::from("cc"));
+    let object = format!("{out}/crc.o");
+    run(Command::new(compiler.as_str()).args(["-O2", "-c", "crc.c", "-o", object.as_str()]));
+    run(Command::new("ar").args(["crs", format!("{out}/libcrc.a").as_str(), object.as_str()]));
+    println!("cargo::rustc-link-search=native={out}");
+    println!("cargo::rustc-link-lib=static=crc");
+    println!("cargo::rerun-if-changed=crc.c");
+}

@@ -1,0 +1,21 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("//bazel:rules.bzl", "rattle_library")
+
+cc_library(
+    name = "start",
+    srcs = ["start.c"],
+)
+
+rattle_library(
+    name = "process",
+    cc_deps = [":start"],
+    deps = ["//library/std"],
+)
+
+exports_files(
+    ["start.c"],
+    visibility = ["//library/process/tests:__subpackages__"],
+)

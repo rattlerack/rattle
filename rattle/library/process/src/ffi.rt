@@ -1,0 +1,30 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The functions of start.c, which call the C library's. Their contracts are axioms of a program that uses this crate. Each
+//! says only that the function doesn't panic, or ends too, and nothing of what it does.
+//!
+//! They take any arguments, so nothing here has to be asked of a caller.
+
+unsafe extern "C" {
+    /// Gives 0 and the program's number, or an error's. A word of each list ends with a zero.
+    #[never_panics]
+    #[link_name = "rattle_process_start"]
+    pub safe fn start(
+        arguments: &[u8],
+        variables: &[u8],
+        folder: &[u8],
+        streams: &[i32],
+        child: &mut i32,
+    ) -> i32;
+
+    /// Gives 1 and the status once the program has ended, 0 if it goes on, or an error's number below 0.
+    #[never_panics]
+    #[link_name = "rattle_process_wait"]
+    pub safe fn wait(child: i32, may_wait: bool, status: &mut i32) -> i32;
+
+    /// Gives 0, or an error's number.
+    #[total]
+    #[link_name = "rattle_process_kill"]
+    pub safe fn kill(child: i32) -> i32;
+}

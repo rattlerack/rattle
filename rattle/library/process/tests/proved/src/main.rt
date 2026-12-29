@@ -1,0 +1,20 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+use process::Command;
+
+/// It ends with the status of what it starts, or with 1.
+#[partial]
+#[never_panics]
+#[unconfined]
+fn main() -> u8 {
+    let mut command = Command::new("sh");
+    command.arg("-c").arg("exit 7");
+    match command.status() {
+        Ok(status) => match status.code() {
+            Some(code) => (code.cast_unsigned() % 256) as u8,
+            None => 1,
+        },
+        Err(_) => 1,
+    }
+}

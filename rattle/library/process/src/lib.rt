@@ -1,0 +1,22 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Starting other programs, in the form of Rust's `std::process`. The C library starts them, by `posix_spawnp`, so a
+//! program that uses this crate calls foreign code. start.c is the only code of this crate that isn't Rattle.
+//!
+//! What another program does is no part of any contract here. README.md says what is proved and what is assumed.
+
+#![targets("x86_64-linux", "aarch64-macos")]
+#![never_panics]
+
+mod child;
+mod command;
+mod ffi;
+mod start;
+mod status;
+mod words;
+
+pub use child::{Child, Output};
+pub use command::{Command, Stdio};
+pub use status::ExitStatus;
+pub use std::process::{ExitCode, abort, exit, id};

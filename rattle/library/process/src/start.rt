@@ -1,0 +1,190 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Handing a command to the C library.
+
+use crate::child::Child;
+use crate::command::{Command, Kind, Stdio};
+use crate::ffi;
+use crate::words::Words;
+use std::env;
+use std::fs::{File, OpenOptions};
+use std::io::{PipeReader, PipeWriter, pipe};
+use std::io::{self, Error, ErrorKind};
+use std::os::fd::{AsRawFd, OwnedFd};
+
+
+/// Where a stream leads that wasn't set.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Usual {
+    Inherited,
+    /// To a pipe, or for the input to nothing.
+    Piped,
+}
+
+/// The first descriptor that is no standard stream.
+const FIRST_OTHER: i32 = 3;
+
+/// The child's end of a stream. It is open here until the program has started.
+#[derive(Drop)]
+enum End<'a> {
+    File(File),
+    Reader(PipeReader),
+    Writer(PipeWriter),
+    Descriptor(OwnedFd),
+    /// The command has it.
+    Lent(&'a Stdio),
+}
+
+impl End<'_> {
+    fn descriptor(&self) -> i32 {
+        match self {
+            End::File(it) => it.as_raw_fd(),
+            End::Reader(it) => it.as_raw_fd(),
+            End::Writer(it) => it.as_raw_fd(),
+            End::Descriptor(it) => it.as_raw_fd(),
+            End::Lent(Stdio(Kind::File(it))) => it.as_raw_fd(),
+            End::Lent(Stdio(Kind::Reader(it))) => it.as_raw_fd(),
+            End::Lent(Stdio(Kind::Writer(it))) => it.as_raw_fd(),
+            End::Lent(Stdio(Kind::Descriptor(it))) => it.as_raw_fd(),
+            End::Lent(_) => -1,
+        }
+    }
+}
+
+fn kind_of(set: &Option<Stdio>, usual: Usual, is_input: bool) -> Kind {
+    match set {
+        Some(Stdio(Kind::Null)) => Kind::Null,
+        Some(Stdio(Kind::Piped)) => Kind::Piped,
+        Some(_) => Kind::Inherited,
+        None if usual == Usual::Inherited => Kind::Inherited,
+        None if is_input => Kind::Null,
+        None => Kind::Piped,
+    }
+}
+
+/// The child's end for its input, and this program's if that is a pipe.
+#[partial]
+#[unconfined]
+fn input_of<'a>(set: &'a Option<Stdio>, usual: Usual) -> io::Result<(Option<End<'a>>, Option<PipeWriter>)> {
+    if let Some(given @ Stdio(Kind::File(_) | Kind::Reader(_) | Kind::Writer(_) | Kind::Descriptor(_))) = set {
+        return Ok((Some(End::Lent(given)), None));
+    }
+    Ok(match kind_of(set, usual, true) {
+        Kind::Null => (Some(End::File(File::open("/dev/null")?)), None),
+        Kind::Piped => {
+            let (reader, writer) = pipe()?;
+            (Some(End::Reader(reader)), Some(writer))
+        }
+        _ => (None, None),
+    })
+}
+
+/// The same for its output or its errors.
+#[partial]
+#[unconfined]
+fn output_of<'a>(set: &'a Option<Stdio>, usual: Usual) -> io::Result<(Option<End<'a>>, Option<PipeReader>)> {
+    if let Some(given @ Stdio(Kind::File(_) | Kind::Reader(_) | Kind::Writer(_) | Kind::Descriptor(_))) = set {
+        return Ok((Some(End::Lent(given)), None));
+    }
+    Ok(match kind_of(set, usual, false) {
+        Kind::Null => (Some(End::File(OpenOptions::new().write(true).open("/dev/null")?)), None),
+        Kind::Piped => {
+            let (reader, writer) = pipe()?;
+            (Some(End::Writer(writer)), Some(reader))
+        }
+        _ => (None, None),
+    })
+}
+
+/// The descriptor that the program gets, or -1 for this program's own.
+fn descriptor_of(end: &Option<End<'_>>) -> i32 {
+    match end {
+        Some(end) => end.descriptor(),
+        None => -1,
+    }
+}
+
+/// A copy, if its number is a standard stream's. Otherwise giving the program one stream could take away what the next
+/// one is given.
+#[partial]
+#[unconfined]
+fn apart(end: Option<End<'_>>) -> io::Result<Option<End<'_>>> {
+    let Some(end) = end else {
+        return Ok(None);
+    };
+    if end.descriptor() >= FIRST_OTHER {
+        return Ok(Some(end));
+    }
+    let copy = match &end {
+        End::File(it) | End::Lent(Stdio(Kind::File(it))) => End::File(it.try_clone()?),
+        End::Reader(it) | End::Lent(Stdio(Kind::Reader(it))) => End::Reader(it.try_clone()?),
+        End::Writer(it) | End::Lent(Stdio(Kind::Writer(it))) => End::Writer(it.try_clone()?),
+        End::Descriptor(it) | End::Lent(Stdio(Kind::Descriptor(it))) => End::Descriptor(it.try_clone()?),
+        End::Lent(_) => return Ok(None),
+    };
+    Ok(Some(copy))
+}
+
+/// `NAME=VALUE`
+fn joined(name: &[u8], value: &[u8]) -> Vec<u8> {
+    let mut entry = name.to_vec();
+    entry.push(b'=');
+    entry.extend_from_slice(value);
+    entry
+}
+
+/// The program's variables: this one's, with the command's changes.
+fn environment_of(command: &Command) -> io::Result<Words> {
+    let mut all = Words::new();
+    if !command.is_cleared {
+        for (name, value) in env::vars_os() {
+            let (name, value) = (name.as_bytes(), value.as_bytes());
+            if !command.changes.iter().any(|it| it.0.as_slice() == name) {
+                all.push(joined(name, value).as_slice());
+            }
+        }
+    }
+    for index in 0..command.changes.len() {
+        let (name, value) = &command.changes[index];
+        let is_last = !command.changes.iter().skip(index + 1).any(|it| it.0 == *name);
+        if name.is_empty() || name.iter().skip(1).any(|&it| it == b'=') {
+            return Err(Error::from(ErrorKind::InvalidInput));
+        }
+        if let Some(value) = value
+            && is_last
+        {
+            all.push(joined(name.as_slice(), value.as_slice()).as_slice());
+        }
+    }
+    Ok(all)
+}
+
+#[partial]
+#[unconfined]
+pub fn start(command: &Command, usual: Usual) -> io::Result<Child> {
+    let environment = environment_of(command)?;
+    if !(command.words.is_whole() && command.folder.is_whole() && environment.is_whole()) {
+        return Err(Error::from(ErrorKind::InvalidInput));
+    }
+
+    let (input, stdin) = input_of(&command.input, usual)?;
+    let (output, stdout) = output_of(&command.output, usual)?;
+    let (errors, stderr) = output_of(&command.errors, usual)?;
+    let ends = [apart(input)?, apart(output)?, apart(errors)?];
+
+    let [input, output, errors] = &ends;
+    let streams = [descriptor_of(input), descriptor_of(output), descriptor_of(errors)];
+    let mut child = 0;
+    let number = ffi::start(
+        command.words.as_slice(),
+        environment.as_slice(),
+        command.folder.as_slice(),
+        &streams,
+        &mut child,
+    );
+    if number != 0 {
+        return Err(Error::from_raw_os_error(number));
+    }
+    Ok(Child::new(child, stdin, stdout, stderr))
+}

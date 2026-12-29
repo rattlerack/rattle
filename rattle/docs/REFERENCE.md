@@ -523,7 +523,7 @@ The READMEs of [`core`](../library/core/README.md) and [`std`](../library/std/RE
 
 ## Build scripts
 
-A `rattle_build_script` compiles and runs `build.rt` before its crate is compiled, as Cargo does with `build.rs`:
+A `rattle_build_script` compiles and runs `build.rt` before its crate is compiled, as Cargo does with `build.rs`. [This one](../tests/ffi/build_script/compiling/build.rt) compiles C, by the crate [`process`](../library/process/README.md).
 
 ```starlark
 rattle_build_script(name = "script", crate = "zlib", version = "1.3.1")
@@ -547,7 +547,7 @@ It differs from Cargo's in these ways:
 ## What is missing
 
 - **Some of the language.** There is no `static mut`, `union`, `repr(packed)`, `repr(C)` or 128-bit `repr` on an enum, `asm!`, `core::arch` or `include_bytes!`, and no procedural macro or package manager. `GlobalAlloc`, `read_volatile`, `#[link]`, `extern "system"` and statics in `extern` blocks are refused too.
-- **A full standard library.** It has most of the usual types, but lacks their rarer methods, and can't start a process. `Vec` and `Box` take an allocator, but `String`, the maps, `VecDeque`, `Rc` and `Arc` don't. `os::linux` has only some system calls, and not `mmap`, `mprotect`, `sigaltstack` or `io_uring`.
+- **A full standard library.** It has most of the usual types, but lacks their rarer methods. Starting another program takes the crate [`process`](../library/process/README.md), which calls C. `Vec` and `Box` take an allocator, but `String`, the maps, `VecDeque`, `Rc` and `Arc` don't. `os::linux` has only some system calls, and not `mmap`, `mprotect`, `sigaltstack` or `io_uring`.
 - **Contracts for most of that library.** It is proved safe, but for a few modules that its READMEs name. Nothing yet says what some iterators yield, or what the collections' rarer methods do. So you can't prove a claim that depends on those.
 - **Proofs of foreign code.** A program that calls [a foreign function](../compiler/backend/abi/ffi/README.md#with-a-verdict) takes its contract as an axiom, and no theorem covers its executable. One that foreign code calls gets no verdict, and needs `verdict = False`.
 - **Generated proofs for [some safe code](../compiler/proving/proof-terms/README.md#what-is-unsupported).** The compiler names the statement and the reason.

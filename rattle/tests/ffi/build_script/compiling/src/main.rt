@@ -1,0 +1,6 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+fn main() -> u8 {
+    if crc::checksum(b"123456789") == 0xcbf43926 { 42 } else { 1 }
+}

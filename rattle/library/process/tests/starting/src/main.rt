@@ -1,0 +1,151 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What no contract says: that the programs run, and what they get.
+
+#![dialect(Rust)]
+
+use process::{Command, Stdio};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Write, pipe};
+
+fn sh(script: &str) -> Command {
+    let mut command = Command::new("sh");
+    command.arg("-c").arg(script).arg("sh");
+    command
+}
+
+fn said(command: &mut Command) -> String {
+    let output = command.output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// How many descriptors this program has open.
+fn open_here() -> usize {
+    std::fs::read_dir("/dev/fd").unwrap().count()
+}
+
+fn gets_its_arguments_unchanged() {
+    let mut command = sh("for it; do printf '[%s]' \"$it\"; done");
+    command.arg("a b").arg("").args(["$HOME", "*", "\\", "it's \"é\"\n"]);
+    assert!(said(&mut command) == "[a b][][$HOME][*][\\][it's \"é\"\n]");
+}
+
+fn refuses_a_zero() {
+    for command in [
+        Command::new("sh").arg("a\0b"),
+        &mut Command::new("s\0h"),
+        Command::new("sh").current_dir("/\0"),
+        Command::new("sh").env("A", "\0"),
+        Command::new("sh").env("A=B", "c"),
+        Command::new("sh").env("", "c"),
+    ] {
+        assert!(command.spawn().err().unwrap().kind() == ErrorKind::InvalidInput);
+    }
+}
+
+fn tells_its_ends_apart() {
+    let ended = sh("exit 7").status().unwrap();
+    assert!(ended.code() == Some(7) && ended.signal() == None && !ended.success());
+    let killed = sh("kill -TERM $$").status().unwrap();
+    assert!(killed.code() == None && killed.signal() == Some(15) && !killed.success());
+    let well = sh("exit 0").status().unwrap();
+    assert!(well.code() == Some(0) && well.success());
+
+    let missing = Command::new("no-such-program-here").status().err().unwrap();
+    assert!(missing.kind() == ErrorKind::NotFound);
+    let folder = Command::new("/").status().err().unwrap();
+    assert!(folder.kind() == ErrorKind::PermissionDenied);
+    let nowhere = sh("exit 0").current_dir("/no/such/folder").status().err().unwrap();
+    assert!(nowhere.kind() == ErrorKind::NotFound);
+}
+
+fn has_its_environment() {
+    let show = "echo \"$GIVEN,$LATER,${KEPT-none}\"";
+    assert!(said(sh(show).env("GIVEN", "a=b").env("LATER", "1").env("LATER", "2")) == "a=b,2,yes\n");
+    assert!(said(sh(show).env_remove("KEPT")) == ",,none\n");
+    let mut cleared = Command::new("/bin/sh");
+    cleared.args(["-c", show]).env("GIVEN", "lost").env_clear().env("LATER", "3");
+    assert!(said(&mut cleared) == ",3,none\n");
+    assert!(said(sh("pwd").current_dir("/")) == "/\n");
+}
+
+fn has_its_streams() {
+    let mut cat = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    cat.stdin.take().unwrap().write_all(b"through").unwrap();
+    assert!(cat.wait_with_output().unwrap().stdout.as_slice() == b"through");
+
+    // It waits for the end of its input, which comes only once this program closes the pipe.
+    let mut cat = Command::new("cat").stdin(Stdio::piped()).spawn().unwrap();
+    assert!(cat.wait().unwrap().success());
+    let cat = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    assert!(cat.wait_with_output().unwrap().stdout.is_empty());
+
+    // Each output is more than a pipe holds.
+    let both = sh("head -c 300000 /dev/zero; head -c 300001 /dev/zero >&2").output().unwrap();
+    assert!(both.stdout.len() == 300000 && both.stderr.len() == 300001);
+
+    assert!(said(sh("cat; echo end").stdin(Stdio::null())) == "end\n");
+    let (mut reader, writer) = pipe().unwrap();
+    let mut command = sh("echo out; echo err >&2");
+    let ended = command.stderr(writer.try_clone().unwrap()).stdout(writer).status().unwrap();
+    drop(command);
+    let mut all = String::new();
+    reader.read_to_string(&mut all).unwrap();
+    assert!(ended.success() && all == "out\nerr\n");
+}
+
+fn has_no_other_descriptor() {
+    let _file = File::open("/dev/null").unwrap();
+    let _pipe = pipe().unwrap();
+    // A shell may have some of its own from 10 on.
+    let listed = said(&mut sh("for it in 3 4 5 6 7 8 9; do if [ -e /dev/fd/$it ]; then echo $it; fi; done"));
+    assert!(listed.is_empty());
+}
+
+fn leaves_none_open_here() {
+    let before = open_here();
+    for _ in 0..20 {
+        assert!(sh("echo a; echo b >&2").output().unwrap().status.success());
+        let missing = Command::new("no-such-program-here").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn();
+        assert!(missing.is_err());
+        assert!(sh("exit 0").current_dir("/no/such/folder").output().is_err());
+    }
+    assert!(open_here() == before);
+}
+
+fn is_waited_for_once() {
+    let mut child = Command::new("sleep").arg("100").spawn().unwrap();
+    assert!(child.id() > 1 && child.try_wait().unwrap().is_none());
+    child.kill().unwrap();
+    assert!(child.wait().unwrap().signal() == Some(9));
+    assert!(child.wait().unwrap().signal() == Some(9));
+    assert!(child.try_wait().unwrap().unwrap().signal() == Some(9));
+    child.kill().unwrap();
+}
+
+/// This program ignores that signal, and a program that it starts must not.
+fn is_ended_by_a_closed_pipe() {
+    let mut child = Command::new("yes").stdout(Stdio::piped()).spawn().unwrap();
+    let mut some = [0; 4];
+    child.stdout.take().unwrap().read_exact(&mut some).unwrap();
+    assert!(child.wait().unwrap().signal() == Some(13));
+}
+
+fn main() {
+    if std::env::var("KEPT").is_err() {
+        let me = std::env::args().next().unwrap();
+        assert!(Command::new(me.as_str()).env("KEPT", "yes").status().unwrap().success());
+        return;
+    }
+    gets_its_arguments_unchanged();
+    refuses_a_zero();
+    tells_its_ends_apart();
+    has_its_environment();
+    has_its_streams();
+    has_no_other_descriptor();
+    leaves_none_open_here();
+    is_waited_for_once();
+    is_ended_by_a_closed_pipe();
+}

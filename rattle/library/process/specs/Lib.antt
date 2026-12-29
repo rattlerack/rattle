@@ -1,0 +1,20 @@
+-- Copyright 2026 RattleRack contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the number that `waitpid` gives says of a program's end.
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, not, pos, true, ℤ, ◌%◌, ◌&&◌, ◌/◌, ◌∷◌
+
+-- The status that it ended itself with.
+abbrev pub code : ℕ → Option ℤ
+code raw = cond (eqb (raw % 128) 0) (Some (pos (raw / 256 % 256))) None
+
+-- The signal that ended it.
+abbrev pub signal : ℕ → Option ℤ
+signal raw = cond (eqb (raw % 128) 0) None (Some (pos (raw % 128)))
+
+-- Whether the bytes have no zero, so that one after them ends them.
+abbrev pub lacks_zero : List ℕ → Bool
+lacks_zero [] = true
+lacks_zero (byte ∷ rest) = not (eqb byte 0) && lacks_zero rest

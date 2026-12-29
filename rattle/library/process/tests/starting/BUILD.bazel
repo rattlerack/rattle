@@ -1,0 +1,16 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//tests:defs.bzl", "program_test")
+
+# It starts sh, cat, sleep and yes.
+program_test(
+    name = "starting",
+    cc_deps = [],
+    interpret = False,
+    proved = False,
+    deps = [
+        "//library/process",
+        "//library/std",
+    ],
+)

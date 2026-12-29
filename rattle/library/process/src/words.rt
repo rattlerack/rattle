@@ -1,0 +1,53 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A list of words, as start.c takes it.
+
+/// Some words in one text, each with a zero after it.
+#[derive(Drop)]
+pub struct Words {
+    text: Vec<u8>,
+    /// Whether no word has a zero of its own, which would make it two.
+    is_whole: bool,
+}
+
+fn lacks_zero(bytes: &[u8]) -> bool
+    ensures { result ≡ specs.lacks_zero bytes.now }
+{
+    for &byte in bytes {
+        if byte == 0 {
+            return false;
+        }
+    }
+    true
+}
+
+impl Words {
+    pub fn new() -> Words
+        ensures { (result.text ≡ []) × (result.is_whole ≡ true) }
+    {
+        Words { text: Vec::new(), is_whole: true }
+    }
+
+    pub fn is_whole(&self) -> bool
+        ensures { result ≡ self.now.is_whole }
+    {
+        self.is_whole
+    }
+
+    pub fn as_slice(&self) -> &[u8]
+        ensures { result.now ≡ self.now.text }
+    {
+        self.text.as_slice()
+    }
+
+    /// Adds these bytes unchanged, after the others.
+    pub fn push(&mut self, word: &[u8])
+        ensures text { self.new.text ≡ self.old.text ++ word.now ++ [ 0 ] }
+        ensures whole { self.new.is_whole ≡ self.old.is_whole && specs.lacks_zero word.now }
+    {
+        self.is_whole = self.is_whole && lacks_zero(word);
+        self.text.extend_from_slice(word);
+        self.text.push(0);
+    }
+}

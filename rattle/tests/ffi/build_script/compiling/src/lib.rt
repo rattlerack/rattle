@@ -1,0 +1,14 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+mod ffi {
+    unsafe extern "C" {
+        #[total]
+        pub safe fn crc32(bytes: &[u8]) -> u32;
+    }
+}
+
+#[total]
+pub fn checksum(bytes: &[u8]) -> u32 {
+    ffi::crc32(bytes)
+}

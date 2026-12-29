@@ -1,0 +1,114 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A program that was started.
+
+use crate::ffi;
+use crate::status::ExitStatus;
+use std::io::{PipeReader, PipeWriter};
+use std::io::{self, Error, ErrorKind, Read};
+use std::thread;
+
+
+/// It goes on if this is dropped, and nobody waits for it then.
+#[derive(Drop)]
+pub struct Child {
+    process: i32,
+    /// Once it was waited for, its number may be another program's.
+    ended: Option<ExitStatus>,
+    /// This program's ends of its pipes. A program that reads its input to the end waits until `stdin` is dropped, as
+    /// `wait` does.
+    pub stdin: Option<PipeWriter>,
+    pub stdout: Option<PipeReader>,
+    pub stderr: Option<PipeReader>,
+}
+
+/// How a program ended, and what it wrote.
+#[derive(Drop, Clone, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub status: ExitStatus,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+#[partial]
+#[unconfined]
+fn read_all(pipe: Option<PipeReader>) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    if let Some(mut pipe) = pipe {
+        pipe.read_to_end(&mut bytes)?;
+    }
+    Ok(bytes)
+}
+
+impl Child {
+    pub(crate) fn new(
+        process: i32,
+        stdin: Option<PipeWriter>,
+        stdout: Option<PipeReader>,
+        stderr: Option<PipeReader>,
+    ) -> Child {
+        Child { process, ended: None, stdin, stdout, stderr }
+    }
+
+    pub fn id(&self) -> u32 {
+        self.process.cast_unsigned()
+    }
+
+    /// How it ended, once it has. It is `None` if it goes on and this may not wait.
+    #[partial]
+    #[unconfined]
+    fn wait_with(&mut self, may_wait: bool) -> io::Result<Option<ExitStatus>> {
+        if self.ended.is_none() {
+            let mut status = 0;
+            let answer = ffi::wait(self.process, may_wait, &mut status);
+            if answer < 0 {
+                return Err(Error::from_raw_os_error(answer.wrapping_neg()));
+            }
+            if answer > 0 {
+                self.ended = Some(ExitStatus::from_wait(status));
+            }
+        }
+        Ok(self.ended)
+    }
+
+    /// Closes its input and waits until it ends. Later calls give the same status.
+    #[partial]
+    #[unconfined]
+    pub fn wait(&mut self) -> io::Result<ExitStatus> {
+        self.stdin = None;
+        self.wait_with(true)?.ok_or(Error::from(ErrorKind::Other))
+    }
+
+    /// How it ended, or `None` if it goes on.
+    #[partial]
+    #[unconfined]
+    pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        self.wait_with(false)
+    }
+
+    /// Ends it at once, if it wasn't waited for. It still has to be.
+    pub fn kill(&mut self) -> io::Result<()> {
+        if self.ended.is_some() {
+            return Ok(());
+        }
+        match ffi::kill(self.process) {
+            0 => Ok(()),
+            number => Err(Error::from_raw_os_error(number)),
+        }
+    }
+
+    /// Reads both of its outputs to their ends, side by side, since it may wait for either to be read.
+    #[partial]
+    #[unconfined]
+    pub fn wait_with_output(self) -> io::Result<Output> {
+        let mut child = self;
+        child.stdin = None;
+        let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+        let errors = thread::spawn(move || read_all(stderr));
+        let output = read_all(stdout);
+        let errors = errors.join();
+        let status = child.wait()?;
+        Ok(Output { status, stdout: output?, stderr: errors? })
+    }
+}

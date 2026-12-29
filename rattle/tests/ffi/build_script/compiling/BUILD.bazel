@@ -1,0 +1,27 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//bazel:rules.bzl", "rattle_build_script", "rattle_library")
+load("//tests:defs.bzl", "program_test")
+
+# It compiles crc.c with the computer's own C compiler.
+rattle_build_script(
+    name = "script",
+    deps = ["//library/process"],
+)
+
+# Its proofs take crc32's contract as given.
+rattle_library(
+    name = "crc",
+    build_script = ":script",
+    cc_deps = [":script"],
+)
+
+program_test(
+    name = "compiling",
+    axioms = ["crc::ffi::*"],
+    cc_deps = [],
+    interpret = False,
+    status = 42,
+    deps = [":crc"],
+)

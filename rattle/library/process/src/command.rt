@@ -1,0 +1,207 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What to start, and how.
+
+use crate::child::{Child, Output};
+use crate::start::{self, Usual};
+use crate::status::ExitStatus;
+use crate::words::Words;
+use std::ffi::AsOsStr;
+use std::fs::File;
+use std::io;
+use std::io::{PipeReader, PipeWriter};
+use std::os::fd::OwnedFd;
+use std::path::AsPath;
+
+
+/// A program to start, with its arguments, its environment, its folder and its standard streams.
+#[derive(Drop)]
+pub struct Command {
+    /// The program's name, and then its arguments.
+    pub(crate) words: Words,
+    /// Its folder, if that isn't this program's. It has at most one word.
+    pub(crate) folder: Words,
+    /// Whether it gets none of this program's variables.
+    pub(crate) is_cleared: bool,
+    /// Each variable that was set, with its value, or removed. The last for a name counts.
+    pub(crate) changes: Vec<(Vec<u8>, Option<Vec<u8>>)>,
+    pub(crate) input: Option<Stdio>,
+    pub(crate) output: Option<Stdio>,
+    pub(crate) errors: Option<Stdio>,
+}
+
+/// Where a standard stream of the other program leads.
+#[derive(Drop)]
+pub struct Stdio(pub(crate) Kind);
+
+#[derive(Drop)]
+pub(crate) enum Kind {
+    Inherited,
+    Null,
+    Piped,
+    File(File),
+    Reader(PipeReader),
+    Writer(PipeWriter),
+    Descriptor(OwnedFd),
+}
+
+impl Stdio {
+    /// To where this program's leads.
+    pub fn inherit() -> Stdio {
+        Stdio(Kind::Inherited)
+    }
+
+    /// To nothing: a read gives the end, and what is written is lost.
+    pub fn null() -> Stdio {
+        Stdio(Kind::Null)
+    }
+
+    /// To a pipe, whose other end the [`Child`] has.
+    pub fn piped() -> Stdio {
+        Stdio(Kind::Piped)
+    }
+}
+
+impl From<File> for Stdio {
+    fn from(file: File) -> Stdio {
+        Stdio(Kind::File(file))
+    }
+}
+
+impl From<PipeReader> for Stdio {
+    fn from(reader: PipeReader) -> Stdio {
+        Stdio(Kind::Reader(reader))
+    }
+}
+
+impl From<PipeWriter> for Stdio {
+    fn from(writer: PipeWriter) -> Stdio {
+        Stdio(Kind::Writer(writer))
+    }
+}
+
+impl From<OwnedFd> for Stdio {
+    fn from(descriptor: OwnedFd) -> Stdio {
+        Stdio(Kind::Descriptor(descriptor))
+    }
+}
+
+impl Command {
+    /// A name with no slash is looked for in the folders of `PATH`.
+    pub fn new<S: AsOsStr + Drop>(program: S) -> Command
+        ensures {
+            (name : List ℕ) × S-AsOsStr.as_ref_gives program name
+            × (result.words.text ≡ name ++ [ 0 ])
+            × (result.words.is_whole ≡ specs.lacks_zero name)
+        }
+    {
+        let mut words = Words::new();
+        words.push(program.as_ref().as_bytes());
+        Command {
+            words,
+            folder: Words::new(),
+            is_cleared: false,
+            changes: Vec::new(),
+            input: None,
+            output: None,
+            errors: None,
+        }
+    }
+
+    /// Adds an argument, which the program gets unchanged. No shell reads it.
+    pub fn arg<S: AsOsStr + Drop>(&mut self, argument: S) -> &mut Command
+        ensures {
+            (bytes : List ℕ) × S-AsOsStr.as_ref_gives argument bytes
+            × (result.old.words.text ≡ self.old.words.text ++ bytes ++ [ 0 ])
+            × (result.old.words.is_whole ≡ self.old.words.is_whole && specs.lacks_zero bytes)
+        }
+        ensures ends { self.new ≡ result.new }
+    {
+        self.words.push(argument.as_ref().as_bytes());
+        self
+    }
+
+    pub fn args<S: AsOsStr + Drop, I: IntoIterator<Item = S>>(&mut self, arguments: I) -> &mut Command
+    where
+        I::IntoIter: Drop,
+    {
+        for argument in arguments {
+            self.words.push(argument.as_ref().as_bytes());
+        }
+        self
+    }
+
+    /// Sets a variable for the program alone.
+    pub fn env<K: AsOsStr + Drop, V: AsOsStr + Drop>(&mut self, name: K, value: V) -> &mut Command {
+        self.changes.push((
+            name.as_ref().as_bytes().to_vec(),
+            Some(value.as_ref().as_bytes().to_vec()),
+        ));
+        self
+    }
+
+    pub fn env_remove<K: AsOsStr + Drop>(&mut self, name: K) -> &mut Command {
+        self.changes.push((name.as_ref().as_bytes().to_vec(), None));
+        self
+    }
+
+    /// The program gets only the variables that are set after this.
+    pub fn env_clear(&mut self) -> &mut Command {
+        self.is_cleared = true;
+        self.changes = Vec::new();
+        self
+    }
+
+    pub fn current_dir<P: AsPath + Drop>(&mut self, folder: P) -> &mut Command {
+        self.folder = Words::new();
+        self.folder.push(folder.as_ref().as_os_str().as_bytes());
+        self
+    }
+
+    /// If it was set before, that is closed.
+    #[partial]
+    #[unconfined]
+    pub fn stdin<T: Into<Stdio>>(&mut self, stream: T) -> &mut Command {
+        self.input = Some(stream.into());
+        self
+    }
+
+    #[partial]
+    #[unconfined]
+    pub fn stdout<T: Into<Stdio>>(&mut self, stream: T) -> &mut Command {
+        self.output = Some(stream.into());
+        self
+    }
+
+    #[partial]
+    #[unconfined]
+    pub fn stderr<T: Into<Stdio>>(&mut self, stream: T) -> &mut Command {
+        self.errors = Some(stream.into());
+        self
+    }
+
+    /// Starts the program, and doesn't wait for it. A stream that wasn't set leads to where this program's does.
+    ///
+    /// It is an error if the program can't be started, as when there is none of that name.
+    #[partial]
+    #[unconfined]
+    pub fn spawn(&mut self) -> io::Result<Child> {
+        start::start(self, Usual::Inherited)
+    }
+
+    /// Starts the program, and waits until it ends.
+    #[partial]
+    #[unconfined]
+    pub fn status(&mut self) -> io::Result<ExitStatus> {
+        start::start(self, Usual::Inherited)?.wait()
+    }
+
+    /// The same, and gives what it wrote to its standard output and its standard error, if they weren't set. It reads
+    /// nothing, if its input wasn't set.
+    #[partial]
+    #[unconfined]
+    pub fn output(&mut self) -> io::Result<Output> {
+        start::start(self, Usual::Piped)?.wait_with_output()
+    }
+}

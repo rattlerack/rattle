@@ -1,0 +1,49 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! How a program ended.
+
+use std::fmt::{self, Display, Formatter};
+
+/// The number that `waitpid` gives. Its lowest 7 bits are the signal that ended the program, or 0 if it ended itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ExitStatus {
+    raw: u32,
+}
+
+impl ExitStatus {
+    pub(crate) fn from_wait(raw: i32) -> ExitStatus {
+        ExitStatus { raw: raw.cast_unsigned() }
+    }
+
+    /// Whether it ended itself, with the status 0.
+    pub fn success(self) -> bool
+        ensures { result ≡ true → specs.code self.raw ≡ Some (pos 0) }
+    {
+        self.raw % 0x1_0000 == 0
+    }
+
+    /// The status that it ended itself with, or `None` if a signal ended it.
+    pub fn code(self) -> Option<i32>
+        ensures { result ≡ specs.code self.raw }
+    {
+        if self.raw % 128 == 0 { Some((self.raw / 256 % 256) as i32) } else { None }
+    }
+
+    /// The signal that ended it, or `None` if it ended itself.
+    pub fn signal(self) -> Option<i32>
+        ensures { result ≡ specs.signal self.raw }
+    {
+        if self.raw % 128 == 0 { None } else { Some((self.raw % 128) as i32) }
+    }
+}
+
+impl Display for ExitStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match (self.code(), self.signal()) {
+            (Some(code), _) => write!(f, "exit status: {code}"),
+            (None, Some(signal)) => write!(f, "signal: {signal}"),
+            (None, None) => write!(f, "unknown status"),
+        }
+    }
+}

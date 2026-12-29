@@ -1,0 +1,17 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+load("//tests:defs.bzl", "program_test")
+
+# It has a verdict, which takes what src/ffi.rt says of start.c as given.
+program_test(
+    name = "proved",
+    axioms = ["process::ffi::*"],
+    cc_deps = [],
+    interpret = False,
+    status = 7,
+    deps = [
+        "//library/process",
+        "//library/std",
+    ],
+)
