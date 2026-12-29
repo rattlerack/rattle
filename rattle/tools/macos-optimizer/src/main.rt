@@ -1,0 +1,79 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Writes a crate's object for macOS from the bodies of it and of all the crates below it. O3's passes over MIR run first, and
+//! then the baseline generator writes the code, since neither of the others writes arm64. The README says what it is for.
+
+#![targets("x86_64-linux")]
+
+use backend::{Config, Scope};
+use cli::arguments::Arguments;
+use cli::header::Kind;
+use cli::{disk, messages};
+use link_versions::Versions;
+use mir_library::Bodies;
+use object::{Contents, Object, Processor, Symbol, unit};
+use pool::Pool;
+use resolve::BuildTarget;
+use std::process::ExitCode;
+
+#[unconfined]
+fn main() -> ExitCode {
+    let Ok(arguments) = std::env::try_args() else {
+        return cli::finish(Err(String::from("error: can't read the arguments as UTF-8")));
+    };
+    let words: Vec<String> = arguments.skip(1).collect();
+    cli::finish(run(&words))
+}
+
+#[unconfined]
+fn run(words: &[String]) -> Result<(), String> {
+    let arguments = Arguments::parse(words)?;
+    disk::remove_old_output(arguments.output)?;
+    let BuildTarget::Arm64Macos = arguments.target else {
+        return Err(String::from("error: this is for `--target aarch64-macos`; the compiler optimizes for others itself"));
+    };
+    let Some((own, below)) = arguments.inputs.as_slice().split_first() else {
+        return Err(String::from("error: expected the crate's bodies, and those of each crate below it"));
+    };
+
+    let (mut versions, bodies) = disk::read_with_limits::<Bodies>(own, Kind::Bodies, arguments.limits)?;
+    let mut crates = vec![bodies];
+    for path in below {
+        let (read, bodies) = disk::read_with_limits::<Bodies>(path, Kind::Bodies, arguments.limits)?;
+        versions.add_dependency(&read);
+        crates.push(bodies);
+    }
+
+    // With no workers for O3's own generator, the baseline one compiles every function.
+    let (config, mut workers) = (Config::o3(Scope::EachCrate), Vec::new());
+    let pool = Pool::new(arguments.threads.unwrap_or(1));
+    let outcome = objects::compile(arguments.crate_name, &crates, config, arguments.limits, &mut workers, &pool);
+    let compiled = match outcome {
+        Ok(compiled) => compiled,
+        Err(error) => return Err(format!("error: {}", messages::build_error(&error, "main"))),
+    };
+    for retry in &compiled.retries {
+        disk::note(&format!("a try with more copies failed: {}", messages::build_error(&retry.error, "main")))?;
+    }
+    if let Some(name) = of_another_processor(&compiled.object) {
+        return Err(format!("error: the code of `{name}` isn't arm64's; build this program as its README says"));
+    }
+    disk::write_object(arguments.output, versions, arguments.limits, &compiled.object, &pool)
+}
+
+/// The first function or thunk whose code can't be arm64's, where each instruction has four bytes. x86-64's have any size, so few of
+/// its functions pass, and hardly any crate. A recipe is data, of any size, which shared code reads.
+fn of_another_processor(object: &Object) -> Option<String> {
+    for batch in object.batches() {
+        for definition in batch.definitions() {
+            if let Symbol::Function(_) | Symbol::Thunk(_) = definition.symbol()
+                && let Contents::Code(code) = definition.contents()
+                && code.bytes().len() % unit(Processor::Aarch64) as usize != 0
+            {
+                return Some(String::from(definition.declaration().name().as_str()));
+            }
+        }
+    }
+    None
+}

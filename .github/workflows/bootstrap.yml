@@ -477,7 +477,7 @@ jobs:
       - name: Build it in two folders
         run: |
           src/rattle/bootstrap/macos.sh compiler start "$RUNNER_TEMP/compiler" 2>&1 | tee compiler.log
-          cmp start/rattle "$RUNNER_TEMP/compiler/built/rattle"
+          for file in rattle macos_optimizer; do cmp "start/$file" "$RUNNER_TEMP/compiler/built/$file"; done
           mkdir out
           cp "$RUNNER_TEMP/compiler/built/rattle" out
           (cd out && shasum -a 256 rattle) | tee -a "$GITHUB_STEP_SUMMARY"

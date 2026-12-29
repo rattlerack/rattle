@@ -20,8 +20,8 @@ else
   rust_target=x86_64-unknown-linux-musl
   export RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh CARGO_TARGET_DIR=$PWD/build/cargo
 fi
-# These would choose another antt, or other limits than the compiler's.
-unset ANTT TIME MAX_TYPE_DEPTH SEARCH_DEPTH MAX_MACRO_DEPTH
+# These would choose another antt or optimizer, or other limits than the compiler's.
+unset ANTT OPTIMIZER TIME MAX_TYPE_DEPTH SEARCH_DEPTH MAX_MACRO_DEPTH
 workspace=build/cargo/image
 image=build/cargo/$rust_target/release/image
 
@@ -66,6 +66,28 @@ name_macos() {
   # A link's file is another's too, so the link gets a file of its own, which is what Perl leaves.
   find "$@" \( -type f -o -type l \) -name '*.rt' -print0 |
     xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "aarch64-macos")]/'
+}
+
+# write_arm64: has the backend's steps that compile a crate apart write arm64, where they write x86-64, and inline nothing. The baseline
+# generator's code for a call is short and for a body is long, so inlining makes the compiler nearly twice as large and hardly faster.
+# Only tools/macos-optimizer needs that, so it is for a copy of the sources, after `generate_sources`: the hash there has to stay the
+# compiler's.
+write_arm64() {
+  local codegen=compiler/backend/codegen/src budget=compiler/backend/passes/optimize/src/heuristics/budget.rt file field
+  for file in code copies define output; do
+    replace_once $codegen/$file.rt 'Processor::X86_64' 'Processor::Aarch64'
+  done
+  # What stands for a thunk that can't be called: x86-64's `ud2`, and arm64's `brk #0`.
+  replace_once $codegen/output.rt 'vec![0x0F, 0x0B]' 'vec![0x00, 0x00, 0x20, 0xD4]'
+  for field in 'inlining_fuel: 1500' 'tiny_size: 8' 'hot_size: 80'; do
+    replace_once $budget "$field," "${field% *} 0,"
+  done
+}
+
+# replace_once FILE OLD NEW: fails unless the file has OLD in just one line.
+replace_once() {
+  [ "$(grep -cF -- "$2" "$1")" = 1 ] || { echo "error: $1 should have one line with $2" >&2; exit 1; }
+  OLD=$2 NEW=$3 perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/' "$1"
 }
 
 # Lists a crate and all those below it, each after its dependencies.
@@ -271,12 +293,18 @@ compile_with_prover() {
 
 # optimize COMPILER FOLDER [-O3]. It compiles the whole compiler, by default as a dev build.
 optimize() {
-  local crate job jobs=()
-  compile "$1" "$2" compiler/cli/rattle bodies
+  optimize_program "$1" "$2" compiler/cli/rattle "${@:3}"
+}
 
-  for crate in $(crates compiler/cli/rattle); do
+# optimize_program COMPILER FOLDER CRATE [-O3]. It compiles a program with all the crates below it. If $OPTIMIZER is set, that
+# program writes the objects in place of the compiler, as tools/macos-optimizer does for macOS.
+optimize_program() {
+  local crate job jobs=()
+  compile "$1" "$2" "$3" bodies
+
+  for crate in $(crates "$3"); do
     [ ${#jobs[@]} -lt "${JOBS:-$(processors)}" ] || { wait "${jobs[0]}"; jobs=("${jobs[@]:1}"); }
-    optimize_crate "$1" "$2" "$crate" "${@:3}" &
+    optimize_crate "${OPTIMIZER:-$1}" "$2" "$crate" "${@:4}" &
     jobs+=($!)
   done
   for job in "${jobs[@]}"; do wait "$job"; done
