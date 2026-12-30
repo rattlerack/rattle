@@ -57,6 +57,7 @@ fn start() -> ExitCode
 }
 
 /// Puts the words of each file that an `--options` names in its place.
+#[never_panics]
 #[unconfined]
 fn with_options_files(words: Vec<String>) -> Result<Vec<String>, String> {
     let (mut all, mut is_file) = (Vec::with_capacity(words.len()), false);
