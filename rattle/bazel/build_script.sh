@@ -83,7 +83,7 @@ option() { printf '%s' "$*" | sed 's/[^A-Za-z0-9_@%+=:,.\/-]/\\&/g'; echo; }
 
 # library OUT SAID WORD: the options for one, whose archive lies in OUT if it is a static one there.
 library() {
-  local out=$1 file=$2 word=$3 kind= modifiers= name found= folder whole=
+  local out=$1 file=$2 word=$3 kind= modifiers= name found= folder whole= verbatim=
   case $word in *=*) kind=${word%%=*} name=${word#*=} ;; *) name=$word ;; esac
   case $kind in *:*) modifiers=${kind#*:} kind=${kind%%:*} ;; esac
   # With this form a crate can give the library another name, for which there is no use here.
@@ -92,7 +92,7 @@ library() {
   while [ -n "$modifiers" ]; do
     case ${modifiers%%,*} in
       +whole-archive) whole=yes ;;
-      +verbatim) plain=$name ;;
+      +verbatim) plain=$name verbatim=yes ;;
       -whole-archive | -verbatim | +bundle | -bundle) ;;
       *) fail "the build script asks for a library in a way that isn't supported: $word" ;;
     esac
@@ -100,7 +100,8 @@ library() {
   done
 
   case $kind in
-    '' | dylib) option "-l$name" ;;
+    # GNU's linker alone takes a file's whole name, after a colon. rustc gives no other linker one either.
+    '' | dylib) if [ -n "$verbatim" ] && [[ $OSTYPE != darwin* ]]; then option "-l:$name"; else option "-l$name"; fi ;;
     framework) option -framework; option "$name" ;;
     static)
       while IFS= read -r folder; do
@@ -118,13 +119,15 @@ library() {
   esac
 }
 
-# The folders to search. One with no kind, or of native libraries, is for the linker.
+# The folders to search for libraries. One with no kind, or of native libraries, is for the linker. With a third word, those for
+# macOS's frameworks.
 searched() {
   local key value
   said "$2" rustc-link-search | while IFS=$'\t' read -r key value; do
-    case $value in
-      native=* | all=* | framework=*) value=${value#*=} ;;
-      crate=* | dependency=*) continue ;;
+    case ${3:-library}:$value in
+      library:framework=* | *:crate=* | *:dependency=*) continue ;;
+      library:native=* | library:all=* | framework:framework=*) value=${value#*=} ;;
+      framework:*) continue ;;
     esac
     printf '%s\n' "${value/#@OUT_DIR@/$1}"
   done
@@ -180,6 +183,8 @@ case $step in
   links)
     out=$1 words=$2 libraries=$3 own=$4
     searched "$out" "$words" | while IFS= read -r folder; do option "-L$folder"; done > "$libraries"
+    # No other system has frameworks, and to GNU's linker the option means something else.
+    if [[ $OSTYPE = darwin* ]]; then searched "$out" "$words" framework | while IFS= read -r folder; do option "-F$folder"; done >> "$libraries"; fi
     said "$words" rustc-link-lib | while IFS=$'\t' read -r key value; do library "$out" "$words" "$value"; done >> "$libraries"
     said "$words" rustc-link-arg rustc-link-arg-bins | while IFS=$'\t' read -r key value; do option "${value//@OUT_DIR@/$out}"; done > "$own" ;;
   options)

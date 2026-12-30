@@ -62,6 +62,25 @@ cc main.c @libraries -o main
 status=0; ./main || status=$?
 [ $status = 42 ] || failed 'the options do not link the library'
 
+# A dynamic library by the whole name of its file, such as one of a certain version. GNU's linker has a form for that.
+printf 'cargo::%s\n' "rustc-link-search=native=$work/shared" 'rustc-link-lib=dylib:+verbatim=libtwice.so.3' > asked
+OSTYPE=linux-gnu bash "$steps" links empty asked libraries own
+has libraries "-L$work/shared" -l:libtwice.so.3
+if [[ $OSTYPE = linux* ]]; then
+  mkdir shared
+  echo 'int twice(int a) { return 2 * a; }' > twice.c
+  cc -shared -fPIC twice.c -o shared/libtwice.so.3
+  echo 'int twice(int); int main(void) { return twice(21); }' > main.c
+  cc main.c @libraries -Wl,-rpath,"$work/shared" -o main
+  status=0; ./main || status=$?
+  [ $status = 42 ] || failed 'the options do not link a library by its file name'
+fi
+
+# macOS's linker looks for frameworks in folders of their own, and for no library there. Linux has none.
+printf 'cargo::%s\n' rustc-link-search=framework=/opt/frameworks rustc-link-search=native=/opt/lib rustc-link-lib=framework=Metal > asked
+OSTYPE=darwin25 bash "$steps" links empty asked libraries own
+has libraries -L/opt/lib -F/opt/frameworks -framework Metal
+
 # A proof reads only these, so another C compiler's archive doesn't change its key.
 bash "$steps" texts out texts 2> errors
 [ "$(cut -d" " -f 1,2 errors)" = "note: libsum.a" ] || failed "what no crate can include is not named"

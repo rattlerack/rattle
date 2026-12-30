@@ -24,7 +24,7 @@ The check of this list is tested, and no spec states it.
 
 Rattle masks a `bool` that comes from foreign code, but not an enum. If the other side leaves stray high bits in one, the import's or callback's result is invalid, and an import's axiom is false. For two values, use a `bool`, or `repr(u32)`, on both sides.
 
-A slice parameter is two of C's: its address and its length. The other side has to declare two as well, since a struct of both can be passed differently. C may pass null for an empty one, but not for a slice in a field. To call a variadic function, declare it once for each list of arguments, with a `link_name` and with the types that C promotes them to.
+A slice parameter is two of C's: its address and its length. The other side has to declare two as well, since a struct of both can be passed differently. C may pass null for an empty one, but not for a slice in a field. To call a variadic function on Linux, declare it once for each list of arguments, with a `link_name` and with the types that C promotes them to. On macOS that passes wrong values, and nothing says so: there C takes the arguments after the named ones from the stack, and Rattle puts them in registers. Call such a function, like `printf`, `open` or `fcntl`, through one of your own in C that isn't variadic.
 
 ## Callbacks and exports
 
