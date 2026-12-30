@@ -3,7 +3,7 @@
 
 load("//bazel:rules.bzl", "rattle_binary", "rattle_build_script", "rattle_library", "rattle_test")
 load("//tests:defs.bzl", "theorem_test")
-load(":defs.bzl", "interfaces_test", "proves_test", "reads_script_test", "sums_test")
+load(":defs.bzl", "caches_test", "interfaces_test", "proves_test", "reads_script_test", "sums_test")
 
 rattle_library(name = "below")
 
@@ -138,4 +138,9 @@ reads_script_test(
     root = "src/lib.rt",
     script = ":script",
     deps = [":below"],
+)
+
+caches_test(
+    name = "caches_test",
+    crate = ":below",
 )

@@ -5,6 +5,7 @@
 """Tests of which steps a build would run, which read the action graph and build nothing, and one of the sums that kept results go by."""
 
 load("//bazel:build_script.bzl", "BuildScriptInfo")
+load("//bazel:checked.bzl", "actions_for")
 load("//bazel:logic.bzl", "LogicInfo")
 load("//bazel:proofs.bzl", "ProofInfo")
 load("//bazel:target.bzl", "LOADS_FOREIGN_CODE")
@@ -117,6 +118,73 @@ def reads_script_test(**kwargs):
     never stands for another contract there either.
     """
     _reads_script_test(**dict(kwargs, size = "small"))
+
+def _words_of(ctx, step, defines):
+    """The words that `step`, an action of a crate, would give checked.sh with these defines, but for lists of files."""
+    ran = []
+    stand_in = struct(
+        actions = struct(
+            args = ctx.actions.args,
+            declare_directory = lambda name: struct(path = name),
+            run_shell = lambda **action: ran.append(action["arguments"]),
+        ),
+        bin_dir = ctx.bin_dir,
+        file = struct(_checked_script = ctx.file._script, _rattle_sums = ctx.file._script),
+        files = struct(_rattle = [ctx.file._script]),
+        label = ctx.attr.crate.label,
+        var = defines | {"reuse": "/kept"},
+    )
+    actions_for(stand_in, []).run_shell(
+        arguments = ["argument"],
+        command = "command",
+        execution_requirements = {},
+        inputs = step.inputs,
+        mnemonic = step.mnemonic,
+        outputs = step.outputs.to_list(),
+        progress_message = "",
+        tools = [],
+    )
+    return [word for word in ran[0] if type(word) == "string"]
+
+def _caches_test_impl(ctx):
+    errors = []
+    steps = [action for action in ctx.attr.crate[_GraphInfo].actions.to_list() if action.mnemonic in ctx.attr.steps and action.outputs.to_list()[0].owner == ctx.attr.crate.label]
+    for step in steps:
+        cache = [file.path for file in step.outputs.to_list() if file.extension == "cache"][0]
+        dropped = _words_of(ctx, step, {"checked": "take"})
+        kept = _words_of(ctx, step, {"caches": "keep", "checked": "take"})
+        if cache not in dropped or dropped != _words_of(ctx, step, {"caches": "drop", "checked": "take"}):
+            errors.append("%s doesn't empty its cache by itself" % step.mnemonic)
+
+        # checked.sh leaves this word out of the step's key.
+        if kept != ["" if word == cache else word for word in dropped]:
+            errors.append("%s with its cache kept differs in more than that" % step.mnemonic)
+        if kept != _words_of(ctx, step, {"checked": "off"}):
+            errors.append("%s with its cache kept isn't as in a build that checks the library" % step.mnemonic)
+    if len(steps) != len(ctx.attr.steps):
+        errors.append("it has %d steps" % len(steps))
+
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    lines = ['echo "Of %s, %s."\n' % (ctx.attr.crate.label, error) for error in errors]
+    ctx.actions.write(script, "#!/bin/sh\n%sexit %d\n" % ("".join(lines), 1 if errors else 0), is_executable = True)
+    return [DefaultInfo(executable = script)]
+
+_caches_test = rule(
+    implementation = _caches_test_impl,
+    attrs = {
+        "crate": attr.label(aspects = [_graph], providers = [ProofInfo]),
+        "steps": attr.string_list(default = ["RattleContracts", "RattleTheorem", "RattleTyping"]),
+        "_script": attr.label(default = "//bazel:checked.sh", allow_single_file = True),
+    },
+    test = True,
+)
+
+def caches_test(**kwargs):
+    """Checks that a build that takes the library's results empties antt's cache beside each proof step of `crate`, unless `caches=keep`.
+
+    Nothing else about the step may differ then, or a kept result would not stand for both.
+    """
+    _caches_test(**dict(kwargs, size = "small"))
 
 def _linker_test_impl(ctx):
     image = ctx.attr.program[OutputGroupInfo].image.to_list()[0]
