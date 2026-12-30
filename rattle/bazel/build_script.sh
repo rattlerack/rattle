@@ -36,7 +36,9 @@ place() {
       *) fail "the build script left a link in OUT_DIR that leads out of it: ${link#"$1/"} leads to $target. Copy the file instead." ;;
     esac
   done < <(find "$1" -type l -print0)
-  odd=$(find "$1" ! -type f ! -type d ! -type l | head -n 1)
+  # Not by `head`: what writes to it would end with an error once it has its line.
+  odd=$(find "$1" ! -type f ! -type d ! -type l)
+  odd=${odd%%$'\n'*}
   [ -z "$odd" ] || fail "the build script left something in OUT_DIR that is no file: ${odd#"$1/"}"
   mkdir -p "$2"
   cp -RL "$1/." "$2"
@@ -174,7 +176,7 @@ case $step in
       else
         echo "note: ${file#"$out/"} in OUT_DIR isn't UTF-8, so the crate can't include it, and only the linker reads it" >&2
       fi
-    done < <(find "$out" -type f -print0) ;;
+    done < <(find -L "$out" -type f -print0) ;;
   links)
     out=$1 words=$2 libraries=$3 own=$4
     searched "$out" "$words" | while IFS= read -r folder; do option "-L$folder"; done > "$libraries"
@@ -194,7 +196,8 @@ case $step in
     done > "$file" ;;
   unlinked)
     words=$1 name=$2 stamp=$3
-    found=$(said "$words" rustc-link-lib rustc-link-arg rustc-link-arg-bins | head -n 1)
+    found=$(said "$words" rustc-link-lib rustc-link-arg rustc-link-arg-bins)
+    found=${found%%$'\n'*}
     [ -z "$found" ] || fail "the build script links foreign code (${found/$'\t'/=}), so its crate needs \`cc_deps = [\"$name\"]\`"
     : > "$stamp" ;;
   *) fail "there is no step $step" ;;

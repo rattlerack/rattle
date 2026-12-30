@@ -67,6 +67,11 @@ bash "$steps" texts out texts 2> errors
 [ "$(cut -d" " -f 1,2 errors)" = "note: libsum.a" ] || failed "what no crate can include is not named"
 has <(cd texts && find . -type f | sort) ./again.rt ./same/n.rt ./sum.c ./words/n.rt
 
+# Bazel gives a step links to its inputs, and not the files.
+(cd out && find . -type f) | while IFS= read -r file; do mkdir -p "linked/$(dirname "$file")"; ln -s "$PWD/out/$file" "linked/$file"; done
+bash "$steps" texts linked texts_of_links 2> /dev/null
+diff -r texts texts_of_links || failed 'the texts are missed where Bazel gives links to them'
+
 # The compiler takes these for the crate. Another crate, or what counts as proved, can't be named there.
 printf 'cargo::%s\n' 'rustc-env=GREETING=a "b" = c' 'rustc-cfg=has_sum' 'rustc-cfg=feature="fast"' 'rustc-cfg=level="2"' > asked
 bash "$steps" options asked options
@@ -79,6 +84,10 @@ done
 
 ! bash "$steps" unlinked said :script stamp 2> errors || failed 'a library that nobody links is let through'
 grep -qF 'cc_deps = [":script"]' errors || failed 'the error does not say what to do'
+# However much it says, the error comes.
+for ((i = 0; i < 2000; i++)); do echo "cargo::rustc-link-arg=-Wl,--defsym=name$i=0"; done > long
+! bash "$steps" unlinked long :script stamp 2> errors || failed 'a long list is let through'
+grep -qF 'rustc-link-arg=-Wl,--defsym=name0=0' errors || failed 'the error of a long list is lost'
 echo 'cargo::rerun-if-changed=build.rt' > quiet
 bash "$steps" unlinked quiet :script stamp
 [ -e stamp ] && [ ! -s stamp ] || failed 'the stamp is not an empty file'
