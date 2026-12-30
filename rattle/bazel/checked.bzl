@@ -15,6 +15,7 @@ other runs as usual and packs its results. OUTPUT.record then holds the packed r
 folder that they came from. A verdict always runs. With `--define record=off` too, for a build of which nobody collects these,
 there is no OUTPUT.record, and nothing is packed.
 With `checked=take` too, such a step empties antt's cache beside its output, which only another check of all that it proved reads.
+`--define caches=keep` leaves the cache there for that; the default is `drop`. A step's results and their key are the same in both.
 """
 
 CHECKED_ATTRIBUTES = {
@@ -92,6 +93,9 @@ def actions_for(ctx, given_sums, define = "checked"):
     if record not in ["on", "off"]:
         fail("--define record has to be on or off")
 
+    if ctx.var.get("caches", "drop") not in ["drop", "keep"]:
+        fail("--define caches has to be drop or keep")
+
     is_released = _is_released(ctx.label)
     if not is_released and kept != "off":
         mode = "reuse=" + kept
@@ -110,7 +114,8 @@ def actions_for(ctx, given_sums, define = "checked"):
 
         # No other step reads antt's cache beside an output.
         results = _as_file(ctx, [file for file in outputs if file.extension != "cache"], expand_directories = False)
-        caches = [file.path for file in outputs if file.extension == "cache"] if ctx.var.get("checked") == "take" else []
+        drops = ctx.var.get("checked") == "take" and ctx.var.get("caches", "drop") == "drop"
+        caches = [file.path for file in outputs if file.extension == "cache"] if drops else []
         compiler = ctx.files._checked_by if is_released else ctx.files._rattle
         sums = given_sums + [ctx.file._checked_by_sums if is_released else ctx.file._rattle_sums]
         words = [mode, ctx.bin_dir.path, ctx.label.repo_name, _as_file(ctx, compiler), _as_file(ctx, inputs), _as_file(ctx, sums), results, "".join(caches), command]
