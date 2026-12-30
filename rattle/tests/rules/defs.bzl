@@ -4,6 +4,7 @@
 
 """Tests of which steps a build would run, which read the action graph and build nothing, and one of the sums that kept results go by."""
 
+load("//bazel:build_script.bzl", "BuildScriptInfo")
 load("//bazel:logic.bzl", "LogicInfo")
 load("//bazel:proofs.bzl", "ProofInfo")
 load("//bazel:target.bzl", "LOADS_FOREIGN_CODE")
@@ -70,6 +71,52 @@ def proves_test(**kwargs):
     With `leaves_out_tests`, it also checks that no step of the target's NAME.tests runs.
     """
     _proves_test(**dict(kwargs, size = "small"))
+
+def _reads_script_test_impl(ctx):
+    crate, made = ctx.attr.crate, ctx.attr.script[BuildScriptInfo]
+    name, texts = crate.label.name, [made.texts, made.options]
+    contracts = [dep[ProofInfo].contracts for dep in ctx.attr.deps]
+    readers, errors = [], []
+    for action in crate[_GraphInfo].actions.to_list():
+        if action.mnemonic not in ctx.attr.steps or not action.outputs.to_list()[0].basename.startswith(name + "."):
+            continue
+        inputs = action.inputs.to_list()
+        if ctx.file.root in inputs:
+            readers.append(action.mnemonic)
+            wanted = texts + contracts
+        else:
+            # The one step of a crate that reads no source of it. What a script writes reaches it by the theorem whose types it checks: with the same
+            # theorem, no other text can change what it finds.
+            wanted = [file for file in inputs if file.basename == name + ".theorem"] + contracts
+            if action.mnemonic != "RattleTyping" or len(wanted) == len(contracts):
+                errors.append("%s reads neither the source nor the theorem" % action.mnemonic)
+        errors += ["%s doesn't read %s" % (action.mnemonic, file.basename) for file in wanted if file not in inputs]
+    errors += ["no %s reads the source" % step for step in ctx.attr.steps if step != "RattleTyping" and step not in readers]
+
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
+    lines = ['echo "Of %s, %s."\n' % (crate.label, error) for error in errors]
+    ctx.actions.write(script, "#!/bin/sh\n%sexit %d\n" % ("".join(lines), 1 if errors else 0), is_executable = True)
+    return [DefaultInfo(executable = script)]
+
+_reads_script_test = rule(
+    implementation = _reads_script_test_impl,
+    attrs = {
+        "crate": attr.label(aspects = [_graph], providers = [ProofInfo]),
+        "deps": attr.label_list(providers = [ProofInfo]),
+        "root": attr.label(allow_single_file = True),
+        "script": attr.label(providers = [BuildScriptInfo]),
+        "steps": attr.string_list(default = ["RattleContracts", "RattleTheorem", "RattleTyping"]),
+    },
+    test = True,
+)
+
+def reads_script_test(**kwargs):
+    """Checks that each proof step of `crate` that reads its source, `root`, reads what its build `script` made too.
+
+    So a kept result of one never stands for another text. `deps` has the crates below it, whose contracts each step reads, so that one
+    never stands for another contract there either.
+    """
+    _reads_script_test(**dict(kwargs, size = "small"))
 
 def _linker_test_impl(ctx):
     image = ctx.attr.program[OutputGroupInfo].image.to_list()[0]

@@ -1,9 +1,9 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 
-load("//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+load("//bazel:rules.bzl", "rattle_binary", "rattle_build_script", "rattle_library", "rattle_test")
 load("//tests:defs.bzl", "theorem_test")
-load(":defs.bzl", "interfaces_test", "proves_test", "sums_test")
+load(":defs.bzl", "interfaces_test", "proves_test", "reads_script_test", "sums_test")
 
 rattle_library(name = "below")
 
@@ -116,4 +116,26 @@ proves_test(
 interfaces_test(
     name = "interfaces_test",
     target = ":unproved_library",
+)
+
+# Nothing here runs it.
+rattle_build_script(
+    name = "script",
+    root = "src/script.rt",
+    tags = ["manual"],
+)
+
+rattle_library(
+    name = "scripted",
+    build_script = ":script",
+    tags = ["manual"],
+    deps = [":below"],
+)
+
+reads_script_test(
+    name = "reads_script_test",
+    crate = ":scripted",
+    root = "src/lib.rt",
+    script = ":script",
+    deps = [":below"],
 )
