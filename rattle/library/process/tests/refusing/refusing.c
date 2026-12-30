@@ -3,6 +3,9 @@
 
 // What start.c refuses, and what it hands on. Stand-ins take the place of the calls that would start a program, wait for
 // one or send a signal, so a mistake in start.c can harm nothing here.
+
+// start.c defines this too, but it only counts before the first header.
+#define _GNU_SOURCE
 #include <assert.h>
 #include <errno.h>
 #include <signal.h>
