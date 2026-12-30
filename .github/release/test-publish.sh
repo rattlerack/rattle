@@ -8,7 +8,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work"/.github/{bootstrap,release/from-earlier-runs}
+mkdir -p "$work"/.github/{bootstrap,release/{from-earlier-runs,on-our-mac}}
 cp "$here/../bootstrap/xcode" "$work/.github/bootstrap"
 cp "$here/publish.sh" "$work/.github/release"
 script=$work/.github/release/publish.sh
@@ -117,6 +117,17 @@ url=https://github.com/example/example/actions/runs
 for words in "for the sources of this repository's commit $commit. The bootstrap workflow's [12]($url/12) built those" \
   "[34]($url/34), of commit $one (AnTT and its library, the recorded proof results); [56]($url/56), of commit $two (the compiler, the test of the order of memory between threads)." \
   " Why this is right. This release is not affiliated"; do
+  grep -qF -- "$words" "$RELEASES/$mac.notes" || { echo "the notes lack: $words"; cat "$RELEASES/$mac.notes"; exit 1; }
+done
+
+# They name what a Mac of our own made, and the run that built AnTT.
+rm -r "$RELEASES"/* "$work/.github/release/from-earlier-runs/12"
+printf '# A comment.\nantt 34 %s\n' $one > "$work/.github/release/on-our-mac/12"
+for runs in 12 "12 56" "12 34 56"; do RUNS=$runs refuses "RUNS names other runs than" "${make[@]}"; done
+RUNS="12 34" passes "The draft $mac is complete" "${make[@]}"
+for words in "The bootstrap workflow's [12]($url/12) made the compiler and the formatter from those, on Linux." \
+  "AnTT and its library are from the workflow's [34]($url/34), of commit $one:" \
+  "on a Mac of RattleRack's own, and not on a machine of GitHub's:" "This release is not affiliated"; do
   grep -qF -- "$words" "$RELEASES/$mac.notes" || { echo "the notes lack: $words"; cat "$RELEASES/$mac.notes"; exit 1; }
 done
 fill

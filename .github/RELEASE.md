@@ -38,12 +38,17 @@ For macOS a file in [`from-earlier-runs`](release/from-earlier-runs), named afte
 earlier runs of other sources. It lists every file that differs, with why that changes nothing, and
 [`gather.sh`](release/gather.sh) says what else has to hold. The release's notes then name each of those runs with its commit.
 
+If GitHub has no Mac free, one of our own can do the jobs that the workflow has on a Mac, but for building AnTT. That is then from
+the earlier run that a file in [`on-our-mac`](release/on-our-mac) names, and nothing that AnTT is built from may differ.
+[`from-our-mac.sh`](release/from-our-mac.sh) puts such a release's files together, and says what else has to hold: the compiler has to be the
+same bytes as on Linux. The release's notes say what was made on that Mac.
+
 `.github/release/publish.sh --make-public TAG` makes a draft public, after checking that
 it is complete.
 
 The compiler and AnTT are the same bytes whatever folder they are built in, which the `bootstrap` workflow checks.
 
-For macOS it builds them on GitHub's Macs. Apple's linker and SDK go into AnTT and its library, so those two depend on the
+For macOS it builds AnTT on GitHub's Macs. Apple's linker and SDK go into AnTT and its library, so those two depend on the
 version of Xcode, which a release's notes name. The compiler links itself, and is the same file from Linux and from a Mac.
 
 ## Earlier releases

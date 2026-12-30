@@ -14,7 +14,8 @@
 # same files, and fails if it doesn't. A draft that an earlier run left is refused too.
 #
 # RUNS has the ids of the runs of the bootstrap workflow that built the files, which the release's notes name. If the first
-# has a file in `from-earlier-runs`, which gather.sh describes, the others are the runs that this names.
+# has a file in `from-earlier-runs`, which gather.sh describes, the others are the runs that this names. With one in `on-our-mac`,
+# which from-our-mac.sh describes, the second is the run that built AnTT.
 #
 # It runs with what a Mac and a GitHub runner have: bash 3.2, shasum and gh, which has to be logged in.
 
@@ -143,6 +144,12 @@ if [[ $platform == macos-* && -e $earlier ]]; then
   done < "$earlier"
   [ "$named" = "$RUNS" ] || fail "RUNS names other runs than $earlier: $RUNS"
   origin="It is for the sources of this repository's commit $commit. The bootstrap workflow's [${RUNS%% *}](https://github.com/$repo/actions/runs/${RUNS%% *}) built those, and the formatter here is from it. What was built and tested on a Mac is from earlier runs: $made. $says This release"
+fi
+ours=$(dirname "$0")/on-our-mac/${RUNS%% *}
+if [[ $platform == macos-* && -e $ours ]]; then
+  read -r _ id of <<< "$(grep -v '^#' "$ours")"
+  [ "${RUNS%% *} $id" = "$RUNS" ] || fail "RUNS names other runs than $ours: $RUNS"
+  origin="It is for the sources of this repository's commit $commit. The bootstrap workflow's [${RUNS%% *}](https://github.com/$repo/actions/runs/${RUNS%% *}) made the compiler and the formatter from those, on Linux. AnTT and its library are from the workflow's [$id](https://github.com/$repo/actions/runs/$id), of commit $of: all that they are built from is the same in both commits. The rest was done on a Mac of RattleRack's own, and not on a machine of GitHub's: the compiler was built there twice, each time to the same bytes as on Linux, the recorded proof results were made, and the order of memory between threads was tested. This release"
 fi
 library=
 if [[ $platform == macos-* ]]; then

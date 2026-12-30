@@ -46,6 +46,7 @@ jobs:
       - name: Test the scripts of a release
         run: |
           src/.github/release/test-gather.sh
+          src/.github/release/test-from-our-mac.sh
           src/.github/release/test-notices.sh
           src/.github/release/test-publish.sh
       - name: Put the release's files together
