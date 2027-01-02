@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Values as bytes and back. Numbers are written seven bits a byte, lowest first.
 
 use crate::syntax::Item;
@@ -49,7 +49,12 @@ impl Bytes for u64 {
         let (mut n, mut shift) = (0u64, 0u32);
         loop {
             let byte = u8::take(r)?;
-            n |= u64::from(byte & 0x7f).checked_shl(shift)?;
+            let part = u64::from(byte & 0x7f);
+            // (a bit that would leave the number is not dropped)
+            if part.checked_shl(shift)? >> shift != part {
+                return None;
+            }
+            n |= part << shift;
             if byte < 0x80 {
                 return Some(n);
             }
@@ -81,7 +86,7 @@ impl Bytes for bool {
         w.push(u8::from(*self))
     }
     fn take(r: &mut &[u8]) -> Option<bool> {
-        Some(u8::take(r)? != 0)
+        u8::take(r).filter(|n| *n < 2).map(|n| n == 1)
     }
 }
 
