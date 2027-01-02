@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! `antt interface`, and the commands that check a file over what it wrote.
 
 mod common;
@@ -526,6 +526,34 @@ fn the_link_holds_the_steps_to_one_tree() {
     std::fs::rename(room.0.join("q/src/X.antt"), room.0.join("q/src/Y.antt")).expect("moved");
     room.step("q", "q", &[], "pub mod Y\npub use Y as X\n");
     room.links(&["c", "q"], 2, "`mod` line for q.X");
+}
+
+/// The folder of `K`'s text can be listed but not searched, and an interface of an older `K` lies beside it. The walk of
+/// the source root lists the text, and no look at it can be made, so the interface stood for the text, which is there:
+/// `top` was checked against a `K` that is not on disk, and ⊥ was accepted (E291). (The tests run as root on some
+/// machines, for whom no folder is closed: there the last check is not made.)
+#[test]
+fn no_interface_stands_for_a_text_that_cannot_be_looked_at() {
+    use std::os::unix::fs::PermissionsExt;
+    let room = Room::new("unseen-text");
+    room.library("q", "q", &[], "pub mod K\n");
+    room.write("q/src/K/Lib.antt", UNIT);
+    room.is(&["interface", "q/src/K", "q/src/K.iantt"], 0, "");
+    room.write("q/src/K/Lib.antt", EMPTY);
+    room.library("top", "top", &[], "x : q.K.T\nx = q.K.mk\n");
+    let project = r#"{"name": "top", "mounts": {"q": "../q"}}"#;
+    room.write("top/antt-project.json", project);
+    let check = ["check", "--interfaces", "top"];
+    room.is(&check, 1, "mk");
+    let (folder, mode) = (room.0.join("q/src/K"), std::fs::Permissions::from_mode);
+    std::fs::set_permissions(&folder, mode(0o644)).expect("closed");
+    let closed = room.0.join("q/src/K/Lib.antt").symlink_metadata().is_err();
+    let said = closed.then(|| antt(&room.0, &check));
+    std::fs::set_permissions(&folder, mode(0o755)).expect("opened");
+    if let Some((ended, said)) = said {
+        let refused = ended == Some(2) && said.contains("may stand for a text that is there");
+        assert!(refused, "{said}");
+    }
 }
 
 #[test]
