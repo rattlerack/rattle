@@ -7,5 +7,9 @@
 
 [[ " $* " != *" --emit="* || " $* " == *" --target"* ]] || set -- "$@" --target "$(uname -m)-unknown-linux-musl"
 
+# Linux then loads what this builds at a random address on arm64 too.
+linker=(-Clinker=rust-lld)
+[ "$(uname -m)" != aarch64 ] || linker=("-Clinker=$(dirname "$0")/link-static-pie.sh" -Clinker-flavor=ld.lld)
+
 # antt words its linker option for a C compiler.
-exec "${@/#link-arg=-Wl,/link-arg=}" -Clinker=rust-lld
+exec "${@/#link-arg=-Wl,/link-arg=}" "${linker[@]}"
