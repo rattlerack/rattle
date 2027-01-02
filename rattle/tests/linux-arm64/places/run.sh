@@ -21,9 +21,9 @@ check() {
   fi
 }
 
-check none 0 starts 'memory: true, thread: true' 'grown: true'
+check none 0 starts 'memory: true' 'thread: true' 'grown: true'
 check start $overflow ''
 check stack $overflow ''
-check running 0 starts 'memory: false, thread: false'
-check remap 0 starts 'memory: true, thread: true' 'grown: true'
+check running 0 starts 'memory: false' 'thread: false'
+check remap 0 starts 'memory: true' 'thread: true' 'grown: true'
 exit $failed

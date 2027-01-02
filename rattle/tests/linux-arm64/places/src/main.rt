@@ -7,6 +7,17 @@ use std::thread::Builder;
 
 const LARGE: usize = 1 << 24;
 
+/// Not the default, so that a thread's region is mapped anew and is no earlier thread's.
+const STACK: usize = 1 << 22;
+
+/// The small allocations that this takes end the process if Linux refuses them, so each has to be there by then.
+fn has_thread() -> bool {
+    match Builder::new().stack_size(STACK).spawn(|| -> u8 { 7 }) {
+        Ok(thread) => thread.join() == 7,
+        Err(_) => false,
+    }
+}
+
 /// Grows a vector far past a page, by which the library asks for its memory to be remapped.
 fn has_grown() -> bool {
     let mut numbers: Vec<u64> = Vec::new();
@@ -17,14 +28,14 @@ fn has_grown() -> bool {
 }
 
 fn main() -> u8 {
+    if !has_thread() {
+        return 1;
+    }
     println!("starts");
     let mut bytes: Vec<u8> = Vec::new();
     let has_memory = bytes.try_reserve_exact(LARGE).is_ok();
-    let has_thread = match Builder::new().spawn(|| -> u8 { 7 }) {
-        Ok(thread) => thread.join() == 7,
-        Err(_) => false,
-    };
-    println!("memory: {has_memory}, thread: {has_thread}");
+    println!("memory: {has_memory}");
+    println!("thread: {}", has_thread());
     if has_memory {
         println!("grown: {}", has_grown());
     }
