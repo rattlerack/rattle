@@ -40,7 +40,7 @@ case $part in
     )
     rm -rf build/compiler
     lay_over macos library compiler logic bazel
-    name_macos compiler tools/macos-optimizer
+    name_target aarch64-macos compiler tools/macos-optimizer
     generate_sources
     # The path in its header is all that the link reads of the library.
     perl -e 'my $name = "\@executable_path/libantt.dylib\0"; $name .= "\0" x (-length($name) % 8); my $size = 24 + length $name;
