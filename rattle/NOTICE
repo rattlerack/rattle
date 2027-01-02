@@ -322,6 +322,11 @@ Apache-2.0. A port of this repository.
 - logic/system follows its library of that name, which holds what the prelude asks of a system.
 - The --target option, and the setting that the compiler makes of it, follow its option.
 
+kixel-ai/rattle (https://github.com/kixel-ai/rattle), commit 65697609ed21
+Apache-2.0. A fork of this repository.
+- The compiler's hash covers AnTT and the facade over it, as there: hash_compiler in bootstrap/steps.sh, source_hash in
+  compiler/cli/BUILD.bazel, and the files that they list. bootstrap/check-stamp.sh follows its test of that.
+
 Other crates that the library and examples follow
 Each crate's license is in third_party, in the folder of its name.
 - atomic-wait 1.1.0 (BSD-2-Clause; Copyright (c) 2022, Mara Bos): the three functions' names in

@@ -12,7 +12,8 @@ The backend is proved. Plain AnTT checks the proof, so it rests on no Rattle bin
 | `assemble.sh`, `modules.sh` | Run the backend in many AnTT processes. |
 | `steps.sh`, `image/` | The steps of `../bootstrap.sh`, and the foreign code that it links into the compiler. |
 | `skipped`, `uncompiled` | The headers, impls, constants and statics that the reference may leave out of stage 1, and the functions that the backend may. Anything else of these kinds stops the build at the end of that stage, which prints the lines to read and add. |
-| `check-steps.sh` | Checks that a stage's files stay in its folder. |
+| `check-steps.sh` | Checks that a stage's files stay in its folder, and runs the next one. |
+| `check-stamp.sh` | Checks that a change of AnTT changes the hash that a compiler puts in its files. Given a compiler, it also checks that this refuses a proof file with another hash. |
 
 `assemble.sh` checks the proof, for the program at hand as `Compiled.antt` states it. To check it by hand, run `mounts/generate.sh` and then `antt check proof`.
 
