@@ -1,0 +1,32 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Asks for memory and a thread, and says what it got. `above.c` has Linux refuse them, or put them where it mustn't.
+
+use std::thread::Builder;
+
+const LARGE: usize = 1 << 24;
+
+/// Grows a vector far past a page, by which the library asks for its memory to be remapped.
+fn has_grown() -> bool {
+    let mut numbers: Vec<u64> = Vec::new();
+    for number in 0..LARGE / 64 {
+        numbers.push(number as u64);
+    }
+    numbers.len() == LARGE / 64 && numbers[LARGE / 64 - 1] == (LARGE / 64 - 1) as u64
+}
+
+fn main() -> u8 {
+    println!("starts");
+    let mut bytes: Vec<u8> = Vec::new();
+    let has_memory = bytes.try_reserve_exact(LARGE).is_ok();
+    let has_thread = match Builder::new().spawn(|| -> u8 { 7 }) {
+        Ok(thread) => thread.join() == 7,
+        Err(_) => false,
+    };
+    println!("memory: {has_memory}, thread: {has_thread}");
+    if has_memory {
+        println!("grown: {}", has_grown());
+    }
+    0
+}

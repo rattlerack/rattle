@@ -1,9 +1,14 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! A program for Linux on arm64 is the linker's own ELF file, which is for x86-64, with three changes. Each segment starts
-//! at a page of 64 KiB, the largest that a kernel may have there. The header names the processor. So does the kind of the
-//! entries in the list of pointers, which the program's start fills in by itself, and only tools read that kind.
+//! A program for Linux on arm64 is the linker's own ELF file, which is for x86-64, with three changes. The header names the
+//! processor. Each segment starts at a page of 64 KiB, the largest that a kernel may have there. And the program lies at a
+//! fixed address, where the linker's would lie at a random one.
+//!
+//! The proofs about a function's code take the program to lie below 2^47. On x86-64 every address does. On arm64 Linux
+//! puts a program that lets it choose near 2^48, and one with a fixed address there or nowhere. So the kernel itself sees
+//! to what the proofs assume, before the first instruction. The program's stack and other memory stay at random addresses,
+//! which the runtime picks.
 
 use crate::{Error, check_alignments, in_pages_of};
 use arm64_macho::{u32_at, u64_at};
@@ -12,20 +17,24 @@ use pool::Pool;
 
 const PAGE: u64 = 0x1_0000;
 
-/// `EM_AARCH64`, and where the header has it.
-const PROCESSOR: u16 = 183;
-const PROCESSOR_AT: usize = 18;
+/// Where a program lies in memory: above all that a 32-bit number reaches, and below the addresses of every kernel, some of
+/// which have only 39 bits of them.
+const BASE: u64 = 1 << 32;
 
-/// `R_AARCH64_RELATIVE`
-const RELATIVE: u64 = 1027;
+const ET_EXEC: u16 = 2;
+const EM_AARCH64: u16 = 183;
 
+const PT_NULL: u32 = 0;
 const PT_LOAD: u64 = 1;
 const PT_DYNAMIC: u64 = 2;
-const DT_RELA: u64 = 7;
-const DT_RELASZ: u64 = 8;
+const PT_GNU_STACK: u64 = 0x6474_e551;
+
+const SHT_SYMTAB: u64 = 2;
+const SHF_ALLOC: u64 = 2;
 
 const SEGMENT_BYTES: usize = 56;
-const POINTER_ENTRY_BYTES: usize = 24;
+const SECTION_BYTES: usize = 64;
+const SYMBOL_BYTES: usize = 24;
 
 /// Makes an executable that starts at `Runtime::Start`.
 #[partial]
@@ -43,43 +52,59 @@ pub fn link_for_linux(objects: Vec<Object>, pool: &Pool) -> Result<Vec<u8>, Erro
 /// There is no answer if the file isn't as the linker writes it.
 #[partial]
 fn change(file: &mut Vec<u8>) -> Option<()> {
-    put(file, PROCESSOR_AT, &PROCESSOR.to_le_bytes())?;
+    put(file, 16, &ET_EXEC.to_le_bytes())?;
+    put(file, 18, &EM_AARCH64.to_le_bytes())?;
+    raise(file, 24)?;
 
-    let first = usize::try_from(u64_at(file, 32)?).ok()?;
-    let count = usize::try_from(u32_at(file, 56)? & 0xFFFF).ok()?;
-    let mut dynamic = None;
-    for index in 0..count {
+    let (first, count) = (place(file, 32)?, u32_at(file, 56)? & 0xFFFF);
+    for index in 0..count as usize {
         let at = first.checked_add(index.checked_mul(SEGMENT_BYTES)?)?;
-        let kind = u32_at(file, at)?;
-        if kind == PT_LOAD {
-            // The linker's offsets are its addresses, so they agree modulo any page.
-            if u64_at(file, at.checked_add(16)?)? % PAGE != 0 {
-                return None;
+        match u32_at(file, at)? {
+            PT_GNU_STACK => continue,
+            // A program at a fixed address has no use for these tables, and tools would take its pointers from them.
+            PT_DYNAMIC => put(file, at, &PT_NULL.to_le_bytes())?,
+            PT_LOAD => {
+                // The linker's offsets are its addresses, so they agree modulo any page.
+                if u64_at(file, at.checked_add(16)?)? % PAGE != 0 {
+                    return None;
+                }
+                put(file, at.checked_add(48)?, &PAGE.to_le_bytes())?;
             }
-            put(file, at.checked_add(48)?, &PAGE.to_le_bytes())?;
-        } else if kind == PT_DYNAMIC {
-            let start = usize::try_from(u64_at(file, at.checked_add(8)?)?).ok()?;
-            dynamic = Some((start, usize::try_from(u64_at(file, at.checked_add(32)?)?).ok()?));
-        }
-    }
-
-    let (start, size) = dynamic?;
-    let (mut pointers, mut bytes) = (None, None);
-    for index in 0..size / 16 {
-        let at = start.checked_add(index.checked_mul(16)?)?;
-        let value = usize::try_from(u64_at(file, at.checked_add(8)?)?).ok()?;
-        match u64_at(file, at)? {
-            DT_RELA => pointers = Some(value),
-            DT_RELASZ => bytes = Some(value),
             _ => {}
         }
+        raise(file, at.checked_add(16)?)?;
+        raise(file, at.checked_add(24)?)?;
     }
-    let pointers = pointers?;
-    for index in 0..bytes? / POINTER_ENTRY_BYTES {
-        let at = pointers.checked_add(index.checked_mul(POINTER_ENTRY_BYTES)?)?;
-        put(file, at.checked_add(8)?, &RELATIVE.to_le_bytes())?;
+
+    let (first, count) = (place(file, 40)?, u32_at(file, 60)? & 0xFFFF);
+    for index in 0..count as usize {
+        let at = first.checked_add(index.checked_mul(SECTION_BYTES)?)?;
+        if u64_at(file, at.checked_add(8)?)? & SHF_ALLOC != 0 {
+            raise(file, at.checked_add(16)?)?;
+        }
+        if u32_at(file, at.checked_add(4)?)? == SHT_SYMTAB {
+            let (start, size) = (place(file, at.checked_add(24)?)?, place(file, at.checked_add(32)?)?);
+            for symbol in 0..size / SYMBOL_BYTES {
+                let at = start.checked_add(symbol.checked_mul(SYMBOL_BYTES)?)?;
+                // One with no section has no address.
+                if u32_at(file, at.checked_add(4)?)? >> 16 != 0 {
+                    raise(file, at.checked_add(8)?)?;
+                }
+            }
+        }
     }
     Some(())
+}
+
+/// Moves an address from the linker's, which count from 0.
+fn raise(file: &mut Vec<u8>, at: usize) -> Option<()> {
+    let address = u64_at(file, at)?.checked_add(BASE)?;
+    put(file, at, &address.to_le_bytes())
+}
+
+/// An offset in the file.
+fn place(file: &[u8], at: usize) -> Option<usize> {
+    usize::try_from(u64_at(file, at)?).ok()
 }
 
 fn put(file: &mut Vec<u8>, at: usize, bytes: &[u8]) -> Option<()> {
