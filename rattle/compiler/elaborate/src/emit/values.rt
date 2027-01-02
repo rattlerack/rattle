@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Operands, destinations and callees. One that isn't a local goes through a temporary.
 
@@ -298,7 +299,7 @@ impl Emitter {
                 Value::Copy(place) | Value::Move(place) => self.draft.places().ty(place),
                 Value::Constant(ty, _) => ty,
             };
-            if cx.lang_of(ty) == Some(LangItem::ExternFn) {
+            if matches!(cx.lang_of(ty), Some(LangItem::ExternFn | LangItem::Win64Fn)) {
                 let target = self.pointed_callee(cx, ty);
                 return (target, self.operands(cx, Some(pointer), values, None));
             }

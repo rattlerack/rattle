@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Checks that a lang item is the kind of item, with the generic parameters, that the compiler
 //! takes it for.
@@ -93,6 +94,7 @@ fn shape(lang: LangItem) -> (Kind, Option<(u8, u8)>) {
         | LangItem::MaybeNan
         | LangItem::NonNull
         | LangItem::ExternFn
+        | LangItem::Win64Fn
         | LangItem::BoxDyn
         | LangItem::PinBoxDyn
         | LangItem::Local

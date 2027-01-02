@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Errors in words.
 
@@ -374,6 +375,15 @@ impl Names<'_> {
                     Some(&signature) => self.function(
                         signature,
                         "extern \"C\" fn(",
+                        self.inference.children(signature),
+                    ),
+                    None => vec![text(FLAW)],
+                },
+            Head::Named(id) if self.items.lang(LangItem::Win64Fn) == Some(id) =>
+                match parts.first() {
+                    Some(&signature) => self.function(
+                        signature,
+                        "extern \"win64\" fn(",
                         self.inference.children(signature),
                     ),
                     None => vec![text(FLAW)],

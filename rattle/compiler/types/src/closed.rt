@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Checking that items mention nothing that is missing, so that no [`ItemRef`](crate::ItemRef) has to.
 
@@ -103,7 +104,7 @@ impl Sort {
             Option | Result | Poll | Context | Overlap | Table | Local | RustBox => Sort::Data,
             Range | RangeFrom | RangeTo | RangeInclusive | RangeToInclusive | RangeFull =>
                 Sort::Data,
-            PhantomData | UnsafeCell | MaybeUninit | MaybeNan | NonNull | ExternFn => Sort::Data,
+            PhantomData | UnsafeCell | MaybeUninit | MaybeNan | NonNull | ExternFn | Win64Fn => Sort::Data,
             ManuallyDrop => Sort::Data,
             Simd | Letters => Sort::Data,
             SimdElement | SupportedLaneCount => Sort::Trait,
@@ -663,6 +664,7 @@ fn parameters_of_lang(lang: LangItem) -> Option<usize>
         | LangItem::BoxDyn
         | LangItem::PinBoxDyn
         | LangItem::ExternFn
+        | LangItem::Win64Fn
         | LangItem::PhantomData
         | LangItem::NonNull
         | LangItem::DropForMut => Some(1),

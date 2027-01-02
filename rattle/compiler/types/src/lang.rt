@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The library items that the compiler has to name.
 
@@ -200,6 +201,9 @@ pub enum LangItem {
     PartialOrdForFnPtr,
     OrdForFnPtr,
     HashForFnPtr,
+
+    // The pointer to a function that follows Microsoft's x64 convention
+    Win64Fn,
 }
 
 impl LangItem {
@@ -430,6 +434,7 @@ impl Encode for LangItem {
             LangItem::PartialOrdForFnPtr => 169u8.encode(out),
             LangItem::OrdForFnPtr => 170u8.encode(out),
             LangItem::HashForFnPtr => 171u8.encode(out),
+            LangItem::Win64Fn => 172u8.encode(out),
         }
     }
 
@@ -608,6 +613,7 @@ impl Encode for LangItem {
             169 => Ok(LangItem::PartialOrdForFnPtr),
             170 => Ok(LangItem::OrdForFnPtr),
             171 => Ok(LangItem::HashForFnPtr),
+            172 => Ok(LangItem::Win64Fn),
             _ => Err(input.error(DecodeErrorKind::InvalidValue)),
         }
     }
@@ -807,4 +813,5 @@ lang_items! {
     PartialOrdForFnPtr = "partial_ord_for_fn_ptr",
     OrdForFnPtr = "ord_for_fn_ptr",
     HashForFnPtr = "hash_for_fn_ptr",
+    Win64Fn = "win64_fn",
 }

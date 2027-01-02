@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Open Rattle contributors, 2026.
 
 -- A few items, as the compiler stores them.
 
@@ -75,6 +76,7 @@ function id path implementation = item id path no_table (
       is_test_with_result = false;
       inline = Inline.Unmarked;
       is_extern_c = false;
+      is_win64 = false;
       export = None;
       is_asm = false;
       is_cold = false;

@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Open Rattle contributors, 2026.
 
 from Rattle.encoding.specs.Format use Format, return, ◌>>=◌
 from Rattle.encoding.specs.Formats.Bool use format as format_of_bool
@@ -25,6 +26,7 @@ format = do
   is_test_with_result ← format_of_bool
   inline ← format_of_Inline
   is_extern_c ← format_of_bool
+  is_win64 ← format_of_bool
   export ← format_of_Option format_of_Name
   is_asm ← format_of_bool
   is_cold ← format_of_bool
@@ -38,6 +40,7 @@ format = do
     is_test_with_result = is_test_with_result;
     inline = inline;
     is_extern_c = is_extern_c;
+    is_win64 = is_win64;
     export = export;
     is_asm = is_asm;
     is_cold = is_cold;

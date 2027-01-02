@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Turning one item's header into an `Item`.
 
@@ -43,7 +44,7 @@ use crate::scope::{Elision, Scope};
 use crate::terms::{function_type, intern};
 use crate::{Definitions, Error, Feature, attributes};
 use base::ItemId;
-pub(crate) use extern_function::check_abi;
+pub(crate) use extern_function::function_abi;
 pub(crate) use families::{family, push_families};
 pub(crate) use function::{FUTURE, function, returns_impl_trait};
 pub(crate) use impls::impl_header;

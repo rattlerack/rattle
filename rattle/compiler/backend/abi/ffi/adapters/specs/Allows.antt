@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Open Rattle contributors, 2026.
 
 -- What each function may do beyond its bounds' methods. The longest path that it is in decides.
 
@@ -21,5 +22,6 @@ allowances = [
   ("plan::Pieces::impl-Drop::drop", fallible_allocations),
   ("plan::Plan::impl-Drop::drop", fallible_allocations),
   ("plan::Slot::impl-Clone::clone", no_more),
+  ("plan::Spill::impl-Clone::clone", no_more),
   ("plan::Slots::impl-Clone::clone", no_more),
 ]

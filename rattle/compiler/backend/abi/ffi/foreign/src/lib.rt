@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The functions that call foreign code or that it calls: which values can cross, and how each links.
 //!
@@ -24,7 +25,7 @@ ghost { from RattleLemmas.Tests use IsTrue };
 ghost { from RattleLemmas.Text use codes };
 
 use base::Name;
-pub use crossing::{Crossing, Role};
+pub use crossing::{Abi, Crossing, Role};
 use limits::Limit;
 pub use shims::{are_shims, write_shims};
 use types::{Implementation, Item, ItemKind, Items};

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The bounds that a module's settings let it leave unwritten.
 
@@ -330,7 +331,12 @@ impl Scope<'_> {
             return;
         };
 
-        let pointers = pointers_in(types, ty, self.items().lang(LangItem::ExternFn));
+        let pointers = pointers_in(
+            types,
+            ty,
+            self.items().lang(LangItem::ExternFn),
+            self.items().lang(LangItem::Win64Fn),
+        );
         if pointers.is_empty() {
             return;
         }
@@ -510,14 +516,19 @@ fn binds_for(types: &Inference, subject: Ty, count: u32) -> u32
     }
 }
 
-fn pointers_in(types: &Inference, ty: Ty, extern_fn: Option<ItemId>) -> SmallVec<Ty>
+fn pointers_in(
+    types: &Inference,
+    ty: Ty,
+    extern_fn: Option<ItemId>,
+    win64_fn: Option<ItemId>,
+) -> SmallVec<Ty>
     requires { Has types.now.table ty }
     ensures { HasAll types.now.table result }
 {
     let (mut walk, mut pointers) = (Preorder::new(ty), SmallVec::new());
     while let Some(part) = walk.next() {
         let head = types.head(part);
-        if matches!(head, Head::Named(id) if extern_fn == Some(id)) {
+        if matches!(head, Head::Named(id) if extern_fn == Some(id) || win64_fn == Some(id)) {
             continue;
         }
         if matches!(head, Head::Function { .. }) {
