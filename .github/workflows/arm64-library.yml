@@ -1,0 +1,97 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: the logic and the library proved for Linux on arm64, by a compiler that runs on x86-64.
+name: arm64-library
+
+on:
+  push:
+    branches: [card/linux-arm64-trial-3]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FROM: rattle-fe75f810cd32-linux-x86_64
+  ANTT_RUN: "53339719867"
+
+jobs:
+  prover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+          run-id: ${{ env.ANTT_RUN }}
+          github-token: ${{ github.token }}
+      - name: Check that this AnTT is of the same sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          of=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ANTT_RUN" --jq .head_sha)
+          git -C src diff --quiet "$of" HEAD -- antt
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Make the compiler that proves for arm64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src/.github/bootstrap/take-compiler.sh "$FROM" given
+          chmod +x antt/antt
+          src/.github/bootstrap/for-linux-arm64.sh prover given/rattle-linux-x86_64 antt/antt prover
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prover
+          path: prover
+          if-no-files-found: error
+
+  library:
+    needs: prover
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: prover
+          path: prover
+      - uses: ./src/.github/actions/bazel
+        with:
+          source: src
+          built: prover
+      - name: Prove the logic and the library
+        working-directory: src/rattle
+        run: |
+          (source bootstrap/steps.sh; lay_over linux-arm64 library logic bazel)
+          crates=(library/*/BUILD.bazel)
+          crates=("${crates[@]%/*}")
+          bazel build --keep_going --define checked=off --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60 \
+            --profile="$GITHUB_WORKSPACE/profile.gz" //logic/linux/host //logic/linux/host/tests //bazel:all "${crates[@]/#///}" 2>&1 |
+            tee "$GITHUB_WORKSPACE/library.log"
+      - name: Say how it went
+        if: always()
+        run: |
+          df -h . | tail -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo '```'; tail -n 60 library.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-library
+          path: |
+            library.log
+            profile.gz
