@@ -51,10 +51,11 @@ grep -q 'There are no relocations' "$out/relocations.txt"
 chmod +x "$out/joined"
 readelf -hlW "$out/joined" > "$out/joined.txt"
 
-# Each start has another address.
 for count in 1 2 3; do
   rm -rf "$out/cache"
   timeout 300 "$out/joined" "$out/cache" | tee "$out/said.txt"
+  grep '^address ' "$out/said.txt" >> "$out/addresses.txt"
   [ "$(tail -n 1 "$out/said.txt")" = PASSED ]
 done
+[ "$(sort -u "$out/addresses.txt" | wc -l)" = 3 ] || { echo "error: the starts had the same address" >&2; exit 1; }
 ls -l "$image" "$out/joined"

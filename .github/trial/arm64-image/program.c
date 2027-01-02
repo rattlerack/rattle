@@ -37,6 +37,14 @@ static void require(int holds, const char *what) {
   CALL(void (*)(int), exit_)(1);
 }
 
+// Linux picks another address for each start.
+static void say_address(void) {
+  static char text[] = "address 0000000000000000";
+  word address = (word)__ehdr_start;
+  for (int i = 0; i < 16; i++) text[23 - i] = "0123456789abcdef"[address >> 4 * i & 15];
+  say(text);
+}
+
 static unsigned key;
 static volatile word ended;
 static char cache[4096];
@@ -108,6 +116,7 @@ static void *other_thread(void *argument) {
 // The image's `main` jumps here, with its arguments.
 __attribute__((visibility("hidden"))) void start(int count, char **arguments, char **environment) {
   require(count == 2 && arguments[2] == 0 && environment == arguments + 3, "the arguments are those of main");
+  say_address();
   for (word i = 0; i <= length(arguments[1]) && i < sizeof cache - 1; i++) cache[i] = arguments[1][i];
   require(CALL(int (*)(void (*)(void)), atexit_)(at_exit) == 0, "a function is registered for the exit");
   require(CALL(int (*)(unsigned *, void (*)(void *)), key_create_)(&key, at_end_of_thread) == 0, "a key is made");

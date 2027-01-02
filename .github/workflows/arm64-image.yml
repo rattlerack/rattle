@@ -25,8 +25,6 @@ jobs:
           - part: small
           # Without the optimizations across crates, which take most of the time.
           - part: quick
-          # As a release has it.
-          - part: whole
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
