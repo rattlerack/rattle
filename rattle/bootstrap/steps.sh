@@ -17,7 +17,7 @@ if [ "$(uname)" = Darwin ]; then
   export MACOSX_DEPLOYMENT_TARGET=14.4 ZERO_AR_DATE=1
   unset RUSTC_WRAPPER CARGO_TARGET_DIR
 else
-  rust_target=x86_64-unknown-linux-musl
+  rust_target=$(uname -m)-unknown-linux-musl
   export RUSTC_WRAPPER=$PWD/bootstrap/for-musl.sh CARGO_TARGET_DIR=$PWD/build/cargo
 fi
 # These would choose another antt or optimizer, or other limits than the compiler's.
