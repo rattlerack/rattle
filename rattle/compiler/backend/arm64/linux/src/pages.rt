@@ -11,14 +11,14 @@ ghost { from Rattle.object.types use Aarch64 };
 
 use crate::kernel::{self, SYS_MADVISE, SYS_MMAP, SYS_MREMAP, SYS_MUNMAP};
 use crate::thread::make_room;
-use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs, Ret, ShiftImm, Store};
-use assembler::Register::{R8, R9, R10, Rax, Rdi, Rdx, Rsi, Rsp};
-use assembler::RelativeOp::JumpIf;
+use assembler::Instruction::{Alu, Cmov, Imul, Lea, Mov, MovAbs, Ret, ShiftImm, Store};
+use assembler::Register::{R8, R9, R10, R13, Rax, Rcx, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::{Jump, JumpIf};
 use assembler::Source::{Imm, Mem, Reg};
 use assembler::{AluOp, Assembler, Condition, ShiftOp, Width};
-use object::{Code, Processor};
+use object::{Code, Processor, Runtime, Symbol};
 use runtime::pages::{ADDRESS_SPACE_BYTES, at_least_one_byte};
-use runtime::{at, linux};
+use runtime::{at, linux, thread as shared};
 
 /// The most that Linux has on arm64, which the logic takes a page to have.
 const PAGE_BYTES: i32 = 0x1_0000;
@@ -49,6 +49,33 @@ const FEWEST_DISCARDED_BYTES: i32 = 0x4_0000;
 
 const NO_FILE: i32 = -1;
 
+const ENOMEM: i32 = 12;
+
+/// The kind of the pair that points to 16 random bytes.
+const AT_RANDOM: i32 = 25;
+
+// Two words of the settings that only x86-64's start has another use for.
+
+/// Where the last mapping was asked for, below which the next one goes.
+const LOWEST_MAPPING: i32 = 32;
+
+const SEED: i32 = 40;
+
+/// Mappings start at a random place from 2^45 to 2^46.
+const PLACE_BITS: u8 = 45;
+
+/// Well above the program itself, which is linked at 2^32.
+const LOWEST_HINT: u64 = 1 << 40;
+
+/// Any place has room for this much below it, above [`LOWEST_HINT`].
+const LARGEST_MAPPING: u64 = 1 << 44;
+
+/// A random place is hardly ever taken, so a few tries are as good as many.
+const TRIES: i32 = 8;
+
+/// Knuth's, for numbers modulo 2^64.
+const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
+
 /// `fn(size: u64) -> *mut u8`, which is null if Linux refuses. A size of one huge page asks for that. Other multiples of a
 /// quarter of one take what Linux gives, and the rest decline.
 pub fn map(reserve: i32) -> Code {
@@ -58,7 +85,7 @@ pub fn map(reserve: i32) -> Code {
 
     asm.emit(Mov(Rsi, Reg(Rdi)));
     at_least_one_byte(&mut asm);
-    asm.emit(MovAbs(Rax, ADDRESS_SPACE_BYTES));
+    asm.emit(MovAbs(Rax, LARGEST_MAPPING));
     asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rax)));
     asm.jump(JumpIf(Condition::Above), to_failed);
     round_up(&mut asm);
@@ -87,12 +114,12 @@ fn round_up(asm: &mut Assembler)
 /// Asks for `rsi` bytes of zeros at a multiple of 64 KiB, which they are a multiple of too. It keeps `rsi`, and overwrites
 /// `rdi`, `rdx`, `r8`, `r9` and `r10`.
 ///
-/// Linux puts each mapping below the last one, so most come aligned at once. Otherwise this gives that back, asks for 64 KiB
-/// more, and gives back what lies around the aligned part.
+/// Most come aligned at once, where they were asked for. Otherwise this gives that back, asks for 64 KiB more, and gives back
+/// what lies around the aligned part.
 fn map_aligned(asm: &mut Assembler)
     requires { asm.old.processor ≡ Aarch64 }
     ensures same { asm.new.processor ≡ Aarch64 }
-    ensures settles { SettlesWithin asm.old asm.new 2048 }
+    ensures settles { SettlesWithin asm.old asm.new 4096 }
 {
     let done = asm.new_label();
     let to_done = done.label();
@@ -199,12 +226,18 @@ pub fn remap() -> Code {
     asm.jump(JumpIf(Condition::Equal), to_failed);
     asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rdx)));
     asm.jump(JumpIf(Condition::Above), to_failed);
-    asm.emit(MovAbs(Rax, ADDRESS_SPACE_BYTES));
+    asm.emit(MovAbs(Rax, LARGEST_MAPPING));
     asm.emit(Alu(AluOp::Cmp, Rdx, Reg(Rax)));
     asm.jump(JumpIf(Condition::Above), to_failed);
     round_up(&mut asm);
     asm.emit(Alu(AluOp::Add, Rdx, Imm(PAGE_BYTES - 1)));
     asm.emit(Alu(AluOp::And, Rdx, Imm(-PAGE_BYTES)));
+
+    // It may grow in place only as far as the proofs allow.
+    asm.emit(MovAbs(Rax, ADDRESS_SPACE_BYTES));
+    asm.emit(Alu(AluOp::Sub, Rax, Reg(Rdx)));
+    asm.emit(Alu(AluOp::Cmp, Rdi, Reg(Rax)));
+    asm.jump(JumpIf(Condition::Above), to_moves);
 
     asm.emit(Mov(R10, Imm(0)));
     kernel::call(&mut asm, SYS_MREMAP);
@@ -233,25 +266,126 @@ pub fn remap() -> Code {
     asm.finish_short()
 }
 
-/// Asks for `rsi` bytes of zeros, anywhere. They start at a page of the kernel's.
+/// Asks for `rsi` bytes of zeros below [`ADDRESS_SPACE_BYTES`], from a page of 64 KiB on where the kernel allows. It leaves
+/// their address in `rax`, or an error. It keeps `rsi` and `rbx`, `rbp` and `r12` to `r15`.
+///
+/// The proofs about a function's code take all of its memory to lie below 2^47, and Linux on arm64 would put a mapping
+/// near 2^48. So this names the place, just below the last one, which the heap counts on to align a mapping cheaply. That is
+/// only a hint. If Linux goes elsewhere, and above the bound, this gives the mapping back and tries from another random
+/// place, and after a few of those it is an error. Threads may race for the two words that this keeps, which only changes
+/// the hint.
 fn call_mmap(asm: &mut Assembler, flags: i32)
     requires { asm.old.processor ≡ Aarch64 }
     ensures same { asm.new.processor ≡ Aarch64 }
-    ensures settles { SettlesWithin asm.old asm.new 128 }
+    ensures settles { SettlesWithin asm.old asm.new 1024 }
 {
-    asm.emit(Mov(Rdi, Imm(0)));
+    let refused = asm.new_label();
+    let to_refused = refused.label();
+    let elsewhere = asm.new_label();
+    let to_elsewhere = elsewhere.label();
+    let done = asm.new_label();
+    let to_done = done.label();
+
+    asm.emit(MovAbs(Rax, LARGEST_MAPPING));
+    asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rax)));
+    asm.jump(JumpIf(Condition::Above), to_refused);
+    // `r9` counts the tries that are left. The kernel takes it for an offset, which has no meaning without a file.
+    asm.emit(Mov(R9, Imm(TRIES * PAGE_BYTES)));
+
+    let again = asm.label_here();
+    shared::load_settings(asm, R10);
+    asm.emit(Mov(Rdi, Mem(at(R10, LOWEST_MAPPING))));
+    asm.emit(Alu(AluOp::Sub, Rdi, Reg(Rsi)));
+    asm.emit(Alu(AluOp::And, Rdi, Imm(-PAGE_BYTES)));
+    asm.emit(MovAbs(Rax, LOWEST_HINT));
+    asm.emit(Alu(AluOp::Cmp, Rdi, Reg(Rax)));
+    asm.jump(JumpIf(Condition::Less), to_elsewhere);
+
     asm.emit(Mov(Rdx, Imm(PROT_READ_WRITE)));
     asm.emit(Mov(R10, Imm(flags)));
     asm.emit(Mov(R8, Imm(NO_FILE)));
-    asm.emit(Mov(R9, Imm(0)));
     kernel::call(asm, SYS_MMAP);
+    asm.emit(Alu(AluOp::Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::Less), to_done);
+
+    asm.emit(MovAbs(Rcx, ADDRESS_SPACE_BYTES));
+    asm.emit(Alu(AluOp::Sub, Rcx, Reg(Rsi)));
+    asm.emit(Alu(AluOp::Cmp, Rax, Reg(Rcx)));
+    shared::load_settings(asm, R10);
+    asm.emit(Store(Width::Bits64, at(R10, LOWEST_MAPPING), Rdi));
+    asm.jump(JumpIf(Condition::BelowOrEqual), to_done);
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    kernel::call(asm, SYS_MUNMAP);
+
+    asm.bind(elsewhere);
+    pick_place(asm);
+    asm.emit(Alu(AluOp::Sub, R9, Imm(PAGE_BYTES)));
+    asm.jump(JumpIf(Condition::NotEqual), again);
+
+    asm.bind(refused);
+    asm.emit(Mov(Rax, Imm(-ENOMEM)));
+    asm.bind(done);
+}
+
+/// Picks another random place for the mappings to go down from. It overwrites `rax`, `rcx` and `r10`.
+fn pick_place(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 256 }
+{
+    shared::load_settings(asm, R10);
+    asm.emit(Mov(Rax, Mem(at(R10, SEED))));
+    asm.emit(MovAbs(Rcx, MULTIPLIER));
+    asm.emit(Imul(Rax, Reg(Rcx)));
+    asm.emit(Alu(AluOp::Add, Rax, Imm(1)));
+    asm.emit(Store(Width::Bits64, at(R10, SEED), Rax));
+    asm.emit(ShiftImm(ShiftOp::Shr, Rax, 64 - PLACE_BITS));
+    asm.emit(MovAbs(Rcx, 1 << PLACE_BITS));
+    asm.emit(Alu(AluOp::Add, Rax, Reg(Rcx)));
+    asm.emit(Alu(AluOp::And, Rax, Imm(-PAGE_BYTES)));
+    asm.emit(Store(Width::Bits64, at(R10, LOWEST_MAPPING), Rax));
+}
+
+/// Takes the random bytes that Linux gives each process, before the first mapping. `r13` has the list of the environment's
+/// variables, after which Linux puts its own list: pairs of a kind and a value, until a kind of 0.
+pub fn start_random(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 512 }
+{
+    let found = asm.new_label();
+    let to_found = found.label();
+
+    asm.emit(Mov(Rdi, Reg(R13)));
+    let variable = asm.label_here();
+    asm.emit(Mov(Rax, Mem(at(Rdi, 0))));
+    asm.emit(Alu(AluOp::Add, Rdi, Imm(8)));
+    asm.emit(Alu(AluOp::Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::NotEqual), variable);
+
+    let pair = asm.label_here();
+    asm.emit(Mov(Rax, Mem(at(Rdi, 0))));
+    asm.emit(Mov(Rcx, Mem(at(Rdi, 8))));
+    asm.emit(Alu(AluOp::Add, Rdi, Imm(16)));
+    asm.emit(Alu(AluOp::Cmp, Rax, Imm(AT_RANDOM)));
+    asm.jump(JumpIf(Condition::Equal), to_found);
+    asm.emit(Alu(AluOp::Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::NotEqual), pair);
+    // Every kernel for arm64 has them.
+    asm.refer(Jump, Symbol::Runtime(Runtime::Overflow));
+
+    asm.bind(found);
+    asm.emit(Mov(Rcx, Mem(at(Rcx, 0))));
+    shared::load_settings(asm, R10);
+    asm.emit(Store(Width::Bits64, at(R10, SEED), Rcx));
+    pick_place(asm);
 }
 
 /// The same with no huge pages, or a stack's first byte could take 2 MiB.
 pub fn map_stack(asm: &mut Assembler)
     requires { asm.old.processor ≡ Aarch64 }
     ensures same { asm.new.processor ≡ Aarch64 }
-    ensures settles { SettlesWithin asm.old asm.new 128 }
+    ensures settles { SettlesWithin asm.old asm.new 1024 }
 {
     call_mmap(asm, MAP_PRIVATE_ANONYMOUS + MAP_STACK);
 }

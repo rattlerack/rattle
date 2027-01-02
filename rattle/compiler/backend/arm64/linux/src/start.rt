@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
 //! The process's first instructions. The kernel starts them with the arguments at SP. The program's stack is a mapping of
-//! `RLIMIT_STACK` bytes, as on macOS, and SP stays where the kernel put it.
+//! `RLIMIT_STACK` bytes, as on macOS, and SP stays where the kernel put it. The strings of the arguments and the
+//! environment are copied, since the kernel's stack lies above 2^47, where the proofs allow a program no memory.
 
 ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
 ghost { from Rattle.object.types use Aarch64 };
@@ -18,7 +19,7 @@ use assembler::RelativeOp::{Call, Jump, JumpIf, LoadAddress};
 use assembler::Source::{Imm, Reg};
 use assembler::{Assembler, Condition, Label};
 use object::{Code, Processor, Runtime, Symbol};
-use runtime::{Fills, MAX_STACK_BYTES, at, find_top, inputs, thread as shared};
+use runtime::{Fills, MAX_STACK_BYTES, at, inputs, thread as shared};
 
 const RLIMIT_STACK: i32 = 3;
 
@@ -29,9 +30,22 @@ pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills)
     requires { AreFew fills.now.ids fills.now.holes }
 {
     let mut asm = Assembler::for_processor(Processor::Aarch64);
-    raw(&mut asm, &[0x9100_03E3]); // mov x3, sp
-    // Of what this finds, only the strings' bounds are used. The top of the kernel's stack is of no interest here.
-    find_top(&mut asm);
+
+    // `rbx` gets the first stack pointer, where the number of arguments is, and `r13` the list of variables. That one is
+    // past the arguments' addresses and a null.
+    raw(
+        &mut asm,
+        &[
+            0x9100_03E3, // mov x3, sp
+            0xF940_006D, // ldr x13, [x3]
+            0x8B0D_0C6D, // add x13, x3, x13, lsl #3
+            0x9100_41AD, // add x13, x13, #16
+        ],
+    );
+    pages::start_random(&mut asm);
+    inputs::measure_strings(&mut asm);
+    pages::map_stack(&mut asm);
+    inputs::copy_measured_strings(&mut asm);
     inputs::record_bounds(&mut asm);
     run_program(&mut asm, main, stack, tables, reserve, fills);
     asm.finish().ok()
