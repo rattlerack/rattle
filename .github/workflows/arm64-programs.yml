@@ -1,0 +1,87 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: the test programs on Linux on arm64, compared with the same ones on x86-64.
+name: arm64-programs
+
+on:
+  push:
+    branches: [card/linux-arm64-trial-4]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FROM: rattle-fe75f810cd32-linux-x86_64
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Build the programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src/.github/bootstrap/take-compiler.sh "$FROM" given
+          gh release download "$FROM" -R "$GITHUB_REPOSITORY" -D given -p antt-linux-x86_64
+          (cd given && grep -E '  antt-linux-x86_64$' SHA256SUMS | sha256sum --strict --check)
+          export RUSTUP_TOOLCHAIN=nightly-2026-08-15
+          qrust toolchain install nightly-2026-08-15 --profile minimal --target aarch64-unknown-linux-musl
+          src/.github/trial/arm64-programs/build.sh given/rattle-linux-x86_64 given/antt-linux-x86_64 built
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: built
+          if-no-files-found: error
+  run:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: built
+      - run: src/.github/trial/arm64-programs/compare.sh built/aarch64-linux built/said here | tee compare.log
+      - name: The library's own calls
+        if: always()
+        run: |
+          chmod +x built/own/*
+          src/rattle/tests/linux-arm64/files/run.sh built/own/files
+      - name: A program that is joined to C
+        if: always()
+        run: |
+          status=0
+          built/own/joined > joined.out || status=$?
+          cat joined.out
+          [ $status = 7 ] && [ "$(cat joined.out)" = 'C says 42' ]
+          status=0; timeout 60 built/own/joined > /dev/full || status=$?
+          echo "to a full device: $status"
+      - name: Force memory above the proofs' bound
+        if: always()
+        run: |
+          gcc -O -Wall -Werror -o above src/rattle/tests/linux-arm64/places/above.c
+          chmod +x built/aarch64-linux/places
+          src/rattle/tests/linux-arm64/places/run.sh built/aarch64-linux/places above
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: said
+          path: |
+            here
+            compare.log

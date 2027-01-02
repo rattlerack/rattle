@@ -1,0 +1,11 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Prints where Linux put this program.
+fn main() -> u8 {
+    let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else {
+        return 1;
+    };
+    print!("{maps}");
+    0
+}
