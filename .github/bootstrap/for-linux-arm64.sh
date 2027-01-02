@@ -47,6 +47,7 @@ case $part in
     (
       cd "$place-optimizer"
       write_arm64
+      export TARGET=x86_64-linux
       mkdir -p build/here
       optimize_program "$rattle" build/here $optimizer -O3
       link "$rattle" build/here macos_optimizer
