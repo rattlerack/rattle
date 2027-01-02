@@ -2206,6 +2206,51 @@ h = refl
 from L.O use N, z
 pub k : N
 k = z
+### glob-covered-by-a-later-name-is-not-lent no further down
+== A
+from L.O use N, z, Box
+mod K
+from K use *
+record Z : Type 0 where
+  b : Box N
+  open b use *
+  p : Id N it z
+pub it : N
+it = z
+== A.K
+from L.O use N, z
+pub it : N
+it = z
+### glob-covered-by-a-later-name-and-the-field-is-listed ok
+== A
+from L.O use N, z, Box
+mod K
+from K use *
+record Z : Type 0 where
+  b : Box N
+  open b use it
+  p : Id N it z
+pub it : N
+it = z
+== A.K
+from L.O use N, z
+pub it : N
+it = z
+### a-field-is-still-lent-beside-a-glob-of-other-names ok
+== A
+from L.O use N, z, s, Box
+mod K
+from K use *
+record Z : Type 0 where
+  b : Box N
+  open b use *
+  p : Id N it z
+pub other : N
+other = k
+== A.K
+from L.O use N, z
+pub k : N
+k = z
 ### line-below no not in scope
 == A
 from L.O use N, z

@@ -899,6 +899,8 @@ pub struct Scoper<'a, 't> {
     names_of_refused_leaves: Vec<GlobalId>,
     /// those that have been read, each with what it brought ([`Self::globs_read`])
     globs_read: Vec<GlobRead>,
+    /// the names that a glob would have brought and did not, because the file declares them ([`Self::read_a_glob`])
+    declared_over_a_glob: crate::hash::TextSet<String>,
     /// what the paths of the text that were read so far met covered in other modules' tables ([`Covered::through`])
     covered_on_the_way: std::cell::RefCell<Vec<Covered>>,
     /// the same of the dotted name that the walk has just read, whose place its reader is still to say ([`Self::module_path_read`])
@@ -1417,6 +1419,7 @@ impl<'a, 't> Scoper<'a, 't> {
             refused_leaves: Vec::new(),
             names_of_refused_leaves: Vec::new(),
             globs_read: Vec::new(),
+            declared_over_a_glob: Default::default(),
             covered_on_the_way: Default::default(),
             covered_by_the_walk: Default::default(),
             stopped_at_one_of_two: Default::default(),
