@@ -17,12 +17,51 @@ defaults:
     shell: bash
 
 env:
-  # The compiler that proves for arm64, and AnTT for arm64. Both were made from these sources.
-  PROVER_RUN: "53346247595"
-  ANTT_RUN: "53347790508"
+  FROM: rattle-fe75f810cd32-linux-x86_64
+  # AnTT for x86-64 and for arm64, each of the same sources.
+  ANTT_RUN: "53339719867"
+  ARM_ANTT_RUN: "53347790508"
 
 jobs:
+  prover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+          run-id: ${{ env.ANTT_RUN }}
+          github-token: ${{ github.token }}
+      - name: Check that this AnTT is of the same sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          of=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ANTT_RUN" --jq .head_sha)
+          git -C src diff --quiet "$of" HEAD -- antt
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Make the compiler that proves for arm64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src/.github/bootstrap/take-compiler.sh "$FROM" given
+          chmod +x antt/antt
+          src/.github/bootstrap/for-linux-arm64.sh prover given/rattle-linux-x86_64 antt/antt prover
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prover
+          path: prover
+          if-no-files-found: error
+
   start:
+    needs: prover
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -34,14 +73,10 @@ jobs:
         with:
           name: prover
           path: given
-          run-id: ${{ env.PROVER_RUN }}
-          github-token: ${{ github.token }}
       - name: Make what the build on arm64 starts from
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          of=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PROVER_RUN" --jq .head_sha)
-          git -C src diff --quiet "$of" HEAD -- antt
           chmod +x given/*
           src/.github/bootstrap/for-linux-arm64.sh compiler given/rattle given/antt start
           du -sh start
@@ -72,7 +107,7 @@ jobs:
         with:
           name: antt-linux-arm64
           path: start
-          run-id: ${{ env.ANTT_RUN }}
+          run-id: ${{ env.ARM_ANTT_RUN }}
           github-token: ${{ github.token }}
       - name: Build the compiler by itself
         run: |
