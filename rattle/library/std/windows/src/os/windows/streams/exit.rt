@@ -1,0 +1,33 @@
+// Copyright 2026 Open Rattle contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! `exit_group` with `ExitProcess` (page `win32/api/processthreadsapi/nf-processthreadsapi-exitprocess`).
+//!
+//! `ExitProcess` ends every other thread of the process where it stands (no `DLL_THREAD_DETACH`), then calls every
+//! loaded DLL's `DLL_PROCESS_DETACH`, then ends the process. The page warns: if a killed thread held a lock that a
+//! DLL's detach code needs, the process hangs, and "if you do not know the state of all threads in your process, it is
+//! better to call `TerminateProcess`". Go, Rust and Odin all use `ExitProcess` anyway for a normal exit, so this does.
+//! A Rattle program loads no DLL of its own that locks anything, which is why the risk is small. It is not zero.
+//!
+//! Who flushes: `std::process::exit` and the end of `main` empty standard output's buffer (`stop_buffering`) before
+//! they call `exit_group`. This function flushes nothing and writes nothing.
+//!
+//! The code. Windows keeps 32 bits of it, Linux's `exit_group` 8. `std::process::exit` gives all 32 to `end`, as Rust
+//! does (-1 is 0xFFFFFFFF). What `main` returns is an `ExitCode`, which has 8 bits, and goes through `exit_group`. That
+//! code is zero-extended, so 255 is never read as -1.
+
+use crate::os::windows::kernel32::ExitProcess;
+
+/// `exit_group(status)`. Does not return.
+#[partial]
+#[unconfined]
+pub unsafe fn exit_group(status: u8) -> isize {
+    end(status as u32)
+}
+
+/// Ends the process with that code. Does not return.
+#[partial]
+#[unconfined]
+pub fn end(code: u32) -> ! {
+    ExitProcess(code)
+}

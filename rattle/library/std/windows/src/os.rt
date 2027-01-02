@@ -1,0 +1,14 @@
+// Copyright 2026 Open Rattle contributors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
+
+//! What is particular to an operating system.
+//!
+//! Windows has no Linux, but `linux` keeps its calls' names and contracts here, and `windows` has what they do
+//! (`windows/calls.pl`). So the rest of `std` is written once.
+
+pub mod fd;
+pub mod linux;
+pub mod raw;
+pub mod unix;
+pub mod windows;
