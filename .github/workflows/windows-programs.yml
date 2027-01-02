@@ -1,0 +1,53 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: whether programs that these sources make for Windows run there.
+name: windows-programs
+
+on:
+  push:
+    branches: [card/windows-try]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Take the published compiler
+        env:
+          RELEASE: https://github.com/rattlerack/rattle/releases/download/rattle-fe75f810cd32-linux-x86_64
+        run: |
+          mkdir given && cd given
+          curl -fsSL --retry 3 -O "$RELEASE/rattle-linux-x86_64" -O "$RELEASE/antt-linux-x86_64" -O "$RELEASE/SHA256SUMS"
+          sha256sum --check --ignore-missing SHA256SUMS
+          chmod +x rattle-linux-x86_64 antt-linux-x86_64
+      - name: Make the programs
+        run: time bash .github/trial/windows/programs.sh given/rattle-linux-x86_64 given/antt-linux-x86_64 out
+      - run: cp .github/trial/windows/run.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: out
+          retention-days: 7
+          if-no-files-found: error
+
+  run:
+    needs: make
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: programs
+      - run: python programs/run.py programs
