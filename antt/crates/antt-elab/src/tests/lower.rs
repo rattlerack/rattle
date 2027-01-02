@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The clause compiler end to end (spec §6 through the kernel's front door): functions written
 //! by clauses elaborate to eliminators, are admitted by the kernel, and compute.
@@ -1005,8 +1006,7 @@ fn the_cores_rules_catch_no_unwind() {
                 .is_ok_and(|it| it.contains("catch(") || it.contains("catch_unwind("))
             {
                 out.push(
-                    path.display()
-                        .to_string()
+                    crate::tests::slashed(&path.display().to_string())
                         .rsplit_once("src/")
                         .expect("under src")
                         .1

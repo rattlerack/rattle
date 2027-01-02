@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! `antt fmt` breaks a long line at its loosest operator, and reads the fixities off the modules that the file's `use` lines name.
 
@@ -366,9 +367,11 @@ fn a_file_of_another_edition_is_refused_though_it_needs_no_module() {
             ("comment/antt-project.json", "// a later form\n{}"),
         ],
     );
+    #[cfg(unix)]
     std::os::unix::fs::symlink("../l/Use.antt", dir.join("m/Link.antt")).expect("a link");
     for (file, why) in [
         ("l/Use.antt", "edition \"2\""),
+        #[cfg(unix)]
         ("m/Link.antt", "edition \"2\""),
         ("comment/Use.antt", "not valid JSON"),
     ] {

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! `antt report FILE` writes one JSON document (docs/elaborator/s7-report-and-formatter.md
 //! §7.1–§7.2): parseable, one entry per declaration with kind, signature, status, located errors,
@@ -158,7 +159,10 @@ fn report_goldens() {
         }
         let out = cmd.arg(rel).output().expect("antt runs");
         let got: serde_json::Value = match serde_json::from_slice(&out.stdout) {
-            Ok(v) => antt_elab::report::keys_sorted(normalized(v)),
+            Ok(mut v) => {
+                common::slashed_files(&mut v);
+                antt_elab::report::keys_sorted(normalized(v))
+            }
             Err(e) => {
                 failures.push(format!(
                     "{}: stdout is not JSON ({e}); stderr: {}",
@@ -1558,7 +1562,9 @@ fn a_report_carries_an_imported_modules_diagnostics() {
     };
     let in_file = |span: &serde_json::Value, tail: &str| {
         assert!(
-            span["file"].as_str().is_some_and(|f| f.ends_with(tail)),
+            span["file"]
+                .as_str()
+                .is_some_and(|f| common::unix_path(f).ends_with(tail)),
             "{span}"
         );
     };

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Conversion. It is typed, but a type is made only where η asks for it or a variable is bound.
 //!
@@ -1996,6 +1997,7 @@ mod tests {
 
     #[test]
     #[cfg(all(target_pointer_width = "64", not(antt_plain_way)))]
+    #[cfg_attr(windows, ignore = "no heap passes 32 GiB there, and this takes 75")]
     fn objects_past_32_bits_are_told_from_those_below() {
         let (g, memory) = (Globals::new(1 << 16), Memory::new(1 << 33).expect("room"));
         let mut m = Machine::new(&g, &memory);

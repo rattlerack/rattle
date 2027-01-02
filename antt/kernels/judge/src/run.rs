@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The machine that runs lowered code (code.rs) to a head form.
 //!
@@ -53,7 +54,7 @@ const APPLIED: usize = 3;
 const CHOSEN: usize = 4;
 
 /// Where to go on, and in which frame.
-type Out<'h> = (usize, &'h Window);
+type Out<'h> = (usize, Window<'h>);
 
 /// An instruction's place and first word.
 #[derive(Clone, Copy)]
@@ -84,7 +85,7 @@ impl At {
 
 /// The k-th of the operands, which stand two a word.
 #[inline(always)]
-fn half(xs: &Window, k: u16) -> u32 {
+fn half(xs: Window, k: u16) -> u32 {
     (xs[usize::from(k / 2)].get() >> (k % 2 * 32)) as u32
 }
 
@@ -327,7 +328,7 @@ impl<'h> Machine<'h> {
                         let f = self.call(d, lv, args.to(row.needs()));
                         self.update(v);
                         let len = self.lay_parts(v, self.r.floor + RECORD) - row.needs();
-                        let all = &self.memory().all()[self.r.floor + RECORD..];
+                        let all = self.frames(self.r.floor + RECORD);
                         (1..len).for_each(|k| all[k].set(all[k + row.needs()].get()));
                         all[0].set(f.0);
                         return self.fixed(APPLIED, Val::nat(len as u64).0);
@@ -454,9 +455,9 @@ impl<'h> Machine<'h> {
     #[inline(never)]
     fn applied_other(&mut self, f: Val, len: usize) -> Out<'h> {
         let above = self.r.floor + RECORD;
-        let all = &self.memory().all()[above..];
         let (header, lv) = (self.header(f), Lenv::of(self.part(f, 0)));
         self.frame_room(above + len);
+        let all = self.frames(above);
         self.sp = above + len;
         // the places from `from` on, moved to begin at `to`
         let shift = |from: usize, to: usize| {
@@ -526,7 +527,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn operand(&self, fp: &'h Window, x: u32) -> Val {
+    fn operand(&self, fp: Window<'h>, x: u32) -> Val {
         let slot = fp[usize::from((x >> 2) as u16 % MOST_SLOTS as u16)].get();
         if x & 3 == 1 {
             Val(slot)
@@ -539,7 +540,7 @@ impl<'h> Machine<'h> {
 
     /// The operands from word `at` on go to the places from so far past `to` on; the first of these.
     #[inline(always)]
-    fn lay_out(&self, pc: At, fp: &'h Window, at: u16, past: usize) -> usize {
+    fn lay_out(&self, pc: At, fp: Window<'h>, at: u16, past: usize) -> usize {
         let first = self
             .memory()
             .place(fp)
@@ -559,7 +560,7 @@ impl<'h> Machine<'h> {
 
     /// A call whose operands begin at word `at`.
     #[inline(always)]
-    fn called(&mut self, (pc, at): (At, u16), fp: &'h Window, target: u64) -> Out<'h> {
+    fn called(&mut self, (pc, at): (At, u16), fp: Window<'h>, target: u64) -> Out<'h> {
         let (mem, n, above) = (
             self.memory(),
             pc.a() as u16,
@@ -593,7 +594,7 @@ impl<'h> Machine<'h> {
 
     /// An instruction that leaves the frame where it is.
     #[inline(never)]
-    fn seldom(&mut self, pc: At, fp: &'h Window) -> usize {
+    fn seldom(&mut self, pc: At, fp: Window<'h>) -> usize {
         let text = self.text;
         let (mem, w, n) = (self.memory(), |k| text.at(pc.on(k)).get(), pc.a() as usize);
         let (at, to) = (pc.0, mem.place(fp) + usize::from(pc.to()));
@@ -773,13 +774,13 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn put(&mut self, v: Val, pc: At, size: u16, fp: &'h Window) -> Out<'h> {
+    fn put(&mut self, v: Val, pc: At, size: u16, fp: Window<'h>) -> Out<'h> {
         fp[usize::from(pc.to())].set(v.0);
         (pc.on(size), fp)
     }
 
     #[inline(never)]
-    fn other(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn other(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let next = self.seldom(pc, fp);
         (next, fp)
     }
@@ -811,7 +812,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn force_operand(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn force_operand(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let v = self.furthest(self.operand(fp, pc.a()));
         if v.waits() {
             return self.compute_here(pc, fp, v);
@@ -823,7 +824,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(never)]
-    fn compute_here(&mut self, pc: At, fp: &'h Window, v: Val) -> Out<'h> {
+    fn compute_here(&mut self, pc: At, fp: Window<'h>, v: Val) -> Out<'h> {
         if !pc.last() {
             let at = self.memory().place(fp);
             self.ret(pc.on(1), at, at.wrapping_add(pc.to().into()), (0, 0));
@@ -832,14 +833,14 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(never)]
-    fn call_body(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn call_body(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let live = self.memory().place(fp).wrapping_add(pc.to().into());
         let target = self.target(self.w(pc, 1) as u32 as usize + 3, 0, live);
         self.called((pc, 2), fp, target)
     }
 
     #[inline(never)]
-    fn recur(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn recur(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let (mem, entry) = (self.memory(), self.w(pc, 1) as u32 as usize);
         let (cons, live) = (
             self.text.at(entry + 2).get(),
@@ -862,7 +863,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(never)]
-    fn enter_function(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn enter_function(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let (n, above) = (pc.a() as u16, self.lay_out(pc, fp, 3, 2 * RECORD));
         if pc.last() {
             self.down(above, n);
@@ -877,7 +878,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn case(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn case(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let (v, suc) = (self.operand(fp, pc.a()), self.zero.0.wrapping_add(1));
         let (c, held) = if v.0 & 31 == Tag::Con as u64 {
             (self.aux(v), v.0)
@@ -899,7 +900,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn jump(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn jump(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         match self.w(pc, 1) {
             ..0x1_0000_0000 => self.other(pc, fp),
             target => (code_of(target), fp),
@@ -907,7 +908,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn numeral(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn numeral(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let v = self.operand(fp, pc.a());
         if v.0 & 1 == 1 || v.0 & 31 == Tag::Lit as u64 {
             return (pc.on(2), fp);
@@ -916,7 +917,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn native(&mut self, op: u8, pc: At, fp: &'h Window) -> Out<'h> {
+    fn native(&mut self, op: u8, pc: At, fp: Window<'h>) -> Out<'h> {
         let word = self.w(pc, 1);
         let [p, q] = [pc.a(), word as u32].map(|x| self.operand(fp, x).0);
         match short_answer(op, p >> 1, q >> 1) {
@@ -926,7 +927,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(always)]
-    fn compare(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn compare(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let [p, q] = [pc.a(), self.w(pc, 1) as u32].map(|x| self.operand(fp, x).0);
         let target = self.w(pc, 5 + u16::from(p >= q) + u16::from(p > q));
         if p & q & 1 == 1 && target >> 32 != 0 {
@@ -936,7 +937,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(never)]
-    fn object(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn object(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let (n, xs) = (pc.a(), self.text.from(pc.on(3)));
         if n >> 14 != 0 {
             return self.other(pc, fp);
@@ -947,7 +948,7 @@ impl<'h> Machine<'h> {
     }
 
     #[inline(never)]
-    fn hyp(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn hyp(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let [on, cases] = [pc.a(), self.w(pc, 1) as u32].map(|x| self.operand(fp, x));
         let v = self.mk_frame(Kind::Elim, (self.w(pc, 1) >> 32) as u32, on, [cases]);
         self.put(v, pc, 2, fp)
@@ -955,7 +956,7 @@ impl<'h> Machine<'h> {
 
     /// If it is where it was last seen.
     #[inline(always)]
-    fn field(&mut self, pc: At, fp: &'h Window) -> Out<'h> {
+    fn field(&mut self, pc: At, fp: Window<'h>) -> Out<'h> {
         let r = self.operand(fp, pc.a());
         let r = if r.waits() { self.cell(r) } else { r };
         let seen = self.w(pc, 2);

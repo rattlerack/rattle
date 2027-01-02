@@ -1,7 +1,10 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A running `antt` has transparent huge pages turned off, however its allocator was built.
+
+#![cfg(target_os = "linux")] // (`/proc`)
 
 mod common;
 

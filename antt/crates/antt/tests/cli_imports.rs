@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The command line over a library (docs/packaging.md §2.2): `antt check` resolves a file's
 //! imports through the project file ABOVE it — found from a relative path and a working directory
@@ -659,7 +660,7 @@ fn a_library_that_cannot_be_checked_at_all_is_exit_2() {
             .args(["check", "."])
             .output()
             .expect("antt runs");
-        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        let said = common::said(&out.stderr);
         (out.status.code(), said)
     };
     let (code, said) = check();
@@ -1015,11 +1016,7 @@ fn a_project_files_key_that_antt_does_not_read_is_ignored_aloud() {
         let stdout: Vec<_> = (stdout.lines().filter(|l| !l.contains("micros")))
             .map(str::to_string)
             .collect();
-        (
-            out.status.code(),
-            stdout,
-            String::from_utf8_lossy(&out.stderr).to_string(),
-        )
+        (out.status.code(), stdout, common::said(&out.stderr))
     };
     let with = r#"{"comment":"x","name":"app","mount":{}}"#;
     let without = r#"{"name":"app"}"#;

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Small enough for Miri (miri.sh), which judges each access; those named `threads` run under many schedules.
 
@@ -115,7 +116,8 @@ fn threads_give_back_beside_readers() {
 fn a_window_reaches_past_the_last_cell() {
     let cells = Cells::new(1 << 10).expect("room");
     let room = cells.room();
-    let (last, all) = (room.from(1023), room.all());
+    let (last, all) = (room.from(1023), room.words(0..1024));
+    assert!(room.ensure(0..1024) && room.ensure(1023..1023 + WINDOW));
     last[0].set(5);
     last[0xffff].set(6);
     room.at(usize::MAX - 1).set(7);
@@ -124,6 +126,28 @@ fn a_window_reaches_past_the_last_cell() {
         [5, 7, 6]
     );
     assert_eq!((room.place(last), all.len()), (1023, 1024));
+}
+
+/// A window is a place, and borrows none of its words: where memory is committed as it is used, most of them are not there.
+#[test]
+fn a_window_borrows_no_words() {
+    assert_eq!(size_of::<Window>(), size_of::<usize>());
+}
+
+#[test]
+#[should_panic]
+fn a_window_reaches_no_further() {
+    let cells = Cells::new(1 << 10).expect("room");
+    cells.room().from(0)[WINDOW].get();
+}
+
+#[test]
+#[should_panic]
+fn what_a_room_has_not_is_not_borrowed() {
+    Cells::new(1 << 10)
+        .expect("room")
+        .room()
+        .words(0..(1 << 10) + 1);
 }
 
 #[test]
@@ -135,7 +159,8 @@ fn a_window_begins_in_its_room() {
 #[test]
 fn what_is_released_is_zero_and_no_more() {
     let cells = Cells::new(4 * page()).expect("room");
-    let all = cells.room().all();
+    let all = cells.room().words(0..cells.room().len());
+    assert!(cells.room().ensure(0..all.len()));
     let marks = || {
         (0..all.len())
             .step_by(61)
@@ -192,4 +217,27 @@ fn words_grow_in_place_under_readers() {
         }
     });
     assert_eq!(words.mask() + 1, 32 * FEW);
+}
+
+/// Where memory is charged when it is committed, cells commit the pages that `ensure` names, and keep what they
+/// hold when more is named; their address space goes back whole, committed in part or not.
+#[cfg(all(windows, not(miri)))]
+#[test]
+fn cells_commit_what_is_named_and_go_back_whole() {
+    let page = page();
+    let cells = Cells::new(1 << 19).expect("room");
+    let room = cells.room();
+    assert_eq!(committed_in(room), 0);
+    assert!(room.ensure(0..10));
+    assert_eq!(committed_in(room), page);
+    room.at(5).set(7);
+    assert!(room.ensure(0..3 * page / 8 + 1));
+    assert_eq!((committed_in(room), room.at(5).get()), (4 * page, 7));
+    assert!(room.ensure(room.len() - 2..room.len()));
+    assert_eq!(committed_in(room), 5 * page);
+    assert!(room.ensure(0..0));
+    assert_eq!(committed_in(room), 5 * page);
+    let at = std::ptr::from_ref(room.at(0));
+    drop(cells);
+    assert!(freed(at));
 }

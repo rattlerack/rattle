@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! The session's entry below the parser (src/session/entry.rs), driven here by antt's own scope
 //! checker one group at a time, so that what it returns can be held against a file check of the
 //! same text.
@@ -5017,10 +5018,13 @@ fn a_run_lists_the_imports_it_took_from_the_cache() {
             .iter()
             .all(|m| !m.group_records.is_empty())
     );
+    // (a program with no build id, as the tests are on Windows, keeps no built-in modules)
+    let derive = crate::tests::has_a_build_id().then_some("Prim.Derive");
+    let imports = ["incr.Base", "incr.Defs", "incr.Mid"];
     for fin in [&warm, &from_records] {
         assert_eq!(
             fin.elaboration_from_cache(),
-            ["Prim.Derive", "incr.Base", "incr.Defs", "incr.Mid"]
+            Vec::from_iter(derive.into_iter().chain(imports))
         );
         assert!(fin.elaboration_from_records().is_empty());
         assert!(

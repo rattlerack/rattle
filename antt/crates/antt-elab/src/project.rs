@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! The project file (docs/packaging.md §2.2, §3.3): what an out-of-Bazel `antt` — the command
 //! line, the language server — reads to learn which LIBRARIES exist and where their sources
 //! are, the moment it has to read a second file. There is no manifest-free mode: a file is checked as the module that the project file found by walking up from it, or else from the
@@ -474,8 +475,14 @@ impl Roots {
         std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
     }
 
-    /// [`Self::real`], once for each folder. One that is no link lies under its own name in the folder above it.
+    /// [`Self::real`], once for each folder. One that is no link lies under its own name in the folder above it, except on
+    /// Windows: there a name can be spelled other than the file system spells it (`RUNNER~1` for `runneradmin`, which is how
+    /// a runner's `TEMP` is written, or another case), and the folder's own real path is the one that the roots have.
     fn real_folder(&mut self, folder: &Path) -> PathBuf {
+        if cfg!(windows) {
+            let known = self.folders.entry(folder.to_path_buf());
+            return known.or_insert_with(|| Self::real(folder)).clone();
+        }
         let (mut top, mut below) = (folder, Vec::new());
         while !self.folders.contains_key(top)
             && let Some(above) = top.parent().filter(|it| !it.as_os_str().is_empty())
@@ -1667,7 +1674,7 @@ mod tests {
         ] {
             std::fs::write(dir.join(folder).join(PROJECT_FILE), text).unwrap();
         }
-        std::os::unix::fs::symlink(dir.join("a/src/D"), dir.join("link")).unwrap();
+        let linked = crate::tests::try_link(dir.join("a/src/D"), dir.join("link"));
         let p = Project::read(&dir.join(PROJECT_FILE)).unwrap();
         let paths: Vec<PathBuf> = [
             "a/src/D/Y.antt",
@@ -1697,11 +1704,68 @@ mod tests {
             of(1, "X"),
             of(0, "D.Z"),
             None,
-            of(0, "D.Y"),
+            // (where no link could be made, `link/Y.antt` is no file)
+            of(0, "D.Y").filter(|_| linked),
             of(0, "X"),
             None,
         ];
         assert_eq!(each, expected);
+    }
+
+    /// A file is named by its library however its folders are spelled: on Windows by the 8.3 short name or the case that a
+    /// path was written with, as with a `TEMP` of `C:\Users\RUNNER~1\...`. The roots are real paths, and so are the folders.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_spelled_in_another_case_holds_the_same_modules() {
+        let name = format!("antt-project-case-{}", std::process::id());
+        let dir = std::env::temp_dir().join(&name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a/src/D")).unwrap();
+        std::fs::write(dir.join("a/src/D/Y.antt"), "").unwrap();
+        std::fs::write(dir.join(PROJECT_FILE), r#"{ "name": "a", "src": "a/src" }"#).unwrap();
+        let p = Project::read(&dir.join(PROJECT_FILE)).unwrap();
+        let shouted = dir
+            .with_file_name(name.to_uppercase())
+            .join("a/src/D/Y.antt");
+        let found = p.module_of(&shouted);
+        let _ = std::fs::remove_dir_all(&dir);
+        let wanted = ModuleRef {
+            library: 0,
+            name: "D.Y".into(),
+        };
+        assert_eq!(found, Some(wanted), "{}", shouted.display());
+    }
+
+    /// The same with a real 8.3 short name, `RUNNER~1` for `runneradmin` in a runner's `TEMP`. Where the volume makes no short names, there is nothing to spell, and the test says so.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_spelled_as_a_short_name_holds_the_same_modules() {
+        use std::os::windows::process::CommandExt;
+        let name = format!("antt-project-short-name-{}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a/src/D")).unwrap();
+        std::fs::write(dir.join("a/src/D/Y.antt"), "").unwrap();
+        std::fs::write(dir.join(PROJECT_FILE), r#"{ "name": "a", "src": "a/src" }"#).unwrap();
+        // (`%~sI` is how `cmd` spells a path with short names; it leaves a name alone that has none)
+        let said = std::process::Command::new("cmd")
+            .arg("/c")
+            .raw_arg(format!("for %I in (\"{}\") do @echo %~sI", dir.display()))
+            .output()
+            .unwrap();
+        let short = std::path::PathBuf::from(String::from_utf8_lossy(&said.stdout).trim());
+        let p = Project::read(&dir.join(PROJECT_FILE)).unwrap();
+        let found = p.module_of(&short.join("a/src/D/Y.antt"));
+        let _ = std::fs::remove_dir_all(&dir);
+        if short == dir {
+            eprintln!("no short name for {}: nothing was tested", dir.display());
+            return;
+        }
+        let wanted = ModuleRef {
+            library: 0,
+            name: "D.Y".into(),
+        };
+        assert_eq!(found, Some(wanted), "{}", short.display());
     }
 
     #[test]

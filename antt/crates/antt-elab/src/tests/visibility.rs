@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Who can name what (docs/packaging.md §1): `pub`, `use` trees, `pub use`, `mod` lines and the tree,
 //! fields, and one name for one thing in a module. In-memory libraries stand in for a project's.
@@ -1835,7 +1836,15 @@ fn a_refused_root_is_told_which_files_are_meant() {
             m.stopped.as_ref().expect("refused").message.finding()
         })
     };
-    let path = |file: &str| dir.join(format!("src/{file}.antt")).display().to_string();
+    let path = |file: &str| {
+        dir.join("src")
+            .join(format!(
+                "{}.antt",
+                file.replace('/', std::path::MAIN_SEPARATOR_STR)
+            ))
+            .display()
+            .to_string()
+    };
     assert_eq!(
         said("l.A"),
         format!(

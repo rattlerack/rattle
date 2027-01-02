@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! The incremental-checking oracle (cached versus fresh): whatever `antt check` reuses from its
 //! cache after an EDIT — today a whole module's checked artifact (docs/packaging.md §4.3a), later
 //! finer-grained records (docs/parallelism.md, "Incrementality") — must give exactly what
@@ -1314,6 +1315,8 @@ impl Ws {
             .unwrap_or(p)
             .display()
             .to_string()
+            // (with `/` on every platform: `EDITS.jsonl` and the fixture's paths are written so)
+            .replace('\\', "/")
     }
 }
 

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Safe code of which the proof assumes nothing: whatever it answers is checked, or only costs time.
 
@@ -185,7 +186,14 @@ pub fn no_room() -> ! {
     std::panic::resume_unwind(Box::new(NoRoom))
 }
 
+/// The bytes that the process may still commit, which Windows always limits.
+#[cfg(all(windows, not(miri)))]
+fn room() -> Option<usize> {
+    Some(raw::room())
+}
+
 /// The bytes that `ulimit -v` and `ulimit -d` still allow, if either is set.
+#[cfg(not(all(windows, not(miri))))]
 fn room() -> Option<usize> {
     if cfg!(miri) {
         return None;

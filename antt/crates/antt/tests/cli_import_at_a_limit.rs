@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What `antt check FILE` says of an imported module that only met a limit, and of one that only waits on such a module:
 //! that, and not "has errors"; and it counts such modules apart from those with errors. And what `antt report` and a project's tally make of the
@@ -52,8 +53,8 @@ fn antt(
     let _ = std::fs::remove_dir_all(&dir);
     (
         out.status.code(),
-        String::from_utf8_lossy(&out.stdout).into_owned(),
-        String::from_utf8_lossy(&out.stderr).into_owned(),
+        common::said(&out.stdout),
+        common::said(&out.stderr),
     )
 }
 

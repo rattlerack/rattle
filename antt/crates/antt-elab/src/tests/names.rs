@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! [`NameTable`]: the names another front end hands antt (src/names.rs).
 
@@ -394,6 +395,7 @@ fn a_format_string_puts_no_brace_right_before_a_name() {
                 .expect("under src")
                 .display()
                 .to_string();
+            let name = crate::tests::slashed(&name);
             (n > 0).then_some((name, n))
         })
         .collect();
@@ -413,6 +415,7 @@ fn a_format_string_puts_no_brace_right_before_a_name() {
                 .expect("under src")
                 .display()
                 .to_string();
+            let name = crate::tests::slashed(&name);
             (n > 0).then_some((name, n))
         })
         .collect();
@@ -426,6 +429,7 @@ fn a_format_string_puts_no_brace_right_before_a_name() {
                 .expect("under src")
                 .display()
                 .to_string();
+            let name = crate::tests::slashed(&name);
             let text = std::fs::read_to_string(f).expect("a source file");
             let n = text.matches("{…").count() + text.matches("{▢").count();
             (name.starts_with("matter") && n > 0).then_some((name, n))

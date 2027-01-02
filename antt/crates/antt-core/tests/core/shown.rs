@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What `--show` prints, whole.
 
@@ -197,6 +198,7 @@ fn a_constructor_whose_name_another_shares_is_shown_with_its_sort() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "only Linux has /dev/full")]
 fn a_print_that_cannot_be_written_is_no_yes() {
     let dir = Scratch::new("full");
     let run = std::process::Command::new(env!("CARGO_BIN_EXE_antt-core"))

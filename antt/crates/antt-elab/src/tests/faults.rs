@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What the session does when an invariant of antt's own breaks while a declaration is being
 //! elaborated (`session/words/runs.rs`, `TaskCx::task_or_bug`): that declaration is rejected, with an
@@ -1198,6 +1199,7 @@ fn every_catch_of_a_panic_in_this_crate_is_known() {
                 .expect("under src")
                 .display()
                 .to_string();
+            let name = crate::tests::slashed(&name);
             (n > 0).then_some((name, n))
         })
         .collect();

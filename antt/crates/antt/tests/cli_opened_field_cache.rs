@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A record's `open` line and the cache: it comes back with a module's cached file, and whoever looked through a parent is looked at again
 //! when it comes, moves, turns private or goes. One cache goes through a row of such edits, and after each what is said with the cache is held to what is said without.
@@ -29,7 +30,7 @@ fn all_that_is_said(dir: &Path, file: &str, with_the_cache: bool) -> String {
         antt.arg("--no-cache");
     }
     let out = antt.arg(file).current_dir(dir).output().expect("it runs");
-    String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+    common::said(&out.stdout) + &common::said(&out.stderr)
 }
 
 /// The goals and the refusals.

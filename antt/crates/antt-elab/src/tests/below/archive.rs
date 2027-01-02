@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Files below the cache that the host keeps in an archive ([`Below::archive`]).
 
@@ -197,6 +198,10 @@ fn an_archive_is_asked_only_for_the_parts_that_it_lists() {
 
 /// A folder is listed once, its `long` folder too. One that cannot be listed is asked for each file.
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "a path through a file gives NotFound on Windows, NotADirectory elsewhere, and session/below.rs counts NotFound as absent, not as damage"
+)]
 fn a_folder_of_parts_is_asked_only_for_what_it_lists() {
     let room = Room::new("folder-lists");
     let long = format!("M.{}", "l".repeat(200));

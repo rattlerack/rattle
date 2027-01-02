@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! For a test over a consumer's project. A consumer's project lives outside
 //! antt's folder, and its project file names antt's libraries as `../antt/…` or `../../../../antt/…`. So its texts are copied into a scratch
@@ -86,7 +87,12 @@ impl Consumer<'_> {
         let texts = scratch.join("a/b/c/texts");
         copy_texts(&folder, &texts);
         for link in ["antt", "a/b/c/antt"] {
+            #[cfg(unix)]
             std::os::unix::fs::symlink(&antt, scratch.join(link)).expect("a link to this tree");
+            // (needs the right to make links)
+            #[cfg(windows)]
+            std::os::windows::fs::symlink_dir(&antt, scratch.join(link))
+                .expect("a link to this tree");
         }
         let out = Command::new(super::antt_program())
             .env("ANTT_CACHE_DIR", scratch.join("cache"))

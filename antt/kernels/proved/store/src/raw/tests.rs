@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! Small enough for Miri (miri.sh), which judges each access; those named `threads` run under many schedules.
 
@@ -109,6 +110,48 @@ fn an_arena_is_filled_to_its_last_word_and_no_further() {
     }
 }
 
+/// On Windows it grows in place, in steps, and a reset gives back those past the first 16 MiB.
+#[cfg(not(miri))]
+#[test]
+fn a_large_arena_is_filled_again_after_a_reset() {
+    // SAFETY: no node is read after the reset that follows it.
+    let (mut a, mut c) = unsafe { reserve(false, (1 << 26) + 4096) };
+    for bytes in [1 << 26, (1 << 26) + 4096, 1 << 20] {
+        reset(&mut a, &mut c, bytes);
+        if cfg!(windows) {
+            assert!(a.grows && a.size <= 1 << 24);
+        }
+        let mut made = Vec::new();
+        while used(&a) + 8 * 1003 <= bytes {
+            let kids = vec![number(made.len() as u64); 1000];
+            made.push(closed_node(&mut a, 9, 0, 1, 0, 1, &kids, false));
+        }
+        assert!(made.len() >= bytes / (8 * 1003));
+        for (k, &t) in made.iter().enumerate() {
+            assert!(same(kid(t, 0), number(k as u64)) && same(kid(t, 999), kid(t, 0)));
+        }
+    }
+}
+
+#[cfg(all(windows, not(miri)))]
+#[test]
+fn steps_are_taken_and_given_back_all_or_none() {
+    const STEP: usize = 1 << 21;
+    let mut far = hint::places(1 << 30);
+    let at = (far.find_map(|(at, _)| map(at, 3 * STEP))).expect("room");
+    let word = (at + STEP) as *mut u64;
+    // SAFETY: the steps are this test's, and `word` is used only while its step stands.
+    unsafe {
+        *word = 7;
+        assert_eq!(munmap(at + 2 * STEP, STEP), 0);
+        assert_eq!(munmap(at, 3 * STEP), -1);
+        assert_eq!(munmap(at + 4096, STEP), -1);
+        assert!(map(at - STEP, 3 * STEP).is_none());
+        assert!(map(at - STEP, STEP) == Some(at - STEP) && *word == 7);
+        assert_eq!(munmap(at - STEP, 3 * STEP), 0);
+    }
+}
+
 #[test]
 fn a_short_link_reaches_what_age_promises_and_holds_nothing_else() {
     let (mut a, _) = arena(true);
@@ -190,4 +233,56 @@ fn threads_read_nodes_while_their_neighbors_and_links_are_written() {
             });
         }
     });
+}
+
+/// Windows commits when it maps, and `madvise` gives pages back and takes them again, which other processes can make fail.
+#[cfg(all(windows, not(miri)))]
+mod refused_commit {
+    use super::*;
+    use std::sync::atomic::Ordering::Relaxed;
+
+    /// An arena that was mapped whole, with 20 MiB of nodes in it.
+    fn full_arena() -> (Arena, Cells) {
+        let size = 32 << 20;
+        let base = map(0, size).expect("room");
+        let arena = Arena {
+            base,
+            next: base + (20 << 20),
+            end: base + size,
+            size,
+            limit: size,
+            most: size,
+            grows: false,
+            task: 0,
+        };
+        (arena, Cells { from: base, to: base + size, clean: base })
+    }
+
+    #[test]
+    fn a_reset_that_cannot_take_its_pages_again_is_the_limit() {
+        let (mut a, mut c) = full_arena();
+        let past = (a.base + (17 << 20)) as *mut u64;
+        // SAFETY: the arena's own committed memory.
+        unsafe { past.write(7) };
+        windows::REFUSE_RECOMMIT.store(true, Relaxed);
+        let said = catch_unwind(AssertUnwindSafe(|| reset(&mut a, &mut c, 1 << 30)));
+        windows::REFUSE_RECOMMIT.store(false, Relaxed);
+        if said.is_ok() {
+            // SAFETY: a reset that went through says that these pages are there again.
+            unsafe { past.write(8) };
+        }
+        assert!(said.is_err(), "the refusal was not told");
+    }
+
+    #[test]
+    fn an_arena_whose_pages_were_refused_is_given_back_whole() {
+        let (a, _) = full_arena();
+        windows::REFUSE_RECOMMIT.store(true, Relaxed);
+        // SAFETY: the range is within the arena's mapping, which nothing reads.
+        let said = unsafe { madvise(a.base + (16 << 20), 4 << 20, 4) };
+        assert_eq!(said, -1);
+        // SAFETY: the mapping is this test's own.
+        assert_eq!(unsafe { munmap(a.base, a.size) }, 0);
+        std::mem::forget(a);
+    }
 }

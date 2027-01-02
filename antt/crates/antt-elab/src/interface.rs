@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
+// Modified by the Open Rattle contributors, 2026.
 //! AN INTERFACE: the parts ([`crate::carried`]) of all that a module and those below it show, in one file. `src/a/b.iantt` of a library `L` stands for the module `L.a.b`, if that has no file;
 //! and a project file mounts the interface of a library as it mounts a folder.
 //!
@@ -17,6 +18,7 @@ pub use antt_formats::archive::listed;
 use antt_formats::archive::{AGAIN, places, summed};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
+#[cfg(unix)]
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -180,6 +182,25 @@ impl Archive for Interface {
     }
     fn has_rests(&self) -> bool {
         false
+    }
+}
+
+/// What `std::os::unix::fs::FileExt` has, for Windows. (There a read moves the file's own place too, by which nothing goes here.)
+#[cfg(windows)]
+trait ReadAt {
+    fn read_exact_at(&self, to: &mut [u8], at: u64) -> std::io::Result<()>;
+}
+
+#[cfg(windows)]
+impl ReadAt for std::fs::File {
+    fn read_exact_at(&self, mut to: &mut [u8], mut at: u64) -> std::io::Result<()> {
+        while !to.is_empty() {
+            match std::os::windows::fs::FileExt::seek_read(self, to, at)? {
+                0 => return Err(std::io::ErrorKind::UnexpectedEof.into()),
+                n => (to, at) = (&mut to[n..], at + n as u64),
+            }
+        }
+        Ok(())
     }
 }
 

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What one thread checks with: the heap of values, the stack of environments, and the meter.
 
@@ -9,12 +10,13 @@ use crate::hash::Map;
 use crate::held::{Held, Span};
 use crate::limit::{Grown, filled};
 use crate::limit::{Limit, Meter, limit};
-use crate::raw::{Cells, Room, commit, prefetch, release};
+use crate::raw::{Cells, LAZY, Room, commit, prefetch, release};
 use crate::reads::{Read, Reads};
 use crate::shape::Shapes;
 use crate::term::{Level, Levels, Pen, Terms, Tm};
 use crate::value::*;
 use std::cell::Cell;
+use std::ops::Range;
 
 /// What is used beyond so many words is given back once small tasks have made `IDLE` words without it, and
 /// beyond `IDLE` at once.
@@ -63,9 +65,15 @@ impl Table<'_> {
     fn clear(&mut self, bits: u32) {
         match 1 << bits {
             rows if rows > MAX_ROWS => limit(Limit::Rows),
-            rows if rows > self.rows.all().len() => limit(Limit::Memory),
+            rows if rows > self.rows.len() => limit(Limit::Memory),
             _ if (self.bits, self.taken) == (bits, 0) => {}
-            rows => self.rows.all()[..rows].iter().for_each(|r| r.set(0)),
+            rows => {
+                // (one row more: where a row is put when all are taken)
+                if LAZY && !self.rows.ensure(0..(rows + 1).min(self.rows.len())) {
+                    limit(Limit::Memory)
+                }
+                self.rows.words(0..rows).iter().for_each(|r| r.set(0))
+            }
         }
         (self.bits, self.taken, self.most) = (bits, 0, self.most.max(bits));
     }
@@ -91,7 +99,7 @@ impl Table<'_> {
     }
 
     fn all(self) -> impl Iterator<Item = u64> {
-        let rows = self.rows.all()[..1 << self.bits].iter().map(Cell::get);
+        let rows = self.rows.words(0..1 << self.bits).iter().map(Cell::get);
         rows.filter(|&r| r != 0)
     }
 
@@ -181,6 +189,20 @@ const FRAME: u64 = 2 * MOST_SLOTS as u64;
 /// The most words of a stack, whose places run.rs keeps in 30 bits. Code has a quarter of that.
 const STACK: usize = 1 << 30;
 
+/// Where memory is committed as it is used (`LAZY`), so many words of the stack are committed past the place that each of its two
+/// parts has come to. A frame lies within twice `MOST_SLOTS` words of its record, and run.rs makes room for it (`frame_room`) before
+/// it writes; the rest of what is written before the part's place is raised is a word at a time.
+const STACK_AHEAD: usize = 8 * MOST_SLOTS as usize;
+
+/// The places of a stack of so many words that are committed at first: the checker's part below `len / 16`, and evaluation's above.
+fn stack_first(len: usize) -> [Range<usize>; 2] {
+    let context = len / 16;
+    [
+        0..STACK_AHEAD.min(context),
+        context..(context + STACK_AHEAD).min(len),
+    ]
+}
+
 /// The limit that is met at the end of an array of so many words, where the largest room has `most`.
 fn end_of(words: usize, most: u64) -> Limit {
     if (words as u64) < most {
@@ -201,13 +223,26 @@ impl Memory {
     /// For a heap of so many words, a power of two from 2¹⁹ to 2³⁶. It reserves 14 bytes a word and 6 MiB at most.
     pub fn new(words: usize) -> Option<Memory> {
         assert!((1 << 19..=1 << PLACE).contains(&(words as u64)));
+        // (where memory is charged when it is committed, the heap, the stack, the tables and the code begin with what they use at
+        // first, and the machine commits the rest as it comes to it: `ensure`)
         let rows = || Cells::new(MAX_ROWS.min(words / 8));
-        Some(Memory {
+        let memory = Memory {
             heap: Cells::new(words)?,
             stack: Cells::new((words / 4).clamp(1 << 18, STACK))?,
             code: Cells::new((words / 16).clamp(1 << 17, STACK / 4))?,
             rows: [rows()?, rows()?, rows()?],
-        })
+        };
+        let first = |cells: &Cells, words: usize| cells.room().ensure(0..words);
+        // (the heap's first `AHEAD` words and the one after them, which `Machine::new` counts as committed, and the word at its end, which
+        // it sets)
+        let ready = !LAZY
+            || first(&memory.heap, AHEAD + 1)
+                && memory.heap.room().ensure(words - 2..words)
+                && memory.rows.iter().all(|rows| first(rows, (1 << FIRST) + 1))
+                && stack_first(memory.stack.room().len())
+                    .iter()
+                    .all(|at| memory.stack.room().ensure(at.clone()));
+        ready.then_some(memory)
     }
 }
 
@@ -230,6 +265,8 @@ pub struct Machine<'h> {
     /// up to where heap, stack and conversion's lists are free or paid for
     paid: [usize; 3],
     committed: usize,
+    /// up to where the pages of the stack's two parts (the checker's, then evaluation's) are committed
+    stacked: [usize; 2],
     /// the highest place of the stack so far
     high: usize,
     /// the first free place of evaluation's part of the stack
@@ -333,7 +370,7 @@ impl<'h> Machine<'h> {
             most: FIRST,
         });
         let (heap, stack) = (memory.heap.room(), memory.stack.room());
-        let (words, context) = (heap.all().len(), stack.all().len() / 16);
+        let (words, context) = (heap.len(), stack.len() / 16);
         heap.at(words - 2).set(HASH & !BRIEF | (words as u64 - 2));
         Machine {
             g,
@@ -348,6 +385,7 @@ impl<'h> Machine<'h> {
             ready: 0,
             paid: [usize::MAX; 3],
             committed: AHEAD,
+            stacked: stack_first(stack.len()).map(|at| at.end),
             high: context,
             sp: context,
             cp: 0,
@@ -401,12 +439,8 @@ impl<'h> Machine<'h> {
         };
         self.charged = 0;
         self.ends = [
-            end(0, [self.heap.all().len(), 0], bytes / 8),
-            end(
-                self.context,
-                [self.stack.all().len(), 1],
-                bytes / 32 + FRAME,
-            ),
+            end(0, [self.heap.len(), 0], bytes / 8),
+            end(self.context, [self.stack.len(), 1], bytes / 32 + FRAME),
         ];
         self.reset();
     }
@@ -446,18 +480,26 @@ impl<'h> Machine<'h> {
         } else {
             (IDLE, FAR)
         };
-        release(&self.heap.all()[words.min(self.committed)..self.committed]);
+        release(self.heap.words(words.min(self.committed)..self.committed));
         (self.ready, self.committed) = (0, words.min(self.committed));
         for table in [&mut self.far, &mut self.hot] {
-            release(&table.rows.all()[1 << bits.min(table.most)..1 << table.most]);
+            release(table.rows.words(1 << bits.min(table.most)..1 << table.most));
             table.most = bits.min(table.most);
         }
         if self.entries.capacity() > FEW {
-            release(&self.stack.all()[FEW..self.entries.capacity().min(self.context)]);
+            let end = self.entries.capacity().min(self.context);
+            // (what was never committed was never written)
+            release(
+                self.stack
+                    .words(FEW..if LAZY { end.min(self.stacked[0]) } else { end }),
+            );
             self.entries = Grown::default();
         }
-        release(&self.stack.all()[(self.context + USUAL / 8).min(self.high)..self.high]);
-        release(&self.text.all()[(USUAL / 8).min(self.code)..self.code]);
+        release(
+            self.stack
+                .words((self.context + USUAL / 8).min(self.high)..self.high),
+        );
+        release(self.text.words((USUAL / 8).min(self.code)..self.code));
         self.lowered.reset();
         self.ends[0].0 += std::mem::take(&mut self.charged);
         self.code = 0;
@@ -529,7 +571,16 @@ impl<'h> Machine<'h> {
         }
         if end > self.committed {
             let to = (end + (end / 2).clamp(AHEAD / 16, AHEAD)).min(self.ends[0].0);
-            commit(&self.heap.all()[end..to]);
+            // (from the place that is committed, so that none between it and `end` is left out, and one word more: `make` writes the
+            // word at `end` itself)
+            if LAZY
+                && !self
+                    .heap
+                    .ensure(self.committed..(to + 1).min(self.heap.len()))
+            {
+                limit(Limit::Memory)
+            }
+            commit(self.heap.words(end..to));
             self.committed = to;
         }
         self.pay_rent(0, end);
@@ -591,7 +642,7 @@ impl<'h> Machine<'h> {
     #[inline(always)]
     pub fn parts(&self, v: Val) -> Run<'h> {
         let at = v.payload();
-        Run(&self.heap.all()[at..at + self.header(v).len()])
+        Run(self.heap.words(at..at + self.header(v).len()))
     }
 
     /// What a waiting value came to, which may wait in its turn; of a Π its domain; of a stuck value its type. `NONE` until it is set.
@@ -750,7 +801,7 @@ impl<'h> Machine<'h> {
         }
         let at = self.top + 2;
         self.heap_room(at + len);
-        let out = &self.heap.all()[at..at + len];
+        let out = self.heap.words(at..at + len);
         out.iter().enumerate().for_each(|(k, w)| w.set(limb(k)));
         let out = &out[..out.iter().rposition(|w| w.get() != 0).map_or(0, |k| k + 1)];
         match out {
@@ -776,7 +827,7 @@ impl<'h> Machine<'h> {
         }
         self.heap_room(end);
         self.meter.tick(header.len() as u64 / 8);
-        let parts = Run(&self.heap.all()[at..end]);
+        let parts = Run(self.heap.words(at..end));
         let first = self.first_over(youngest);
         if first.get() & !HASH == 0 {
             first.set(first.get() | h & BRIEF | at as u64);
@@ -814,7 +865,7 @@ impl<'h> Machine<'h> {
         let at = (row & !HASH) as usize;
         let same = (row ^ h) & told == 0
             && self.word(at - 1).get() == header.0
-            && parts.same(Run(&self.heap.all()[at..at + parts.len()]));
+            && parts.same(Run(self.heap.words(at..at + parts.len())));
         (same && !cfg!(antt_plain_way)).then_some(at)
     }
 
@@ -993,13 +1044,13 @@ impl<'h> Machine<'h> {
             .enumerate()
             .for_each(|(k, v)| self.word(at + k).set(v.0));
         self.top += N;
-        Run(&self.heap.all()[at..at + N])
+        Run(self.heap.words(at..at + N))
     }
 
     /// So many words that are no object.
     pub(crate) fn zeros(&mut self, n: usize) -> Run<'h> {
         self.heap_room(self.top + n);
-        let all = &self.heap.all()[self.top..self.top + n];
+        let all = self.heap.words(self.top..self.top + n);
         all.iter().for_each(|word| word.set(0));
         self.top += n;
         Run(all)
@@ -1040,14 +1091,37 @@ impl<'h> Machine<'h> {
             if to > self.ends[1].0 {
                 limit(self.ends[1].1)
             }
+            if LAZY && to + STACK_AHEAD > self.stacked[1] {
+                self.more_stack(1, to);
+            }
+            // (after the commit: a refusal unwinds, and `reset` gives back no more than the stack has committed)
             self.high = to;
             self.pay_rent(1, to);
         }
     }
 
+    /// Commits more of the stack's part `part` (the checker's, or evaluation's), up to a little past `to`: as much more as is
+    /// committed already, so that the calls are few.
+    #[cold]
+    fn more_stack(&mut self, part: usize, to: usize) {
+        let (from, end) = [(0, self.context), (self.context, self.stack.len())][part];
+        let have = self.stacked[part];
+        let want = (to + STACK_AHEAD).max(have + (have - from)).min(end);
+        if LAZY && !self.stack.ensure(have..want) {
+            limit(Limit::Memory)
+        }
+        self.stacked[part] = want;
+    }
+
     #[inline(always)]
     pub(crate) fn memory(&self) -> Room<'h> {
         self.stack
+    }
+
+    /// The stack's words from this place to the highest so far, all of which are committed.
+    #[inline(always)]
+    pub(crate) fn frames(&self, from: usize) -> &'h [Cell<u64>] {
+        self.stack.words(from..self.high)
     }
 
     /// Room for a frame of lowered code from this place on.
@@ -1072,8 +1146,11 @@ impl<'h> Machine<'h> {
 
     pub(crate) fn put_code(&mut self, words: &[u64]) -> usize {
         let at = self.code;
-        if at + words.len() > self.text.all().len() {
-            limit(end_of(self.text.all().len(), STACK as u64 / 4))
+        if at + words.len() > self.text.len() {
+            limit(end_of(self.text.len(), STACK as u64 / 4))
+        }
+        if LAZY && !self.text.ensure(at..at + words.len()) {
+            limit(Limit::Memory)
         }
         self.code += words.len();
         (words.iter().zip(at..)).for_each(|(&w, at)| self.text.at(at).set(w));
@@ -1083,11 +1160,11 @@ impl<'h> Machine<'h> {
     /// What was pushed since `sp` was `from`.
     #[inline(always)]
     pub fn pushed(&self, from: usize) -> Run<'h> {
-        Run(&self.stack.all()[from..self.sp])
+        Run(self.stack.words(from..self.sp))
     }
 
     pub(crate) fn between(&self, from: usize, to: usize) -> Run<'h> {
-        Run(&self.stack.all()[from..to])
+        Run(self.stack.words(from..to))
     }
 
     /// An environment of these values, the outermost first. Whoever asks puts `sp` back.
@@ -1114,7 +1191,10 @@ impl<'h> Machine<'h> {
     pub fn cx_bind(&mut self, env: Env, v: Val) -> Env {
         assert!(env.top == self.cp);
         if self.cp + 1 >= self.context {
-            limit(end_of(self.stack.all().len(), STACK as u64))
+            limit(end_of(self.stack.len(), STACK as u64))
+        }
+        if LAZY && self.cp + 1 + STACK_AHEAD > self.stacked[0] {
+            self.more_stack(0, self.cp + 1);
         }
         self.slot(self.cp).set(v.0);
         self.cp += 1;
@@ -1152,5 +1232,41 @@ impl<'h> Machine<'h> {
             let each = 1 + self.terms.levels(args).len() / 16;
             self.meter.tick(words as u64 / 64 * each as u64);
         }
+    }
+}
+
+#[cfg(all(test, windows, not(miri)))]
+mod tests {
+    use super::*;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    #[test]
+    fn a_task_that_finds_no_room_for_its_stack_resets_within_what_is_committed() {
+        // (the limit on commits lasts as long as the process, so a process of its own takes the test)
+        const CHILD: &str = "ANTT_JUDGE_NO_ROOM_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let name = "machine::tests::a_task_that_finds_no_room_for_its_stack_resets_within_what_is_committed";
+            let ran = std::process::Command::new(std::env::current_exe().expect("this test"))
+                .args(["--exact", name, "--nocapture"])
+                .env(CHILD, "1")
+                .output()
+                .expect("a process");
+            assert!(
+                ran.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&ran.stdout),
+                String::from_utf8_lossy(&ran.stderr)
+            );
+            return;
+        }
+        let (g, memory) = (Globals::new(1 << 16), Memory::new(1 << 28).expect("room"));
+        let mut m = Machine::new(&g, &memory);
+        m.begin(u64::MAX, u64::MAX, 0);
+        crate::raw::commit_at_most(200 << 20);
+        let to = m.context + (1 << 25);
+        let said = catch_unwind(AssertUnwindSafe(|| m.raise_sp(to)));
+        assert!(said.is_err(), "the commit of 256 MiB was refused");
+        assert!(m.high <= m.stacked[1]);
+        m.reset();
     }
 }

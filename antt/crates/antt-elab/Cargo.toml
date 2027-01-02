@@ -1,6 +1,7 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
 # Modified by RattleRack contributors, 2026.
+# Modified by the Open Rattle contributors, 2026.
 # antt's surface language: lexer, layout, parser, formatter, scope checking and elaboration into kernel terms — outside the trusted base.
 [package]
 name = "antt-elab"
@@ -30,8 +31,9 @@ antt-values = { path = "../antt-values" }
 # already carries for its wire format
 serde_json.workspace = true
 
-# the running executable's LC_UUID, which tells the cache one build from another
-[target.'cfg(target_os = "macos")'.dependencies]
+# what tells the cache one build from another: on macOS the running executable's LC_UUID; on Windows its image, with the linker's hash
+# (build.rs counts this table in the source stamp only where the target is one of them)
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 antt-process-sys = { path = "../antt-process-sys" }
 
 # the second opinion of tools/cfg/recheck.toml

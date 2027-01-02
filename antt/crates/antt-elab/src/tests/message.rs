@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What an error says is a list of typed parts, and `antt_syntax` spells it as
 //! antt's own front ends print it.
@@ -1586,6 +1587,7 @@ fn what_blames_antt_is_worded_in_known_places() {
                 .expect("under src")
                 .display()
                 .to_string();
+            let name = crate::tests::slashed(&name);
             (n > 0).then_some((name, n))
         })
         .collect();

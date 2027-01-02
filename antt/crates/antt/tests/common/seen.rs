@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What tests/schedule_oracle.rs and tests/walks_oracle.rs compare of two runs, and how.
 #![allow(dead_code)]
@@ -216,7 +217,9 @@ pub fn files_of(dir: &Path) -> BTreeMap<String, Vec<u8>> {
                     .strip_prefix(dir)
                     .expect("under dir")
                     .display()
-                    .to_string();
+                    .to_string()
+                    // (named with `/` on every platform: the callers tell `records/…` from the rest by it)
+                    .replace('\\', "/");
                 let bytes = std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
                 out.insert(name, bytes);
             }

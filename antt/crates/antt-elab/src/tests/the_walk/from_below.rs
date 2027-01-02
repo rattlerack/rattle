@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What a file sees through a row of a module that it stands below, in a declaration and on a `use` line, and a step to a child before an item of its
 //! spelling.
@@ -1000,12 +1001,12 @@ fn an_editor_is_led_from_each_part_of_a_use_line_that_goes_through_a_row() {
         }
     };
     assert!(
-        leads_to("lib.X").ends_with("src/X.antt"),
+        std::path::Path::new(&leads_to("lib.X")).ends_with("src/X.antt"),
         "{}",
         leads_to("lib.X")
     );
     assert!(
-        leads_to("p\n").ends_with("src/D.antt"),
+        std::path::Path::new(&leads_to("p\n")).ends_with("src/D.antt"),
         "{}",
         leads_to("p\n")
     );

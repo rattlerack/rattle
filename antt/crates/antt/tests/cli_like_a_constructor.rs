@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The warning of a pattern's variable that is spelled like a constructor of its type, through the command line: its label, the
 //! exit status, the kind in `antt report`'s JSON, and, above all, that a run over the cache says it again: from a checked file that is loaded
@@ -43,8 +44,8 @@ impl Project {
             .args(args)
             .output()
             .expect("antt runs");
-        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-        let all = stdout.clone() + &String::from_utf8_lossy(&out.stderr);
+        let stdout = common::said(&out.stdout);
+        let all = stdout.clone() + &common::said(&out.stderr);
         (out.status.code(), stdout, all)
     }
 }

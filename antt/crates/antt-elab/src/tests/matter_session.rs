@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! The findings that `session.rs` itself makes, each on a real text: what a Rust caller gets, field by field. (These rows hold the words too: only a test that spells a finding's sentence keeps
 //! its wording from changing unnoticed. Nothing but these rows reads a field that no word prints. Those that no text is known to reach have their words pinned in `matter/tests.rs`.)
@@ -267,7 +268,10 @@ fn each_reason_why_a_file_is_no_module_has_its_data() {
     let room = std::env::temp_dir().join(format!("antt-matter-no-module-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&room);
     let put = |at: &str, text: &str| {
-        let path = room.join(at);
+        // (by its parts, as the sentence writes a path)
+        let path = at
+            .split('/')
+            .fold(room.clone(), |path, part| path.join(part));
         std::fs::create_dir_all(path.parent().expect("a folder")).expect("made");
         std::fs::write(&path, text).expect("written");
         path

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A checked file in part (docs/packaging.md §4.3a) under the command itself: a project with one failing proof, checked run after run over one cache directory. The
 //! planted cases are in antt-elab's own `tests/standing/in_part.rs`. Here: that what the command PRINTS and COUNTS of a module which it takes from such a file is what it prints and counts where it
@@ -57,7 +58,7 @@ impl Project {
             None => c.arg("--no-cache"),
         };
         let out = c.output().expect("antt runs");
-        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        let text = |bytes: &[u8]| common::said(bytes);
         let timeless = (text(&out.stderr).lines())
             .map(|l| l.rsplit_once(", in ").map_or(l, |(before, _)| before))
             .collect::<Vec<_>>()

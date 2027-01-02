@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! `std.M`, the M-type of a container, seen from another library: through the built binary, over the real
 //! `lib`. A client has its operations and lemmas, and cannot unfold the construction. The texts are the files of
@@ -108,7 +109,8 @@ fn clients_go_by_the_interface_alone_and_the_controls_are_refused() {
     std::fs::create_dir_all(dir.join("src")).unwrap();
     let project = format!(
         r#"{{ "name": "scratch", "mounts": {{ "std": "{}" }} }}"#,
-        root.join("lib").display(),
+        // (slashes: a backslash is no letter of a JSON string)
+        root.join("lib").display().to_string().replace('\\', "/"),
     );
     std::fs::write(dir.join("antt-project.json"), project).unwrap();
     let mods: String = (MODULES.iter())

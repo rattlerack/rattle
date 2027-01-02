@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! What a check tells while it runs ([`Progress`], [`Event`]): which events, in which order, on which thread; that what is told
 //! of a module is what the check's answer says of it; and that a check says and writes the same with a listener and without. Then what a check
@@ -727,7 +728,8 @@ fn a_check_says_and_writes_the_same_with_a_listener_and_without() {
         for d in c.modules.iter_mut().flat_map(|m| &mut m.decls) {
             (d.counters.elab_micros, d.counters.kernel_micros) = (0, 0);
         }
-        let dir = format!("{}", dir.display());
+        // (as `Debug` writes it)
+        let dir = dir.display().to_string().escape_debug().to_string();
         let whole = |m: &ModuleReport| format!("{m:?}").replace(&dir, "DIR");
         c.modules.iter().map(whole).collect()
     };
