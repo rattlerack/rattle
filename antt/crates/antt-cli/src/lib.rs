@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! `antt` — check a file of definitions, in the surface language (`.antt`, `antt-elab`) or the
 //! textual core format (`.core.antt`, `antt-text`; the extension alone decides), optionally
 //! print a definition's normal form or type. All kernel work runs on the kernel's large stack.
@@ -574,7 +574,8 @@ fn fmt(
                 refused = true;
                 continue;
             }
-            Ok(Err(e)) => {
+            Ok(Err(mut e)) => {
+                antt_elab::project::quote_nothing_through_a_link(&mut e.message, Some(path));
                 say(format_args!("{file}:{}", e.render(&src)));
                 match e.kind {
                     antt_elab::error::SyntaxErrorKind::ResourceLimit => at_a_limit = true,
