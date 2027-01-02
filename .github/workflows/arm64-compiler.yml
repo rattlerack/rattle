@@ -1,0 +1,123 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: the compiler for Linux on arm64 builds itself there.
+name: arm64-compiler
+
+on:
+  push:
+    branches: [card/linux-arm64-trial-5]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FROM: rattle-fe75f810cd32-linux-x86_64
+  ANTT_RUN: "53339719867"
+
+jobs:
+  antt:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Build AnTT
+        run: |
+          cd src/rattle
+          source bootstrap/steps.sh
+          mkdir -p build/cargo/release
+          build_antt
+          install -D build/cargo/release/antt "$GITHUB_WORKSPACE/out/antt"
+          file "$GITHUB_WORKSPACE/out/antt"
+          sha256sum "$GITHUB_WORKSPACE/out/antt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: antt-linux-arm64
+          path: out
+          if-no-files-found: error
+
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-elsewhere
+          path: antt
+          run-id: ${{ env.ANTT_RUN }}
+          github-token: ${{ github.token }}
+      - name: Make what the build on arm64 starts from
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          of=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ANTT_RUN" --jq .head_sha)
+          git -C src diff --quiet "$of" HEAD -- antt
+          src/.github/bootstrap/take-compiler.sh "$FROM" given
+          chmod +x antt/antt
+          src/.github/bootstrap/for-linux-arm64.sh compiler given/rattle-linux-x86_64 antt/antt start
+          du -sh start
+      - uses: actions/upload-artifact@v4
+        with:
+          name: start-linux-arm64
+          path: start
+          if-no-files-found: error
+
+  compiler:
+    needs: [antt, start]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - uses: actions/download-artifact@v4
+        with:
+          name: start-linux-arm64
+          path: start
+      - uses: actions/download-artifact@v4
+        with:
+          name: antt-linux-arm64
+          path: start
+      - name: Build the compiler by itself
+        run: |
+          chmod +x start/{antt,bootstrap,macos_optimizer}
+          status=0
+          MEASURE_WATCH=$PWD/made src/.github/bootstrap/measure.sh logs/compiler $((JOB_START + 230 * 60)) -- \
+            src/rattle/bootstrap/linux-arm64-compiler.sh start made || status=$?
+          tail -n 40 logs/compiler/output.log
+          exit $status
+      - name: Say how it went
+        if: always()
+        run: src/.github/bootstrap/report.sh logs/compiler
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiler-linux-arm64
+          path: made/built
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-compiler
+          path: |
+            logs
+            made/digests
