@@ -20,6 +20,9 @@
 # that build follows, on GitHub's Macs: AnTT and the compiler in two folders each, the library's proof results, and the
 # test of the order of memory between threads. With `macos_from`, it is all that runs.
 #
+# With `antt_tests`, AnTT's own tests run as well. With `tests_from`, nothing is built: `tests` and AnTT's tests are all that runs,
+# the first with the compiler of an earlier run.
+#
 # It publishes nothing. It runs only when dispatched, so no push starts one.
 
 name: bootstrap
@@ -36,6 +39,12 @@ on:
         description: The commit of this repository whose sources that compiler was bootstrapped from; given with it
       tests:
         description: With them, Bazel's names of tests to run with the new compiler, such as //compiler/resolve:resolve_test
+      tests_from:
+        description: The run of this workflow, on the same sources, whose compiler to run the tests with; only tests run then
+      antt_tests:
+        description: Run AnTT's own tests too
+        type: boolean
+        default: false
       proofs:
         description: Prove all of the compiler's crates too, with the compiler that was built
         type: boolean
@@ -56,7 +65,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: bootstrap-${{ github.sha }}-${{ inputs.from }}-${{ inputs.macos_from }}
+  group: bootstrap-${{ github.sha }}-${{ inputs.from }}-${{ inputs.macos_from }}-${{ inputs.tests_from }}
   cancel-in-progress: false
 
 defaults:
@@ -87,7 +96,7 @@ jobs:
 
   from:
     needs: copies
-    if: inputs.from != '' && inputs.macos_from == ''
+    if: inputs.from != '' && inputs.macos_from == '' && inputs.tests_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -164,18 +173,26 @@ jobs:
           if-no-files-found: error
 
   tests:
-    needs: built
-    if: ${{ !cancelled() && inputs.tests != '' && needs.built.result == 'success' }}
+    needs: [copies, built]
+    if: ${{ !cancelled() && inputs.tests != '' && needs.copies.result == 'success' && (inputs.tests_from != '' || needs.built.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
           path: src
+      - name: Check that the compiler to test is of these sources
+        if: inputs.tests_from != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTS_FROM: ${{ inputs.tests_from }}
+        run: src/.github/bootstrap/same-sources.sh "$TESTS_FROM" exactly built
       - uses: actions/download-artifact@v4
         with:
           name: built
           path: built
+          run-id: ${{ inputs.tests_from || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: ./src/.github/actions/bazel
         with:
           source: src
@@ -197,6 +214,49 @@ jobs:
         with:
           name: logs-tests
           path: tests.log
+
+  # AnTT's own tests, crate by crate. Its gate, antt/devloop.sh, does more, and needs more memory than these machines have.
+  antt-tests:
+    needs: copies
+    if: inputs.antt_tests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: elaborator
+            crates: antt-elab
+          - name: programs
+            crates: antt
+          - name: others
+            crates: antt-bytes antt-cli antt-lsp antt-meter antt-process-sys antt-text antt-tree antt-proved
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      CRATES: ${{ matrix.crates }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - name: Run them
+        working-directory: src/antt
+        run: |
+          packages=()
+          for crate in $CRATES; do packages+=(--package "$crate"); done
+          cargo test --locked --no-fail-fast "${packages[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/logs/tests.log"
+      - name: Say how it went
+        if: always()
+        run: |
+          { echo '```'; grep -E '^(test result|error|failures:)|^    [a-z_:0-9]+$|FAILED|panicked' logs/tests.log | tail -n 80; echo '```'
+            df -h "$GITHUB_WORKSPACE" | tail -n 1; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-antt-tests-${{ matrix.name }}
+          path: logs
 
   # The contracts of every crate, which all the theorems read. They go to the next jobs as Bazel's cache.
   contracts:
@@ -644,7 +704,7 @@ jobs:
 
   first:
     needs: copies
-    if: inputs.from == '' && inputs.macos_from == ''
+    if: inputs.from == '' && inputs.macos_from == '' && inputs.tests_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
@@ -681,7 +741,7 @@ jobs:
 
   antt:
     needs: copies
-    if: inputs.macos_from == ''
+    if: inputs.macos_from == '' && inputs.tests_from == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
