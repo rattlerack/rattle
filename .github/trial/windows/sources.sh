@@ -22,7 +22,7 @@ bash tests/windows/compiler/reference.sh "$out/reference"
 mkdir "$out/tests"
 cp -r tests/windows/self-build tests/windows/compiler "$out/tests"
 
-# Our demo and the three packages below it. They name Linux as their one target, and that line alone goes.
+# Our demo and the three packages below it. They name their targets, without Windows, and that line alone goes.
 mkdir "$out/demo"
 take() {
   git clone --quiet "https://github.com/jowharshamshiri/$1" "$RUNNER_TEMP/$1"
@@ -35,6 +35,6 @@ take tincan d7550be7d4c47f071a9a14c064af102702ac819f
 git clone --quiet https://github.com/rattlerack/rack "$RUNNER_TEMP/rack"
 git -C "$RUNNER_TEMP/rack" checkout --quiet "$RACK"
 cp -r "$RUNNER_TEMP/rack/examples/demo/src" "$out/demo/demo"
-find "$out/demo" -name '*.rt' -print0 | xargs -0 sed -i '/^#!\[targets("x86_64-linux")\]$/d'
+find "$out/demo" -name '*.rt' -print0 | xargs -0 sed -i '/^#!\[targets(.*)\]$/d'
 if grep -r 'targets(' "$out/demo"; then echo 'error: a package still names its targets' >&2; exit 1; fi
 cp "$here/probe.rt" "$out/demo/probe.rt"
