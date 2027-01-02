@@ -381,7 +381,7 @@ jobs:
       - name: Prove it
         working-directory: src/rattle
         run: |
-          (source bootstrap/steps.sh; lay_over macos library logic bazel; name_macos compiler tools/format)
+          (source bootstrap/steps.sh; lay_over macos library logic bazel; name_target aarch64-macos compiler tools/format)
           bazel build --define checked=off --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60 \
             //tools/format/cli:rattle_format.proved
           install -D bazel-bin/tools/format/cli/rattle_format.proved "$GITHUB_WORKSPACE/out/rattle-format"

@@ -1,7 +1,7 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Writes a crate's object for macOS from the bodies of it and of all the crates below it. O3's passes over MIR run first, and
+//! Writes a crate's object for arm64, on macOS or Linux, from the bodies of it and of all the crates below it. O3's passes over MIR run first, and
 //! then the baseline generator writes the code, since neither of the others writes arm64. The README says what it is for.
 
 #![targets("x86_64-linux")]
@@ -30,9 +30,9 @@ fn main() -> ExitCode {
 fn run(words: &[String]) -> Result<(), String> {
     let arguments = Arguments::parse(words)?;
     disk::remove_old_output(arguments.output)?;
-    let BuildTarget::Arm64Macos = arguments.target else {
-        return Err(String::from("error: this is for `--target aarch64-macos`; the compiler optimizes for others itself"));
-    };
+    if let BuildTarget::X64Linux = arguments.target {
+        return Err(String::from("error: this is for arm64, and the compiler optimizes for x86-64 itself"));
+    }
     let Some((own, below)) = arguments.inputs.as_slice().split_first() else {
         return Err(String::from("error: expected the crate's bodies, and those of each crate below it"));
     };

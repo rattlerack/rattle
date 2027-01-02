@@ -83,7 +83,7 @@ lay_out() {
   cd "$1/rattle"
   source bootstrap/steps.sh
   lay_over macos bazel compiler library logic
-  name_macos compiler tools/macos-optimizer
+  name_target aarch64-macos compiler tools/macos-optimizer
 }
 
 # digests FOLDER: of each file below it.

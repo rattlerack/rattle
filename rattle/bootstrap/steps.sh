@@ -60,12 +60,20 @@ lay_over() {
   done
 }
 
-# name_macos FOLDER...: adds macOS to the targets of each crate below these that names Linux alone. The sources don't name
+# name_target TARGET FOLDER...: adds one to the targets of each crate below these that names x86-64 alone. The sources don't name
 # it, since the compiler that a bootstrap starts from may be older than that target. This too is for a copy of them.
-name_macos() {
+name_target() {
   # A link's file is another's too, so the link gets a file of its own, which is what Perl leaves.
-  find "$@" \( -type f -o -type l \) -name '*.rt' -print0 |
-    xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "aarch64-macos")]/'
+  local target=$1
+  find "${@:2}" \( -type f -o -type l \) -name '*.rt' -print0 |
+    TARGET_NAME=$target xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "$ENV{TARGET_NAME}")]/'
+}
+
+# lay_out_for_arm64: makes a copy of the sources that of Linux on arm64, and writes the sources that are computed.
+lay_out_for_arm64() {
+  lay_over linux-arm64 bazel compiler library logic
+  name_target aarch64-linux compiler tools/macos-optimizer
+  generate_sources
 }
 
 # write_arm64: has the backend's steps that compile a crate apart write arm64, where they write x86-64, and inline nothing. The baseline
