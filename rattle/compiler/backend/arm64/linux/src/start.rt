@@ -1,0 +1,130 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
+//! The process's first instructions. The kernel starts them with the arguments at SP. The program's stack is a mapping of
+//! `RLIMIT_STACK` bytes, as on macOS, and SP stays where the kernel put it.
+
+ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+ghost { from Rattle.runtime.specs.Routines use AreFew };
+
+use crate::kernel::{self, SYS_EXIT_GROUP, SYS_GETRLIMIT, SYS_RT_SIGACTION};
+use crate::pages;
+use arm64_runtime::{pick_size, raw};
+use assembler::AluOp::{Add, Cmp};
+use assembler::Instruction::{Alu, Lea, Mov, MovAbs};
+use assembler::Register::{R10, R12, R13, R14, R15, Rax, Rbp, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::{Call, Jump, JumpIf, LoadAddress};
+use assembler::Source::{Imm, Reg};
+use assembler::{Assembler, Condition, Label};
+use object::{Code, Processor, Runtime, Symbol};
+use runtime::{Fills, MAX_STACK_BYTES, at, find_top, inputs, thread as shared};
+
+const RLIMIT_STACK: i32 = 3;
+
+const SIGPIPE: i32 = 13;
+
+/// It ends the process as an overflow if there is no room for a stack.
+pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) -> Option<Code>
+    requires { AreFew fills.now.ids fills.now.holes }
+{
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    raw(&mut asm, &[0x9100_03E3]); // mov x3, sp
+    // Of what this finds, only the strings' bounds are used. The top of the kernel's stack is of no interest here.
+    find_top(&mut asm);
+    inputs::record_bounds(&mut asm);
+    run_program(&mut asm, main, stack, tables, reserve, fills);
+    asm.finish().ok()
+}
+
+fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills)
+    requires is_arm { asm.old.processor ≡ Aarch64 }
+    requires few { AreFew fills.now.ids fills.now.holes }
+    ensures { SettlesWithin asm.old asm.new (2 ^ 30 + 16384) }
+{
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+
+    ask_for_limit(asm);
+    pick_size(asm, stack);
+    claim_stack(asm, stack, reserve, to_failed);
+    shared::record_settings(asm, tables);
+    run_main(asm, main, reserve, fills);
+
+    asm.bind(failed);
+    asm.refer(Jump, Symbol::Runtime(Runtime::Overflow));
+}
+
+/// Linux writes the limit at `rsi`, into the settings, which are filled in later.
+fn ask_for_limit(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 256 }
+{
+    asm.emit(Mov(Rdi, Imm(RLIMIT_STACK)));
+    shared::load_settings(asm, Rsi);
+    kernel::call(asm, SYS_GETRLIMIT);
+}
+
+/// Maps the main thread's region of `r12` bytes, and leaves its lowest address in `r13` and its end in `rsp`. If Linux
+/// refuses, it tries the default size once. It jumps to `failed` if that is refused too, or leaves no room for a call.
+fn claim_stack(asm: &mut Assembler, default: u64, reserve: i32, failed: Label)
+    requires is_arm { asm.old.processor ≡ Aarch64 }
+    requires is_made { IsMade asm.old failed }
+    ensures { SettlesWithin asm.old asm.new 2048 }
+{
+    let claimed = asm.new_label();
+    let to_claimed = claimed.label();
+
+    let again = asm.label_here();
+    asm.emit(Mov(Rsi, Reg(R12)));
+    runtime::pages::round_up_to_pages(asm);
+    pages::map_stack(asm);
+    asm.emit(Alu(Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::GreaterOrEqual), to_claimed);
+    asm.emit(MovAbs(Rcx, default.min(MAX_STACK_BYTES)));
+    asm.emit(Alu(Cmp, R12, Reg(Rcx)));
+    asm.jump(JumpIf(Condition::Equal), failed);
+    asm.emit(Mov(R12, Reg(Rcx)));
+    asm.jump(Jump, again);
+
+    asm.bind(claimed);
+    asm.emit(Mov(R13, Reg(Rax)));
+    asm.emit(Mov(Rsp, Reg(Rax)));
+    asm.emit(Alu(Add, Rsp, Reg(Rsi)));
+    asm.emit(Lea(Rcx, at(R13, reserve)));
+    asm.emit(Alu(Add, Rcx, Imm(16)));
+    asm.emit(Alu(Cmp, Rcx, Reg(Rsp)));
+    asm.jump(JumpIf(Condition::Above), failed);
+}
+
+/// `r13` has the stack's lowest address.
+fn run_main(asm: &mut Assembler, main: Symbol, reserve: i32, fills: &Fills)
+    requires is_arm { asm.old.processor ≡ Aarch64 }
+    requires few { AreFew fills.now.ids fills.now.holes }
+    ensures { SettlesWithin asm.old asm.new (2 ^ 30 + 2048) }
+{
+    shared::fill_in_pointers(asm);
+
+    asm.emit(Mov(Rbx, Reg(R13)));
+    asm.emit(Lea(R15, at(Rbx, reserve)));
+    asm.emit(Mov(Rbp, Imm(0)));
+    asm.emit(Mov(R14, Imm(0)));
+    fills.make_tables(asm);
+    ignore_broken_pipes(asm);
+
+    asm.refer(Call, main);
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    kernel::call(asm, SYS_EXIT_GROUP);
+}
+
+/// Writing to a closed pipe then gives an error, where it would have killed the process.
+fn ignore_broken_pipes(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 256 }
+{
+    asm.emit(Mov(Rdi, Imm(SIGPIPE)));
+    asm.refer(LoadAddress(Rsi), Symbol::Runtime(Runtime::IgnoreAction));
+    asm.emit(Mov(Rdx, Imm(0)));
+    asm.emit(Mov(R10, Imm(kernel::SIGNAL_SET_BYTES)));
+    kernel::call(asm, SYS_RT_SIGACTION);
+}

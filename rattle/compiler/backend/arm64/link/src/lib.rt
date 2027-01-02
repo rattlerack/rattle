@@ -4,7 +4,7 @@
 #![targets("x86_64-linux")]
 #![never_panics]
 
-//! Links a program for macOS on arm64.
+//! Links a program for arm64. What follows is about macOS, and [`link_for_linux`] says what differs for Linux.
 //!
 //! The linker lays a program out in three segments, each of whole pages of 4 KiB, and its proof is about those. macOS's
 //! pages have 16 KiB, and a page can't have two segments' rights. So this first adds unused items to the sections, after
@@ -15,8 +15,11 @@
 ghost { use Rattle.arm64_macho.specs as macho };
 ghost { from Rattle.arm64_macho.types use Placed };
 
+mod linux;
+
 use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u32_at, u64_at};
 use base::{ItemId, Name};
+pub use linux::link_for_linux;
 use object::{
     Code, Contents, Data, Declaration, Definition, Object, Symbol,
 };
@@ -28,7 +31,7 @@ const FARTHEST_CALL: u64 = 1 << 27;
 #[derive(Debug, Drop)]
 pub enum Error {
     Link(link::Error),
-    /// This item asks for a larger alignment than a page's, which macOS wouldn't keep.
+    /// This item asks for a larger alignment than a page's, which the system wouldn't keep.
     LargeAlignment(Name),
     /// The program is too large, or has too many imports.
     TooLarge,
@@ -48,21 +51,12 @@ pub fn link(
     foreign: Option<&Foreign<'_>>,
     pool: &Pool,
 ) -> Result<Vec<u8>, Error> {
-    check_alignments(&objects)?;
+    check_alignments(&objects, PAGE)?;
     let mut objects = objects;
     if let Some(foreign) = foreign {
         objects.push(stubs(&foreign.names)?);
     }
-    let [text, variables, _] = bounds(&objects, pool)?;
-    if variables.saturating_sub(text) >= FARTHEST_CALL {
-        objects = objects.into_iter().map(|it| with_stubs(it)).collect();
-    }
-
-    let [text, variables, end] = bounds(&objects, pool)?;
-    let before_text = missing(text);
-    let before_variables = missing(variables.wrapping_add(before_text));
-    let before_end = missing(end.wrapping_add(before_text).wrapping_add(before_variables));
-    objects.push(filler(before_text, before_variables, before_end));
+    objects = in_pages_of(objects, PAGE, pool)?;
 
     let program = match link::link(&objects, pool) {
         Ok(program) => program.to_vec(),
@@ -76,6 +70,24 @@ pub fn link(
     made.ok_or(Error::TooLarge)
 }
 
+/// Adds stubs to the calls of a large program, and unused items after which each segment starts where a page does.
+#[partial]
+fn in_pages_of(mut objects: Vec<Object>, page: u64, pool: &Pool) -> Result<Vec<Object>, Error>
+    requires { 0 < page }
+{
+    let [text, variables, _] = bounds(&objects, pool)?;
+    if variables.saturating_sub(text) >= FARTHEST_CALL {
+        objects = objects.into_iter().map(|it| with_stubs(it)).collect();
+    }
+
+    let [text, variables, end] = bounds(&objects, pool)?;
+    let before_text = missing(text, page);
+    let before_variables = missing(variables.wrapping_add(before_text), page);
+    let before_end = missing(end.wrapping_add(before_text).wrapping_add(before_variables), page);
+    objects.push(filler(before_text, before_variables, before_end));
+    Ok(objects)
+}
+
 fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {
     match link::bounds(objects, pool) {
         Ok(bounds) => Ok(bounds),
@@ -83,9 +95,11 @@ fn bounds(objects: &[Object], pool: &Pool) -> Result<[u64; 3], Error> {
     }
 }
 
-/// How far the next page of macOS's is.
-fn missing(address: u64) -> u64 {
-    (PAGE - address % PAGE) % PAGE
+/// How far the next page is.
+fn missing(address: u64, page: u64) -> u64
+    requires { 0 < page }
+{
+    (page - address % page) % page
 }
 
 /// Unused bytes of these sizes: constants, code, and variables that start as zeros. The linker's pages stay whole, so
@@ -131,11 +145,11 @@ fn stub(slot: u32) -> Code
     arm64_runtime::through_table(slot, 0xD61F_0200)
 }
 
-fn check_alignments(objects: &[Object]) -> Result<(), Error> {
+fn check_alignments(objects: &[Object], page: u64) -> Result<(), Error> {
     for object in objects {
         for batch in object.batches() {
             for definition in batch.definitions() {
-                if definition.contents().align() > PAGE {
+                if definition.contents().align() > page {
                     return Err(Error::LargeAlignment(definition.declaration().name().clone()));
                 }
             }

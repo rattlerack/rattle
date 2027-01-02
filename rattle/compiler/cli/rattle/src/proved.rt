@@ -36,7 +36,9 @@ pub fn write_executable(
     config: RuntimeConfig,
     pool: &Pool,
 ) -> Result<(), String> {
-    cli::steps::check_can_link(arguments.target)?;
+    if let BuildTarget::Arm64Linux = arguments.target {
+        return Err(String::from("error: this compiler proves no program for `aarch64-linux`, so build it with `proved = False`"));
+    }
     if let BuildTarget::Arm64Macos = arguments.target {
         return write_for_macos(arguments, verdict, ids, config, pool);
     }

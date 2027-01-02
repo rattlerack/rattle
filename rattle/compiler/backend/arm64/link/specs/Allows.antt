@@ -13,7 +13,9 @@ allowances = [
   ("", allocations),
   ("Error::impl-Drop::drop", fallible_allocations),
   ("bounds", unrestricted),
+  ("in_pages_of", unrestricted),
   ("link", unrestricted),
+  ("linux::link_for_linux", unrestricted),
   ("stub", unrestricted),
   ("stubs", unrestricted),
 ]

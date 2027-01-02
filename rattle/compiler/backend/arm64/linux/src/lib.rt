@@ -1,0 +1,122 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
+#![targets("x86_64-linux")]
+#![never_panics]
+
+//! The runtime over Linux's kernel, on arm64. It gives a program what x86-64's gives: the same symbols, with the same
+//! meaning for the code that calls them. No theorem covers it.
+
+ghost { from Rattle.runtime.specs.Routines use AreFew };
+
+mod calls;
+mod kernel;
+mod pages;
+mod sleep;
+mod start;
+mod thread;
+
+use assembler::Assembler;
+use assembler::Instruction::{Lea, Mov, Ret, Store, Ud2};
+use assembler::Register::{R8, R9, R10, Rdi, Rdx, Rsi, Rsp};
+use assembler::Source::Imm;
+use assembler::Width;
+use base::{ItemId, Name};
+use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
+use runtime::{Calls, Fills, RuntimeConfig, at, imports, inputs, settings, table_bytes};
+
+const STANDARD_ERROR: i32 = 2;
+
+const AT_CURSOR: i32 = -1;
+
+/// An object that calls `main` and exits with its result, as [`runtime::object`] does for x86-64. There is none if its
+/// start would be too long.
+pub fn object(
+    main: Declaration,
+    calls: &Calls,
+    fills: &Fills,
+    defaults: RuntimeConfig,
+    reserve: u32,
+) -> Option<Object>
+    requires fits { reserve < 2 ^ 31 }
+    requires few { AreFew fills.now.ids fills.now.holes }
+{
+    let (stack, tables) = (defaults.stack_size(), table_bytes(defaults.table_space()));
+    let reserve = reserve as i32;
+    let start = start::start(main.symbol(), stack, tables, reserve, fills)?;
+    let mut definitions = vec![
+        routine(Runtime::Start, "_start", start),
+        routine(Runtime::Overflow, "_overflow", breakpoint()),
+        routine(Runtime::MapPages, "_map_pages", pages::map(reserve)),
+        routine(Runtime::UnmapPages, "_unmap_pages", pages::unmap()),
+        routine(Runtime::RemapPages, "_remap_pages", pages::remap()),
+        routine(Runtime::Spawn, "_spawn", thread::spawn(reserve)),
+        routine(Runtime::Wait, "_wait", sleep::wait()),
+        routine(Runtime::Wake, "_wake", sleep::wake()),
+        routine(Runtime::IgnoreAction, "_ignore_action", ignore_action()),
+        routine(Runtime::Panic, "_panic", undefined()),
+        settings(tables),
+        inputs::bounds(),
+    ];
+    if calls.has(ItemId::root("report")) {
+        definitions.push(routine(Runtime::SystemCall(ItemId::root("report")), "_report", report()));
+    }
+    for (name, number, narrow) in calls::CALLS {
+        if calls.has(ItemId::root(name)) {
+            let symbol = Runtime::SystemCall(ItemId::root(name));
+            definitions.push(routine(symbol, &format!("_{name}"), kernel::routine(*number, *narrow)));
+        }
+    }
+    Some(Object::new(definitions, imports(main, fills)))
+}
+
+/// Those that a program may make.
+pub fn system_call_names() -> Vec<String> {
+    let mut names = Vec::with_capacity(calls::CALLS.len());
+    for call in calls::CALLS {
+        names.push(String::from(call.0));
+    }
+    names
+}
+
+fn routine(symbol: Runtime, name: &str, code: Code) -> Definition {
+    let declaration = Declaration::new(Symbol::Runtime(symbol), Name::new(name), Vec::new());
+    Definition::new(declaration, Contents::Code(code))
+}
+
+/// `udf` kills the process with SIGILL, even if that signal is blocked or ignored.
+fn undefined() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.emit(Ud2);
+    asm.finish_short()
+}
+
+/// `brk #1` kills the process with SIGTRAP, so an overflow can't be mistaken for a panic. A `udf` follows it, in case a
+/// debugger goes on.
+fn breakpoint() -> Code {
+    Code::new(vec![0x20, 0x00, 0x20, 0xD4, 0, 0, 0, 0], Vec::new())
+}
+
+/// A `struct sigaction` whose handler is `SIG_IGN`. It lies among the code, which never changes.
+fn ignore_action() -> Code {
+    let mut bytes = vec![1];
+    bytes.resize(32, 0);
+    Code::new(bytes, Vec::new())
+}
+
+/// `fn(text: *const u8, size: u64) -> i64`. It acts as `writev` of one buffer would. A program can't make this form of
+/// `pwritev2`, so a trace or a filter can tell a report from its writes.
+fn report() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.emit(Store(Width::Bits64, at(Rsp, -16), Rdi));
+    asm.emit(Store(Width::Bits64, at(Rsp, -8), Rsi));
+    asm.emit(Mov(Rdi, Imm(STANDARD_ERROR)));
+    asm.emit(Lea(Rsi, at(Rsp, -16)));
+    asm.emit(Mov(Rdx, Imm(1)));
+    asm.emit(Mov(R10, Imm(AT_CURSOR)));
+    asm.emit(Mov(R8, Imm(0)));
+    asm.emit(Mov(R9, Imm(0)));
+    kernel::call(&mut asm, kernel::SYS_PWRITEV2);
+    asm.emit(Ret);
+    asm.finish_short()
+}

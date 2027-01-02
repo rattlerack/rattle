@@ -72,8 +72,8 @@ fn ask_for_limit(asm: &mut Assembler)
     host::call(asm, Host::Limit);
 }
 
-/// Puts in `r12` the size of each stack: the limit, or the default if there is none or macOS gave none.
-fn pick_size(asm: &mut Assembler, default: u64)
+/// Puts in `r12` the size of each stack: the limit at `rsi`, or the default if there is none or the system gave none.
+pub fn pick_size(asm: &mut Assembler, default: u64)
     ensures { SettlesWithin asm.old asm.new 128 }
 {
     asm.emit(Mov(R12, Mem(at(Rsi, 0))));

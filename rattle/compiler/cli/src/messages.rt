@@ -130,6 +130,19 @@ fn macos_link_error(error: &arm64_link::Error, main: &str) -> String {
     }
 }
 
+fn arm64_linux_link_error(error: &arm64_link::Error, main: &str) -> String {
+    use arm64_link::Error;
+
+    match error {
+        Error::Link(error) => link_error(error, main),
+        Error::LargeAlignment(name) => format!(
+            "`{}` asks for a larger alignment than 64 KiB, which pages have at the most on arm64",
+            name.as_str()
+        ),
+        Error::TooLarge => String::from("the program is too large for an executable for arm64"),
+    }
+}
+
 pub fn needs_image(function: &str) -> String {
     format!("the program calls foreign code through `{function}`, so it needs an `--image`")
 }
@@ -241,6 +254,7 @@ pub fn build_error(error: &BuildError, main: &str) -> String {
         ),
         BuildError::Link(error) => link_error(error, main),
         BuildError::MacosLink(error) => macos_link_error(error, main),
+        BuildError::Arm64LinuxLink(error) => arm64_linux_link_error(error, main),
         BuildError::ForeignStackTooLarge => String::from(
             "`--foreign-stack` has to be less than 2 GiB",
         ),

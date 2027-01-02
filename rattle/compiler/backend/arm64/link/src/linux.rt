@@ -1,0 +1,89 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A program for Linux on arm64 is the linker's own ELF file, which is for x86-64, with three changes. Each segment starts
+//! at a page of 64 KiB, the largest that a kernel may have there. The header names the processor. So does the kind of the
+//! entries in the list of pointers, which the program's start fills in by itself, and only tools read that kind.
+
+use crate::{Error, check_alignments, in_pages_of};
+use arm64_macho::{u32_at, u64_at};
+use object::Object;
+use pool::Pool;
+
+const PAGE: u64 = 0x1_0000;
+
+/// `EM_AARCH64`, and where the header has it.
+const PROCESSOR: u16 = 183;
+const PROCESSOR_AT: usize = 18;
+
+/// `R_AARCH64_RELATIVE`
+const RELATIVE: u64 = 1027;
+
+const PT_LOAD: u64 = 1;
+const PT_DYNAMIC: u64 = 2;
+const DT_RELA: u64 = 7;
+const DT_RELASZ: u64 = 8;
+
+const SEGMENT_BYTES: usize = 56;
+const POINTER_ENTRY_BYTES: usize = 24;
+
+/// Makes an executable that starts at `Runtime::Start`.
+#[partial]
+pub fn link_for_linux(objects: Vec<Object>, pool: &Pool) -> Result<Vec<u8>, Error> {
+    check_alignments(&objects, PAGE)?;
+    let objects = in_pages_of(objects, PAGE, pool)?;
+    let mut file = match link::link(&objects, pool) {
+        Ok(program) => program.to_vec(),
+        Err(error) => return Err(Error::Link(error)),
+    };
+    change(&mut file).ok_or(Error::TooLarge)?;
+    Ok(file)
+}
+
+/// There is no answer if the file isn't as the linker writes it.
+#[partial]
+fn change(file: &mut Vec<u8>) -> Option<()> {
+    put(file, PROCESSOR_AT, &PROCESSOR.to_le_bytes())?;
+
+    let first = usize::try_from(u64_at(file, 32)?).ok()?;
+    let count = usize::try_from(u32_at(file, 56)? & 0xFFFF).ok()?;
+    let mut dynamic = None;
+    for index in 0..count {
+        let at = first.checked_add(index.checked_mul(SEGMENT_BYTES)?)?;
+        let kind = u32_at(file, at)?;
+        if kind == PT_LOAD {
+            // The linker's offsets are its addresses, so they agree modulo any page.
+            if u64_at(file, at.checked_add(16)?)? % PAGE != 0 {
+                return None;
+            }
+            put(file, at.checked_add(48)?, &PAGE.to_le_bytes())?;
+        } else if kind == PT_DYNAMIC {
+            let start = usize::try_from(u64_at(file, at.checked_add(8)?)?).ok()?;
+            dynamic = Some((start, usize::try_from(u64_at(file, at.checked_add(32)?)?).ok()?));
+        }
+    }
+
+    let (start, size) = dynamic?;
+    let (mut pointers, mut bytes) = (None, None);
+    for index in 0..size / 16 {
+        let at = start.checked_add(index.checked_mul(16)?)?;
+        let value = usize::try_from(u64_at(file, at.checked_add(8)?)?).ok()?;
+        match u64_at(file, at)? {
+            DT_RELA => pointers = Some(value),
+            DT_RELASZ => bytes = Some(value),
+            _ => {}
+        }
+    }
+    let pointers = pointers?;
+    for index in 0..bytes? / POINTER_ENTRY_BYTES {
+        let at = pointers.checked_add(index.checked_mul(POINTER_ENTRY_BYTES)?)?;
+        put(file, at.checked_add(8)?, &RELATIVE.to_le_bytes())?;
+    }
+    Some(())
+}
+
+fn put(file: &mut Vec<u8>, at: usize, bytes: &[u8]) -> Option<()> {
+    let place = file.get_mut(at..at.checked_add(bytes.len())?)?;
+    place.copy_from_slice(bytes);
+    Some(())
+}

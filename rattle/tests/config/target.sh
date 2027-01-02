@@ -36,9 +36,9 @@ for name in x86_64 linux X86_64-linux arm64-linux ''; do
     refused "error: unknown target \`$name\`" app.rt --target "$name"
 done
 
-# For Linux on arm64 it writes objects, by the one generator for that processor, and no programs yet.
-"$rattle" object --baseline --target aarch64-linux --library-crates core --crate-name core --output core.object "$core"
-refused "error: this compiler can't link a program for \`aarch64-linux\`" app.rt --baseline --target aarch64-linux
+# For Linux on arm64 there is one generator.
+build arm64 app.rt --target aarch64-linux
+[ "$(od -An -tu2 -j18 -N2 arm64 | tr -d ' ')" = 183 ]
 refused "error: only the baseline generator writes code for \`aarch64-linux\`" app.rt -O3 --target aarch64-linux
 
 { echo '#![targets()]'; cat app.rt; } > none.rt

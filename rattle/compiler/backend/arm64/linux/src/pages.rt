@@ -1,0 +1,257 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
+//! Mapping, unmapping and remapping memory, after the routines for x86-64.
+//!
+//! A kernel for arm64 has pages of 4, 16 or 64 KiB. A program takes them to have 64, and a mapping has to start at one of
+//! those. The kernel promises only its own, so [`map_aligned`] asks again, for more, if it gets another place.
+
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
+use crate::kernel::{self, SYS_MADVISE, SYS_MMAP, SYS_MREMAP, SYS_MUNMAP};
+use crate::thread::make_room;
+use assembler::Instruction::{Alu, Cmov, Lea, Mov, MovAbs, Ret, ShiftImm, Store};
+use assembler::Register::{R8, R9, R10, Rax, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::JumpIf;
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::{AluOp, Assembler, Condition, ShiftOp, Width};
+use object::{Code, Processor};
+use runtime::pages::{ADDRESS_SPACE_BYTES, at_least_one_byte};
+use runtime::{at, linux};
+
+/// The most that Linux has on arm64, which the logic takes a page to have.
+const PAGE_BYTES: i32 = 0x1_0000;
+
+const PROT_READ_WRITE: i32 = 0x3;
+
+const MAP_PRIVATE_ANONYMOUS: i32 = 0x22;
+
+const MAP_STACK: i32 = 0x2_0000;
+
+/// `MREMAP_MAYMOVE | MREMAP_FIXED`
+const MOVE_THERE: i32 = 3;
+
+const MADV_DONTNEED: i32 = 4;
+
+const MADV_HUGEPAGE: i32 = 14;
+
+const MADV_NOHUGEPAGE: i32 = 15;
+
+/// Where pages have 4 KiB. Elsewhere a huge page is larger, and the advice about it does nothing.
+const HUGE_PAGE_BYTES: i32 = 0x20_0000;
+
+/// Shifting a multiple of a quarter of a huge page left by this leaves zero.
+const ABOVE_QUARTER_BITS: u8 = 45;
+
+/// Threads take turns to unmap, but may discard side by side. That repays a call from this size on.
+const FEWEST_DISCARDED_BYTES: i32 = 0x4_0000;
+
+const NO_FILE: i32 = -1;
+
+/// `fn(size: u64) -> *mut u8`, which is null if Linux refuses. A size of one huge page asks for that. Other multiples of a
+/// quarter of one take what Linux gives, and the rest decline.
+pub fn map(reserve: i32) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+
+    asm.emit(Mov(Rsi, Reg(Rdi)));
+    at_least_one_byte(&mut asm);
+    asm.emit(MovAbs(Rax, ADDRESS_SPACE_BYTES));
+    asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rax)));
+    asm.jump(JumpIf(Condition::Above), to_failed);
+    round_up(&mut asm);
+    map_aligned(&mut asm);
+    linux::jump_if_failed(&mut asm, to_failed);
+    advise_on_huge_pages(&mut asm);
+    asm.emit(Ret);
+
+    asm.bind(failed);
+    make_room(&mut asm, reserve);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// Rounds `rsi` up to whole pages of 64 KiB.
+fn round_up(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 64 }
+{
+    asm.emit(Alu(AluOp::Add, Rsi, Imm(PAGE_BYTES - 1)));
+    asm.emit(Alu(AluOp::And, Rsi, Imm(-PAGE_BYTES)));
+}
+
+/// Asks for `rsi` bytes of zeros at a multiple of 64 KiB, which they are a multiple of too. It keeps `rsi`, and overwrites
+/// `rdi`, `rdx`, `r8`, `r9` and `r10`.
+///
+/// Linux puts each mapping below the last one, so most come aligned at once. Otherwise this gives that back, asks for 64 KiB
+/// more, and gives back what lies around the aligned part.
+fn map_aligned(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 2048 }
+{
+    let done = asm.new_label();
+    let to_done = done.label();
+    let no_head = asm.new_label();
+    let to_no_head = no_head.label();
+
+    call_mmap(asm, MAP_PRIVATE_ANONYMOUS);
+    linux::jump_if_failed(asm, to_done);
+    asm.emit(Mov(Rdx, Reg(Rax)));
+    asm.emit(Alu(AluOp::And, Rdx, Imm(PAGE_BYTES - 1)));
+    asm.jump(JumpIf(Condition::Equal), to_done);
+
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    kernel::call(asm, SYS_MUNMAP);
+    asm.emit(Alu(AluOp::Add, Rsi, Imm(PAGE_BYTES)));
+    call_mmap(asm, MAP_PRIVATE_ANONYMOUS);
+    asm.emit(Alu(AluOp::Sub, Rsi, Imm(PAGE_BYTES)));
+    linux::jump_if_failed(asm, to_done);
+
+    // The size waits in `rdx`, the start of what came in `r8`, and the aligned start in `r9`.
+    asm.emit(Mov(Rdx, Reg(Rsi)));
+    asm.emit(Mov(R8, Reg(Rax)));
+    asm.emit(Lea(R9, at(Rax, PAGE_BYTES - 1)));
+    asm.emit(Alu(AluOp::And, R9, Imm(-PAGE_BYTES)));
+    asm.emit(Mov(Rsi, Reg(R9)));
+    asm.emit(Alu(AluOp::Sub, Rsi, Reg(R8)));
+    asm.jump(JumpIf(Condition::Equal), to_no_head);
+    asm.emit(Mov(Rdi, Reg(R8)));
+    kernel::call(asm, SYS_MUNMAP);
+
+    // There is always something behind it, since less than 64 KiB lay before it.
+    asm.bind(no_head);
+    asm.emit(Lea(Rsi, at(R8, PAGE_BYTES)));
+    asm.emit(Alu(AluOp::Sub, Rsi, Reg(R9)));
+    asm.emit(Mov(Rdi, Reg(R9)));
+    asm.emit(Alu(AluOp::Add, Rdi, Reg(Rdx)));
+    kernel::call(asm, SYS_MUNMAP);
+    asm.emit(Mov(Rsi, Reg(Rdx)));
+    asm.emit(Mov(Rax, Reg(R9)));
+    asm.bind(done);
+}
+
+/// For the `rsi` bytes at `rax`, which it keeps. It is only advice, so a refusal doesn't matter.
+fn advise_on_huge_pages(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 256 }
+{
+    let done = asm.new_label();
+    let to_done = done.label();
+
+    asm.emit(Mov(Rdx, Reg(Rsi)));
+    asm.emit(ShiftImm(ShiftOp::Shl, Rdx, ABOVE_QUARTER_BITS));
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(HUGE_PAGE_BYTES)));
+    asm.emit(Cmov(Condition::Equal, Rdx, Rsi));
+    asm.emit(Alu(AluOp::Cmp, Rdx, Imm(0)));
+    asm.jump(JumpIf(Condition::Equal), to_done);
+
+    asm.emit(Mov(Rdx, Imm(MADV_NOHUGEPAGE)));
+    asm.emit(Mov(R8, Imm(MADV_HUGEPAGE)));
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(HUGE_PAGE_BYTES)));
+    asm.emit(Cmov(Condition::Equal, Rdx, R8));
+    asm.emit(Mov(Rdi, Reg(Rax)));
+    kernel::call(asm, SYS_MADVISE);
+    asm.emit(Mov(Rax, Reg(Rdi)));
+    asm.bind(done);
+}
+
+/// `fn(start: *mut u8, size: u64)`. If Linux refuses, the pages leak. A size of 0 does nothing, so an empty mapping's page
+/// leaks too.
+pub fn unmap() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let done = asm.new_label();
+    let to_done = done.label();
+    let small = asm.new_label();
+    let to_small = small.label();
+
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));
+    asm.jump(JumpIf(Condition::Equal), to_done);
+    round_up(&mut asm);
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(FEWEST_DISCARDED_BYTES)));
+    asm.jump(JumpIf(Condition::Below), to_small);
+    asm.emit(Mov(Rdx, Imm(MADV_DONTNEED)));
+    kernel::call(&mut asm, SYS_MADVISE);
+
+    asm.bind(small);
+    kernel::call(&mut asm, SYS_MUNMAP);
+    asm.bind(done);
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// `fn(start: *mut u8, size: u64, new_size: u64) -> *mut u8`, which is null if Linux refuses or isn't asked. The mapping
+/// grows where it is if it can. Otherwise this finds an aligned place, and has Linux move the pages there.
+pub fn remap() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let failed = asm.new_label();
+    let to_failed = failed.label();
+    let moves = asm.new_label();
+    let to_moves = moves.label();
+
+    // It neither shrinks a mapping nor grows an empty one.
+    asm.emit(Alu(AluOp::Cmp, Rsi, Imm(0)));
+    asm.jump(JumpIf(Condition::Equal), to_failed);
+    asm.emit(Alu(AluOp::Cmp, Rsi, Reg(Rdx)));
+    asm.jump(JumpIf(Condition::Above), to_failed);
+    asm.emit(MovAbs(Rax, ADDRESS_SPACE_BYTES));
+    asm.emit(Alu(AluOp::Cmp, Rdx, Reg(Rax)));
+    asm.jump(JumpIf(Condition::Above), to_failed);
+    round_up(&mut asm);
+    asm.emit(Alu(AluOp::Add, Rdx, Imm(PAGE_BYTES - 1)));
+    asm.emit(Alu(AluOp::And, Rdx, Imm(-PAGE_BYTES)));
+
+    asm.emit(Mov(R10, Imm(0)));
+    kernel::call(&mut asm, SYS_MREMAP);
+    linux::jump_if_failed(&mut asm, to_moves);
+    asm.emit(Ret);
+
+    asm.bind(moves);
+    asm.emit(Store(Width::Bits64, at(Rsp, -8), Rdi));
+    asm.emit(Store(Width::Bits64, at(Rsp, -16), Rsi));
+    asm.emit(Mov(Rsi, Reg(Rdx)));
+    map_aligned(&mut asm);
+    linux::jump_if_failed(&mut asm, to_failed);
+    asm.emit(Mov(R8, Reg(Rax)));
+    asm.emit(Mov(Rdx, Reg(Rsi)));
+    asm.emit(Mov(Rdi, Mem(at(Rsp, -8))));
+    asm.emit(Mov(Rsi, Mem(at(Rsp, -16))));
+    asm.emit(Mov(R10, Imm(MOVE_THERE)));
+    kernel::call(&mut asm, SYS_MREMAP);
+    // Linux may have unmapped the new place before it refused, and another thread may have it by now. So it leaks.
+    linux::jump_if_failed(&mut asm, to_failed);
+    asm.emit(Ret);
+
+    asm.bind(failed);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// Asks for `rsi` bytes of zeros, anywhere. They start at a page of the kernel's.
+fn call_mmap(asm: &mut Assembler, flags: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 128 }
+{
+    asm.emit(Mov(Rdi, Imm(0)));
+    asm.emit(Mov(Rdx, Imm(PROT_READ_WRITE)));
+    asm.emit(Mov(R10, Imm(flags)));
+    asm.emit(Mov(R8, Imm(NO_FILE)));
+    asm.emit(Mov(R9, Imm(0)));
+    kernel::call(asm, SYS_MMAP);
+}
+
+/// The same with no huge pages, or a stack's first byte could take 2 MiB.
+pub fn map_stack(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 128 }
+{
+    call_mmap(asm, MAP_PRIVATE_ANONYMOUS + MAP_STACK);
+}

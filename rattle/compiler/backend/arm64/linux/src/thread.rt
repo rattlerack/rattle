@@ -1,0 +1,182 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
+//! Threads, which the kernel starts, after the routines for x86-64. A thread's region has the program's stack and the
+//! thread locals. Our code never uses SP, and no signal has a handler, so SP needs no memory of its own.
+
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
+use crate::kernel::{self, SYS_CLONE, SYS_EXIT, SYS_MUNMAP};
+use crate::pages;
+use assembler::AluOp::{Add, Cmp, Sub};
+use assembler::Instruction::{Alu, CallIndirect, Cmov, Mov, Ret, Store};
+use assembler::Register::{R8, R9, R10, Rax, Rbx, Rcx, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::{Jump, JumpIf};
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::{Assembler, Condition, Register, Width};
+use object::{Code, Processor};
+use runtime::thread::{
+    enter_region, find_region_size, find_stack_end, load_locals_size, load_stack_size,
+};
+use runtime::{at, linux, slots};
+
+/// A thread shares its parent's memory, directories, files, signal handlers and semaphores. It also joins its thread
+/// group, so that an exit or an abort ends them all.
+const CLONE_FLAGS: i32 = 0x5_0f00;
+
+/// `fn(entry: fn(*mut u8), argument: *mut u8, size: u64) -> bool`, which is false if Linux refuses. `size` is the stack's,
+/// in bytes, and 0 means the default. The entry can't be a stand-in for a descriptor that isn't built yet.
+pub fn spawn(reserve: i32) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let child = asm.new_label();
+    let to_child = child.label();
+    let clone_failed = asm.new_label();
+    let to_clone_failed = clone_failed.label();
+    let map_failed = asm.new_label();
+    let to_map_failed = map_failed.label();
+
+    load_stack_size(&mut asm, Rax);
+    asm.emit(Alu(Cmp, Rdx, Imm(0)));
+    asm.emit(Cmov(Condition::Equal, Rdx, Rax));
+    asm.emit(Mov(R9, Reg(Rax)));
+
+    // `mmap` takes all six argument registers, so the entry and the argument wait on the stack.
+    asm.emit(Store(Width::Bits64, at(Rsp, -8), Rdi));
+    asm.emit(Store(Width::Bits64, at(Rsp, -16), Rsi));
+    asm.emit(Mov(Rsi, Reg(Rdx)));
+    find_region_size(&mut asm, reserve);
+    find_region(&mut asm);
+
+    // The child gets those two and its region in registers that `clone` ignores.
+    asm.emit(Mov(R8, Mem(at(Rsp, -16))));
+    asm.emit(Mov(R9, Mem(at(Rsp, -8))));
+    linux::jump_if_failed(&mut asm, to_map_failed);
+    asm.emit(Mov(Rdx, Reg(Rax)));
+
+    asm.emit(Mov(Rdi, Imm(CLONE_FLAGS)));
+    find_stack_end(&mut asm, Rdx);
+    kernel::call(&mut asm, SYS_CLONE);
+    linux::jump_if_failed(&mut asm, to_clone_failed);
+
+    // The flags still compare the result with 0, which is what the child gets.
+    asm.jump(JumpIf(Condition::Equal), to_child);
+    asm.emit(Mov(Rax, Imm(1)));
+    asm.emit(Ret);
+
+    asm.bind(clone_failed);
+    unmap(&mut asm, Rdx);
+    asm.bind(map_failed);
+    make_room(&mut asm, reserve);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+
+    asm.bind(child);
+    run_child(&mut asm, reserve);
+    asm.finish_short()
+}
+
+/// Puts in `rax` a region whose size is in `rsi`, or an error. It may come from a slot if the stack's size in `rdx` is
+/// the default, in `r9`.
+fn find_region(asm: &mut Assembler)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 3072 }
+{
+    let fresh = asm.new_label();
+    let to_fresh = fresh.label();
+    let taken = asm.new_label();
+    let to_taken = taken.label();
+    let found = asm.new_label();
+    let to_found = found.label();
+
+    asm.emit(Alu(Cmp, Rdx, Reg(R9)));
+    asm.jump(JumpIf(Condition::NotEqual), to_fresh);
+    slots::take(asm, slots::FIRST, R8);
+    asm.jump(JumpIf(Condition::NotEqual), to_taken);
+    slots::take(asm, slots::SECOND, R8);
+    asm.jump(JumpIf(Condition::Equal), to_fresh);
+
+    asm.bind(taken);
+    slots::clear_locals(asm);
+    asm.emit(Mov(Rax, Reg(R8)));
+    asm.jump(Jump, to_found);
+
+    asm.bind(fresh);
+    pages::map_stack(asm);
+    asm.bind(found);
+}
+
+fn run_child(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 6144 }
+{
+    asm.emit(Mov(Rbx, Reg(Rdx)));
+    enter_region(asm, reserve);
+
+    // A function pointer points to a descriptor, just after the address of its code. The callee finds its generic
+    // arguments there, through `r10`.
+    asm.emit(Mov(Rdi, Reg(R8)));
+    asm.emit(Mov(R10, Reg(R9)));
+    asm.emit(Mov(Rax, Mem(at(R10, -8))));
+    asm.emit(CallIndirect(Rax));
+    end_child(asm, reserve);
+}
+
+/// The thread gives up its region, and doesn't touch it again before it exits: a call to the kernel needs no memory.
+fn end_child(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 5120 }
+{
+    let not_left = asm.new_label();
+    let to_not_left = not_left.label();
+    let gone = asm.new_label();
+    let to_gone = gone.label();
+
+    slots::find_size(asm, reserve);
+    find_stack_end(asm, Rbx);
+    asm.emit(Alu(Cmp, Rsi, Reg(Rsp)));
+    asm.jump(JumpIf(Condition::NotEqual), to_not_left);
+    slots::offer(asm, slots::FIRST, to_gone);
+    slots::offer(asm, slots::SECOND, to_gone);
+
+    asm.bind(not_left);
+    asm.emit(Mov(Rsi, Reg(Rsp)));
+    unmap(asm, Rbx);
+    asm.bind(gone);
+    asm.emit(Mov(Rdi, Imm(0)));
+    kernel::call(asm, SYS_EXIT);
+}
+
+/// Unmaps a region whose stack ends at `rsi`.
+fn unmap(asm: &mut Assembler, region: Register)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 1024 }
+{
+    asm.emit(Mov(Rdi, Reg(region)));
+    load_locals_size(asm);
+    asm.emit(Alu(Add, Rsi, Reg(Rcx)));
+    asm.emit(Alu(Sub, Rsi, Reg(Rdi)));
+    kernel::call(asm, SYS_MUNMAP);
+}
+
+/// Unmaps what the slots hold. After a refusal, that may leave room to ask again.
+pub fn make_room(asm: &mut Assembler, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 6144 }
+{
+    release(asm, slots::FIRST, reserve);
+    release(asm, slots::SECOND, reserve);
+}
+
+fn release(asm: &mut Assembler, slot: i32, reserve: i32)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures { SettlesWithin asm.old asm.new 3072 }
+{
+    let done = asm.new_label();
+    let to_done = done.label();
+    slots::take(asm, slot, Rdi);
+    asm.jump(JumpIf(Condition::Equal), to_done);
+    slots::find_size(asm, reserve);
+    kernel::call(asm, SYS_MUNMAP);
+    asm.bind(done);
+}

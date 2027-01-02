@@ -181,17 +181,17 @@ pub fn shims(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     disk::write(arguments.output, source.as_bytes())
 }
 
-/// This compiler writes arm64's code for Linux, and has no runtime for it yet to link that with.
-pub fn check_can_link(target: BuildTarget) -> Result<(), String> {
+/// On Linux on arm64, a program can't be joined to foreign code yet.
+pub fn check_can_join(target: BuildTarget) -> Result<(), String> {
     match target {
         BuildTarget::X64Linux | BuildTarget::Arm64Macos => Ok(()),
-        BuildTarget::Arm64Linux => Err(format!("error: this compiler can't link a program for `{}`", target.name())),
+        BuildTarget::Arm64Linux => Err(format!("error: this compiler can't join foreign code to a program for `{}`", target.name())),
     }
 }
 
 #[unconfined]
 pub fn imports(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
-    check_can_link(arguments.target)?;
+    check_can_join(arguments.target)?;
     let (_, objects) = read_objects(arguments, pool)?;
     if let BuildTarget::Arm64Macos = arguments.target {
         return imports_for_macos(arguments, objects);
@@ -234,8 +234,8 @@ pub fn link_inputs(
     inputs: Vec<Input>,
     pool: &Pool,
 ) -> Result<(), String> {
-    check_can_link(arguments.target)?;
     if let Some(path) = arguments.image {
+        check_can_join(arguments.target)?;
         if let BuildTarget::Arm64Macos = arguments.target {
             return link_beside(arguments, path, stored::load_whole(inputs, pool)?, pool);
         }
@@ -248,8 +248,10 @@ pub fn link_inputs(
     parallel::leave(pool, inputs);
 
     let (limits, config) = (arguments.limits, arguments.runtime());
-    if let BuildTarget::Arm64Macos = arguments.target {
-        return link_for_macos(arguments, needed, None, pool);
+    match arguments.target {
+        BuildTarget::Arm64Macos => return link_for_macos(arguments, needed, None, pool),
+        BuildTarget::Arm64Linux => return link_for_arm64_linux(arguments, needed, pool),
+        BuildTarget::X64Linux => {}
     }
     let program = codegen::link_program(needed, arguments.crate_name, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
@@ -269,6 +271,15 @@ fn link_for_macos(
 ) -> Result<(), String> {
     let (name, limits, config) = (arguments.crate_name, arguments.limits, arguments.runtime());
     let program = codegen::link_for_macos(needed, codegen::declare_main(name), name, foreign, limits, config, pool).map_err(
+        |error| link_error(arguments, &error),
+    )?;
+    disk::write_executable(arguments.output, &Rope::from_vec(program))
+}
+
+#[unconfined]
+fn link_for_arm64_linux(arguments: &Arguments<'_>, needed: Vec<Object>, pool: &Pool) -> Result<(), String> {
+    let (main, limits, config) = (codegen::declare_main(arguments.crate_name), arguments.limits, arguments.runtime());
+    let program = codegen::link_for_arm64_linux(needed, main, limits, config, pool).map_err(
         |error| link_error(arguments, &error),
     )?;
     disk::write_executable(arguments.output, &Rope::from_vec(program))

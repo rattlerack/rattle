@@ -140,6 +140,27 @@ pub fn link_for_macos(
     arm64_link::link(objects, name, foreign, pool).map_err(|error| BuildError::MacosLink(error))
 }
 
+/// Like [`link_program`], for Linux on arm64. No theorem covers the result.
+#[never_panics]
+pub fn link_for_arm64_linux(
+    mut objects: Vec<Object>,
+    main: Declaration,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<Vec<u8>, BuildError> {
+    let fills = fills::unproved(&[fills::holders(&objects, pool)])?;
+    let reserve = tables::stack_reserve();
+    let calls = system_calls::in_objects(&objects, pool);
+    let Some(runtime) = arm64_linux::object(main, &calls, &fills, config, reserve) else {
+        return Err(BuildError::Arm64LinuxLink(arm64_link::Error::TooLarge));
+    };
+    objects.push(runtime);
+    objects.push(tables::object(Processor::Aarch64, limits));
+    objects.push(byte_routines(Processor::Aarch64));
+    arm64_link::link_for_linux(objects, pool).map_err(|error| BuildError::Arm64LinuxLink(error))
+}
+
 /// Like [`link_program`], for a program that libc starts. `objects` has its image's stubs too. A
 /// library has no `main_crate`.
 #[never_panics]

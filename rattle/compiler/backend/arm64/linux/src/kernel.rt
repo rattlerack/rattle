@@ -1,0 +1,116 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Linux's system calls on arm64.
+//!
+//! The kernel takes a call's number in X8 and its arguments in X0 to X5, leaves the result in X0, and keeps every other
+//! register and the flags. Of the vector registers it keeps the low halves, which are all that this uses.
+
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
+use arm64_runtime::raw;
+use assembler::Assembler;
+use assembler::Instruction::Ret;
+use object::{Code, Processor};
+
+pub const SYS_FUTEX: u16 = 98;
+
+pub const SYS_EXIT: u16 = 93;
+
+pub const SYS_EXIT_GROUP: u16 = 94;
+
+pub const SYS_SCHED_YIELD: u16 = 124;
+
+pub const SYS_RT_SIGACTION: u16 = 134;
+
+pub const SYS_GETRLIMIT: u16 = 163;
+
+pub const SYS_MUNMAP: u16 = 215;
+
+pub const SYS_MREMAP: u16 = 216;
+
+pub const SYS_CLONE: u16 = 220;
+
+pub const SYS_MMAP: u16 = 222;
+
+pub const SYS_MADVISE: u16 = 233;
+
+pub const SYS_PWRITEV2: u16 = 287;
+
+pub const SIGNAL_SET_BYTES: i32 = 8;
+
+/// `svc #0`
+const CALL_KERNEL: u32 = 0xD400_0001;
+
+/// Keeps `rbx`, `rsp`, `rbp` and `r8` in registers that our code doesn't use across instructions, and moves the arguments
+/// from `rdi`, `rsi`, `rdx`, `r10`, `r8` and `r9`, which are X7, X6, X2, X10, X8 and X9. No memory is touched, so this
+/// works before there is a stack and after a thread has unmapped its own.
+const ENTER: &[u32] = &[
+    0x9E67_011F, // fmov d31, x8
+    0xAA03_03EB, // mov x11, x3
+    0xAA04_03F0, // mov x16, x4
+    0xAA05_03F1, // mov x17, x5
+    0xAA07_03E0, // mov x0, x7
+    0xAA06_03E1, // mov x1, x6
+    0xAA0A_03E3, // mov x3, x10
+    0xAA08_03E4, // mov x4, x8
+    0xAA09_03E5, // mov x5, x9
+];
+
+const LEAVE: &[u32] = &[
+    0xAA0B_03E3, // mov x3, x11
+    0xAA10_03E4, // mov x4, x16
+    0xAA11_03E5, // mov x5, x17
+    0x9E66_03E8, // fmov x8, d31
+];
+
+/// As x86-64's `syscall` does, this takes the arguments in `rdi`, `rsi`, `rdx`, `r10`, `r8` and `r9`, leaves the result in
+/// `rax`, which is a negative error number on a failure, and overwrites `rcx` and `r11`.
+pub fn call(asm: &mut Assembler, number: u16)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 32 }
+{
+    raw(asm, ENTER);
+    raw(asm, &[number_in_x8(number), CALL_KERNEL]);
+    raw(asm, LEAVE);
+}
+
+/// `movz x8, #number`
+fn number_in_x8(number: u16) -> u32 {
+    0xD280_0008 + number as u32 * 32
+}
+
+/// The routine through which a program makes a call. A program has a function's arguments in `rdi`, `rsi`, `rdx`, `rcx`,
+/// `r8` and `r9`, and counts on `rbx`, `rsp` and `rbp` afterwards. A bit of `narrow` is set for each argument that is a
+/// `u32`, whose register's upper half may be dirty and is cleared, since a seccomp filter sees it.
+pub fn routine(number: u16, narrow: u8) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    raw(
+        &mut asm,
+        &[
+            0xAA03_03EB, // mov x11, x3
+            0xAA04_03F0, // mov x16, x4
+            0xAA05_03F1, // mov x17, x5
+            moved(0xAA07_03E0, narrow, 1), // mov x0, x7
+            moved(0xAA01_03E3, narrow, 8), // mov x3, x1
+            moved(0xAA06_03E1, narrow, 2), // mov x1, x6
+            moved(0xAA02_03E2, narrow, 4), // mov x2, x2
+            moved(0xAA08_03E4, narrow, 16), // mov x4, x8
+            moved(0xAA09_03E5, narrow, 32), // mov x5, x9
+            number_in_x8(number),
+            CALL_KERNEL,
+            0xAA0B_03E3, // mov x3, x11
+            0xAA10_03E4, // mov x4, x16
+            0xAA11_03E5, // mov x5, x17
+        ],
+    );
+    asm.emit(Ret);
+    asm.finish_short()
+}
+
+/// The `mov` itself, or that of the registers' lower halves if the argument of this bit is narrow.
+fn moved(word: u32, narrow: u8, bit: u8) -> u32 {
+    if narrow & bit == 0 { word } else { word & 0x7FFF_FFFF }
+}
