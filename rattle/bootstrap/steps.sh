@@ -158,13 +158,20 @@ generate_sources() {
   hash_compiler | compiler/cli/source-hash/quote.sh > build/compiler/cli/source-hash/src/lib.rt
 }
 
-# Every stage puts this hash in the files that it writes.
+# Every stage puts this hash in the files that it writes, and takes a file with its own hash at its word. So the hash covers
+# the sources of AnTT and of the facade over it too, without their tests.
+# compiler/cli/BUILD.bazel hashes the same files.
 hash_compiler() {
   local crate folders=()
   for crate in $(crates compiler/cli/rattle | grep -v cli/source-hash); do
     folders+=("$(dirname "$(root "$crate")")")
   done
-  find "${folders[@]}" -name '*.rt' | bazel/hash_sources.sh
+  {
+    find "${folders[@]}" -name '*.rt'
+    find compiler/antt-facade/src -name '*.rs'
+    find ../antt/Cargo.* ../antt/{crates,kernels} \( -name examples -o -name tests \) -prune -o \
+      \( -name '*.antt' -o -name '*.rs' -o -name 'Cargo.*' \) -print
+  } | bazel/hash_sources.sh
 }
 
 # The license header of a file of the model of x86, if it has one. The locks' sums leave it out, so it has only comments.
@@ -201,11 +208,8 @@ write_call_table() {
   done
 }
 
-# Lists the libraries of //bazel:stated_logic with their hashes. It fails if it finds none.
-hash_logic() {
-  rm -rf build/call-table
-  write_call_table build/call-table/src
-
+# Prints the folder and the name of each library of //bazel:stated_logic, with dependencies first.
+logic_folders() {
   awk 'NR == FNR { if (/^TARGETS_CALLS = /) wanted = 1; if (wanted) calls = calls $0 "\n"; if (/}$/) wanted = 0; next }
       /[|] TARGETS_CALLS [|]/ { printf "%s", calls }
       { print }' bazel/target.bzl bazel/BUILD.bazel |
@@ -215,7 +219,16 @@ hash_logic() {
       sub(/^antt:std/, "antt/lib", folder); sub(/^antt:native/, "antt/lib/native", folder)
       sub(/^antt:reals/, "antt/lib/reals", folder); sub(/^antt:/, "antt/port/", folder)
       sub(/^logic\/linux\/table/, "build/call-table", folder)
-      print folder, words[4] }' | grep . |
+      print folder, words[4] }'
+}
+
+# Lists those libraries with their hashes. It fails if it finds none.
+hash_logic() {
+  local folder library files
+  rm -rf build/call-table
+  write_call_table build/call-table/src
+
+  logic_folders | grep . |
     while read -r folder library; do
       files=$(cd "$folder/src" && find -L . -name '*.antt' | cut -c 3- | sort)
       bash bazel/hash_library.sh "$library" "$folder/src" $files

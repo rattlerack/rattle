@@ -9,6 +9,29 @@ load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# For the compiler's hash.
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["Cargo.*"] + [
+            "%s/**/%s" % (folder, file)
+            for folder in [
+                "crates",
+                "kernels",
+            ]
+            for file in [
+                "*.antt",
+                "*.rs",
+                "Cargo.*",
+            ]
+        ],
+        exclude = [
+            "**/examples/**",
+            "**/tests/**",
+        ],
+    ),
+)
+
 # The checks of antt's release profile.
 FLAGS = RUSTC_FLAGS + [
     "-Cdebug-assertions=off",

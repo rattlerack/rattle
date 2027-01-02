@@ -1,5 +1,6 @@
 # Copyright 2026 Anthropic PBC
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 load("//bazel:rust.bzl", "RUSTC_FLAGS")
@@ -9,6 +10,13 @@ FLAGS = RUSTC_FLAGS + [
     "-Funsafe-code",
     "-Zallow-features=",
 ]
+
+# For the compiler's hash.
+filegroup(
+    name = "sources",
+    srcs = glob(["src/**/*.rs"]),
+    visibility = ["//compiler/cli:__pkg__"],
+)
 
 rust_library(
     name = "antt-facade",

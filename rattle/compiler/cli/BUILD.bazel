@@ -53,10 +53,11 @@ all_sources(
     leaving_out = ["//compiler/cli/source-hash:compiler_source"],
 )
 
-# The bootstrap would take a label on a line of its own for a dependency.
+# AnTT and the facade over it count too, since a compiler takes a file with its own hash at its word. hash_compiler in
+# bootstrap/steps.sh hashes the same files. It would take a label on a line of its own for a dependency.
 genrule(
     name = "source_hash",
-    srcs = [":sources"] + ["//compiler/cli/rattle:sources"],
+    srcs = [":sources", "@antt_src//:sources"] + ["//compiler/cli/rattle:sources", "//compiler/antt-facade:sources"],
     outs = ["source.hash"],
     cmd = "printf '%s\\n' $(SRCS) | $(location //bazel:hash_sources.sh) > $@",
     tools = ["//bazel:hash_sources.sh"],
