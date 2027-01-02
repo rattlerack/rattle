@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! Scope checking (spec §3): names to binding sites, application sequences and left-hand
 //! sides through mixfix resolution (§2.4), patterns recognized, implicit structure kept
 //! syntactic — producing the [`crate::ast`] the elaborator consumes and the *resolution table* the
@@ -966,6 +966,10 @@ pub struct Scoper<'a, 't> {
     heads: Arc<crate::session::tree::Heads>,
     /// the first names of the header's `use` paths that were read among the libraries and are not written behind `package.` ([`Self::check_fresh`])
     read_as_libraries: Vec<Unmarked<'static>>,
+    /// modules brought into the header by a glob alone: unmarked spelling -> glob's shown path
+    glob_modules: TextMap<String, String>,
+    /// items brought into the header by a glob alone: unmarked spelling -> glob's shown path
+    glob_items: TextMap<String, String>,
     /// the first names of those that are written behind `package.`
     behind_package: Vec<Unmarked<'static>>,
     /// the budget of the thread this scoper runs on ([`Scoper::new`]). Every cycle of
@@ -1446,6 +1450,8 @@ impl<'a, 't> Scoper<'a, 't> {
             libraries: None,
             heads: Default::default(),
             read_as_libraries: Vec::new(),
+            glob_modules: TextMap::default(),
+            glob_items: TextMap::default(),
             behind_package: Vec::new(),
             stack,
             in_private: false,
