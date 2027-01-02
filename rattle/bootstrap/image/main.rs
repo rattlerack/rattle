@@ -6,6 +6,8 @@
 #![no_main]
 
 mod allocator;
+// It is in x86-64's vector instructions. On arm64 musl's own routines serve.
+#[cfg(target_arch = "x86_64")]
 mod memory;
 
 #[path = "antt.shims"]

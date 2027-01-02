@@ -25,6 +25,7 @@ runs:
         RUSTC_VERSION: "rustc 1.99.0-nightly (d453bdd8f 2026-08-14)"
         QUICKRUST_URL: https://release.machinefabric.com/quickrust/release/1.192.1846/qrust-1.192.1846
         QUICKRUST_LINUX_SHA256: b0b7e17b052859c866958d09c3e6778a101562b4a3e9e326573a5aad62220f33
+        QUICKRUST_LINUX_ARM64_SHA256: 32037308d7c8751358a6068d9c88e9bd664ac65dcfa9605f9c8796200b8ea90a
         QUICKRUST_MACOS_SHA256: 856e2f584ddfa42ee8102a4a93ca633639b5634622c36d19c881af57ac98ad66
       run: |
         mkdir -p "$LOGS"
@@ -41,11 +42,19 @@ runs:
             df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
           } | tee "$LOGS/runner.txt"
         else
-          archive=$QUICKRUST_URL-linux-x86_64.tar.gz archive_sha256=$QUICKRUST_LINUX_SHA256 targets=(--target x86_64-unknown-linux-musl)
+          targets=(--target "$(uname -m)-unknown-linux-musl")
+          case $(uname -m) in
+            x86_64) archive=$QUICKRUST_URL-linux-x86_64.tar.gz archive_sha256=$QUICKRUST_LINUX_SHA256 ;;
+            aarch64) archive=$QUICKRUST_URL-linux-arm64.tar.gz archive_sha256=$QUICKRUST_LINUX_ARM64_SHA256 ;;
+            *) echo "error: no toolchain is pinned for $(uname -m)" >&2; exit 1 ;;
+          esac
           {
             echo "runner $(uname -srm); $(nproc --all) logical CPUs"
             grep -E '^(MemTotal|SwapTotal)' /proc/meminfo
-            awk -F ': ' '/^model name/ { print "cpu", $2; exit }' /proc/cpuinfo
+            # An ARM processor has numbers in place of a name, and its features say which instructions it has.
+            awk -F ': ' '/^model name/ { print "cpu", $2; exit }
+              /^(CPU (implementer|variant|part|revision)|Features)/ { sub(/[ \t]+$/, "", $1); print "cpu", $1, $2 } /^$/ { exit }' /proc/cpuinfo
+            echo "page_bytes $(getconf PAGESIZE)"
             df -k "$GITHUB_WORKSPACE" | tail -n 1 | awk '{ print "disk_free_kib", $4 }'
           } | tee "$LOGS/runner.txt"
           sudo apt-get install --yes --no-install-recommends time > /dev/null
