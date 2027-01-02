@@ -1,0 +1,138 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The calls that the library makes otherwise on arm64, and what Linux writes of each struct whose size is arm64's own.
+//! It works in an empty folder, and takes the address of a server that is there and of one that never answers.
+
+use std::fs::{self, File, Metadata, OpenOptions, Permissions};
+use std::io::{self, ErrorKind};
+use std::net::{SocketAddr, TcpStream};
+use std::os::fd::AsRawFd;
+use std::os::linux;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt, chown, lchown, symlink};
+use std::time::{Duration, Instant};
+
+const O_DIRECTORY: i32 = 0o40000;
+const O_NOFOLLOW: i32 = 0o100000;
+const O_DIRECT: i32 = 0o200000;
+
+fn main() -> io::Result<()> {
+    links_and_folders()?;
+    statuses()?;
+    flags()?;
+    rooms()?;
+    waits()
+}
+
+fn links_and_folders() -> io::Result<()> {
+    fs::create_dir("folder")?;
+    fs::create_dir_all("folder/a/b/c")?;
+    fs::write("folder/file", "some text")?;
+    symlink("file", "folder/link")?;
+    assert!(fs::read_link("folder/link")?.as_os_str() == "file");
+    assert!(fs::symlink_metadata("folder/link")?.is_symlink() && !fs::metadata("folder/link")?.is_symlink());
+
+    fs::set_permissions("folder/file", Permissions::from_mode(0o640))?;
+    assert!(fs::metadata("folder/file")?.mode() & 0o777 == 0o640);
+    let own = fs::metadata("folder/file")?;
+    chown("folder/link", Some(own.uid()), Some(own.gid()))?;
+    lchown("folder/link", None, Some(own.gid()))?;
+
+    // What a link leads to stays, since this names each file by its open parent and follows none.
+    fs::create_dir("kept")?;
+    fs::write("kept/file", "kept")?;
+    symlink("../../kept", "folder/a/away")?;
+    assert!(fs::remove_dir("folder/a").is_err());
+    fs::remove_dir("folder/a/b/c")?;
+    fs::remove_dir_all("folder")?;
+    assert!(!fs::exists("folder")? && fs::read_to_string("kept/file")? == "kept");
+    Ok(())
+}
+
+/// The two ways to ask, by `stat` and by `statx`, and for `run.sh` to compare with what the system's own tool says.
+fn statuses() -> io::Result<()> {
+    fs::hard_link("kept/file", "kept/second")?;
+    for path in ["kept/file", "/dev/null", "kept"] {
+        let (by_stat, by_statx) = (File::open(path)?.metadata()?, fs::metadata(path)?);
+        let said = all_of(&by_stat);
+        assert!(said == all_of(&by_statx));
+        println!("{path} {said}");
+    }
+    Ok(())
+}
+
+fn all_of(it: &Metadata) -> String {
+    format!(
+        "{} {} {:x} {} {} {} {} {} {} {} {}",
+        it.dev(), it.ino(), it.mode(), it.nlink(), it.uid(), it.gid(), it.rdev(), it.size(), it.blksize(), it.blocks(), it.mtime()
+    )
+}
+
+fn flags() -> io::Result<()> {
+    let with = |flags: i32, path: &str| OpenOptions::new().read(true).custom_flags(flags).open(path).err().map(|it| it.kind());
+    assert!(with(0, "kept/file").is_none() && with(O_DIRECTORY, "kept").is_none());
+    assert!(with(O_DIRECTORY, "kept/file") == Some(ErrorKind::NotADirectory));
+    symlink("file", "kept/link")?;
+    assert!(with(0, "kept/link").is_none() && with(O_NOFOLLOW, "kept/link").is_some());
+    assert!(with(O_DIRECT, "kept/file") == Some(ErrorKind::InvalidInput));
+    Ok(())
+}
+
+/// Has Linux write into the start of a larger buffer. It has to change the last word before the struct's end, which each of
+/// these calls writes, or the struct isn't this large, and no byte behind it.
+fn fills<F: Fn(&mut [u8]) -> isize + Drop>(name: &str, size: usize, last: usize, call: F) {
+    let mut kept = true;
+    let mut changed = false;
+    for mark in [0xA5u8, 0x5A] {
+        let mut buffer = [mark; 512];
+        assert!(call(buffer.split_at_mut(size).0) >= 0, "{name}");
+        kept &= buffer[size..].iter().all(|it| *it == mark);
+        changed |= buffer[last..size].iter().any(|it| *it != mark);
+    }
+    assert!(kept, "{name} writes past its buffer");
+    assert!(changed, "{name} leaves the end of its buffer");
+}
+
+fn rooms() -> io::Result<()> {
+    let file = File::open("kept/file")?;
+    let descriptor = file.as_raw_fd().cast_unsigned();
+    fills("fstat", 128, 120, |it| linux::fstat(descriptor, it));
+    fills("newfstatat", 128, 120, |it| linux::newfstatat(descriptor, "\0".as_bytes(), it, 0x1000));
+    fills("statx", 256, 248, |it| linux::statx(descriptor, "\0".as_bytes(), 0x1000, 0xfff, it));
+    fills("fstatfs", 120, 112, |it| linux::fstatfs(descriptor, it));
+    fills("getrusage", 144, 136, |it| linux::getrusage(0, it));
+    fills("uname", 390, 325, |it| linux::uname(it));
+    fills("times", 32, 24, |it| linux::times(it));
+    fills("clock_gettime", 16, 8, |it| linux::clock_gettime(1, it));
+
+    // Two descriptors are ready, and their two events lie 16 bytes apart on arm64.
+    let epoll = linux::epoll_create1(0) as u32;
+    let mut pair = [0u8; 8];
+    for word in [0x1111_2222_3333_4444u64, 0x5555_6666_7777_8888] {
+        assert!(linux::pipe2(&mut pair, 0) == 0);
+        let [_, _, _, _, a, b, c, d] = pair;
+        let mut event = [0u8; 16];
+        event[0] = 4; // EPOLLOUT
+        event[8..].copy_from_slice(&word.to_le_bytes());
+        assert!(linux::epoll_ctl_add(epoll, 1, u32::from_le_bytes([a, b, c, d]), Some(&event)) == 0);
+    }
+    fills("epoll_pwait", 32, 24, |it| linux::epoll_pwait(epoll, it, 2, 0, 0));
+    let mut events = [0u8; 32];
+    assert!(linux::epoll_pwait(epoll, &mut events, 2, 0, 0) == 2);
+    println!("events {:x?} {:x?}", &events[8..16], &events[24..32]);
+    Ok(())
+}
+
+fn waits() -> io::Result<()> {
+    let mut arguments = std::env::args().skip(1);
+    let there: SocketAddr = arguments.next().unwrap().parse().unwrap();
+    let silent: SocketAddr = arguments.next().unwrap().parse().unwrap();
+    TcpStream::connect_timeout(&there, Duration::from_secs(5))?;
+
+    let start = Instant::now();
+    let refused = TcpStream::connect_timeout(&silent, Duration::from_millis(1250)).err().map(|it| it.kind());
+    let took = start.elapsed();
+    assert!(refused == Some(ErrorKind::TimedOut), "{refused:?}");
+    assert!(took >= Duration::from_millis(1200) && took < Duration::from_secs(5), "{took:?}");
+    Ok(())
+}

@@ -102,7 +102,7 @@ fn slot_of(host: Host) -> (u32, Kind)
 
 /// Stores X2 to X10, X12 to X15, X30 and the flags below SP, which are those that the runtime keeps and a C function
 /// may not.
-const SAVE: &[u32] = &[
+pub const SAVE: &[u32] = &[
     0xD102_03FF, // sub sp, sp, #128
     0xA900_0FE2, // stp x2, x3, [sp]
     0xA901_17E4, // stp x4, x5, [sp, #16]
@@ -117,7 +117,7 @@ const SAVE: &[u32] = &[
 
 /// Linux's argument registers to Apple's: `rdi`, `rsi`, `r10`, `r8` and `r9` are X7, X6, X10, X8 and X9, and go to
 /// X0, X1, X3, X4 and X5. `rdx` is X2 already.
-const ARGUMENTS: &[u32] = &[
+pub const ARGUMENTS: &[u32] = &[
     0xAA07_03E0, // mov x0, x7
     0xAA06_03E1, // mov x1, x6
     0xAA0A_03E3, // mov x3, x10
@@ -125,7 +125,7 @@ const ARGUMENTS: &[u32] = &[
     0xAA09_03E5, // mov x5, x9
 ];
 
-const RESTORE: &[u32] = &[
+pub const RESTORE: &[u32] = &[
     0xF940_3BF0, // ldr x16, [sp, #112]
     0xD51B_4210, // msr nzcv, x16
     0xA940_0FE2, // ldp x2, x3, [sp]

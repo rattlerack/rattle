@@ -19,7 +19,7 @@ mod linux;
 
 use arm64_macho::{Image, PAGE, Placed, Segment, bytes_of, loads_of, u32_at, u64_at};
 use base::{ItemId, Name};
-pub use linux::link_for_linux;
+pub use linux::{link_for_linux, link_to_join};
 use object::{
     Code, Contents, Data, Declaration, Definition, Object, Symbol,
 };

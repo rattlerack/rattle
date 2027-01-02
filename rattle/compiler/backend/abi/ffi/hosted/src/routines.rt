@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The routines in which a hosted program differs from a standalone one.
 //!
@@ -9,6 +10,7 @@
 ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
 
 use crate::boundary::LIBC;
+use crate::elf::Machine;
 use crate::enter;
 use assembler::AluOp::{Add, Cmp, Sub};
 use assembler::Instruction::{
@@ -21,7 +23,7 @@ use assembler::{Address, Assembler, Condition, Label, Register, Width};
 use base::{ItemId, Name};
 use limits::STACK_GUARD_BYTES;
 use object::{
-    Code, Contents, Declaration, Definition, Marker, Object, Runtime, Symbol, foreign_id,
+    Code, Contents, Declaration, Definition, Field, Marker, Object, Relocation, Runtime, Symbol, foreign_id,
 };
 use runtime::RuntimeConfig;
 
@@ -113,15 +115,35 @@ pub fn export_symbol(name: &str) -> String {
     format!("export {name}")
 }
 
-/// Defines a foreign function as a jump to this far below the load address.
-pub fn stub(name: &str, distance: u64) -> Definition {
+/// Defines a foreign function as a jump to this far below the load address. There is none for more than 4 GiB on arm64.
+pub fn stub(machine: Machine, name: &str, distance: u64) -> Option<Definition> {
+    if machine == Machine::Aarch64 {
+        return Some(define(Declaration::foreign(name), arm64_stub(u32::try_from(distance).ok()?)));
+    }
     let mut asm = Assembler::new();
     asm.refer(LoadAddress(R11), Symbol::Marker(Marker::LoadAddress));
     asm.emit(MovAbs(R10, distance));
     asm.emit(Alu(Sub, R11, Reg(R10)));
     asm.emit(adapters::bound_floats());
     asm.emit(JumpIndirect(R11));
-    define(Declaration::foreign(name), asm.finish_short())
+    Some(define(Declaration::foreign(name), asm.finish_short()))
+}
+
+/// C may overwrite X16 and X17 in any call, so they hold no argument.
+fn arm64_stub(distance: u32) -> Code {
+    let mut bytes = Vec::new();
+    for word in [
+        0x9000_0010, // adrp x16, load address
+        0x9100_0210, // add x16, x16, load address
+        0xD280_0011 | (distance & 0xFFFF) << 5, // movz x17, #low
+        0xF2A0_0011 | (distance >> 16) << 5, // movk x17, #high, lsl #16
+        0xCB11_0210, // sub x16, x16, x17
+        0xD61F_0200, // br x16
+    ] {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    let start = Symbol::Marker(Marker::LoadAddress);
+    Code::new(bytes, vec![Relocation::new(0, Field::PageHigh(16), start), Relocation::new(4, Field::PageLow(16), start)])
 }
 
 fn replacement(symbol: Symbol, is_library: bool, reserve: i32) -> Option<Code> {

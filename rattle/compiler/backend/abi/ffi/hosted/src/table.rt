@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The import table, which is all that the system's linker sees of a Rattle program.
 //!
@@ -8,7 +9,7 @@
 //! jumps, and the join fills in the others.
 
 use crate::boundary::{Boundary, LIBC};
-use crate::elf::{self, Header, Section, Symbol};
+use crate::elf::{self, Header, Machine, Section, Symbol};
 use assembler::Instruction::{Alu, JumpIndirect, Lea};
 use assembler::Register::{Rax, Rbx, Rsi};
 use assembler::{Address, AluOp, Assembler, RelativeOp, Source};
@@ -20,6 +21,12 @@ pub const SECTION_NAME: &str = ".rattle.imports";
 /// A `jmp` through the global offset table, which reaches any address. The distance to its entry
 /// there is yet to be filled in.
 const JUMP: [u8; 6] = [0xff, 0x25, 0, 0, 0, 0];
+
+/// arm64's `main`: `adr x16, word; ldr x17, [x16]; add x16, x16, x17; br x16; word:`. It keeps its arguments.
+const ARM_ENTER: [u32; 4] = [0x1000_0090, 0xF940_0211, 0x8B11_0210, 0xD61F_0200];
+
+/// arm64's jump through that table: `adrp x16, entry; ldr x16, [x16, entry]; br x16`.
+const ARM_JUMP: [u32; 3] = [0x9000_0010, 0xF940_0210, 0xD61F_0200];
 
 /// The bytes that start an import's entry and an export's.
 const IMPORT: u8 = 0xf4;
@@ -40,6 +47,10 @@ const R_X86_64_64: u64 = 1;
 
 const R_X86_64_GOTPCREL: u64 = 9;
 
+const R_AARCH64_ADR_GOT_PAGE: u64 = 311;
+
+const R_AARCH64_LD64_GOT_LO12_NC: u64 = 312;
+
 const RELOCATION_BYTES: u64 = 24;
 
 /// A distance counts from its own end, so its addend is -4.
@@ -57,11 +68,14 @@ const CONSTRUCTORS: u64 = 6;
 /// The one local symbol, which stands for the table.
 const TABLE_SYMBOL: u64 = 1;
 
-/// Returns an ELF object with the import table of this program.
-pub fn imports(boundary: &Boundary) -> Vec<u8> {
+/// Returns an ELF object with the import table of this program. On arm64 the boundary names what the runtime calls too, and
+/// has no exports.
+pub fn imports(boundary: &Boundary, machine: Machine) -> Vec<u8> {
     let (mut names, mut exported) = (BTreeSet::new(), BTreeSet::new());
-    for function in LIBC {
-        names.insert(function);
+    if machine == Machine::X86_64 {
+        for function in LIBC {
+            names.insert(function);
+        }
     }
     for import in &boundary.imports {
         names.insert(import.as_str());
@@ -72,7 +86,7 @@ pub fn imports(boundary: &Boundary) -> Vec<u8> {
     }
 
     // An import of an exported name goes through the export's jump.
-    let mut writer = Writer::new(boundary.is_library());
+    let mut writer = Writer::new(machine, boundary.is_library());
     for name in names.iter() {
         if exported.contains(name) {
             writer.export(name);
@@ -85,7 +99,12 @@ pub fn imports(boundary: &Boundary) -> Vec<u8> {
 
 /// What the table begins with, which ends in a jump to `_start`. A program's `main` first puts in
 /// `rbx` the first stack pointer, which is a word below `argv`. It keeps its arguments' registers.
-pub fn first_code(is_library: bool) -> Vec<u8> {
+pub fn first_code(machine: Machine, is_library: bool) -> Vec<u8> {
+    if machine == Machine::Aarch64 {
+        let mut bytes = words(&ARM_ENTER);
+        bytes.extend_from_slice(&0u64.to_le_bytes());
+        return bytes;
+    }
     if is_library {
         return jump_into_program();
     }
@@ -100,6 +119,14 @@ pub fn first_code(is_library: bool) -> Vec<u8> {
     ));
     let mut bytes = asm.finish_short().bytes().to_vec();
     bytes.append(&mut jump_into_program());
+    bytes
+}
+
+fn words(words: &[u32]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for word in words {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
     bytes
 }
 
@@ -134,31 +161,37 @@ pub struct Entry {
     pub(crate) end: u64,
 }
 
-pub fn read_entries(table: &[u8], is_library: bool) -> Option<Vec<Entry>> {
+pub fn read_entries(table: &[u8], machine: Machine, is_library: bool) -> Option<Vec<Entry>> {
     let mut entries = Vec::new();
-    let mut start = first_code(is_library).len() as u64;
+    let mut start = first_code(machine, is_library).len() as u64;
     for _count in 0..table.len() {
         if start >= table.len() as u64 {
             break;
         }
-        let entry = entry_at(table, start)?;
+        let entry = entry_at(table, machine, start)?;
         start = entry.end;
         entries.push(entry);
     }
     Some(entries)
 }
 
-fn entry_at(table: &[u8], offset: u64) -> Option<Entry> {
+fn entry_at(table: &[u8], machine: Machine, offset: u64) -> Option<Entry> {
     let text = elf::string_at(table, offset)?;
     let (kind, name) = text.split_first()?;
 
     let is_export = *kind == EXPORT;
-    let jump_bytes = if is_export {
-        jump_into_program().len()
-    } else {
-        JUMP.len()
+    let jump_bytes = match machine {
+        Machine::X86_64 if is_export => jump_into_program().len(),
+        Machine::X86_64 => JUMP.len(),
+        Machine::Aarch64 if is_export => return None,
+        Machine::Aarch64 => 4 * ARM_JUMP.len(),
     };
-    let start = offset.checked_add(text.len() as u64)?.checked_add(1)?;
+    let after_name = offset.checked_add(text.len() as u64)?.checked_add(1)?;
+    let start = match machine {
+        Machine::X86_64 => after_name,
+        // arm64's instructions are aligned.
+        Machine::Aarch64 => after_name.checked_next_multiple_of(4)?,
+    };
     Some(Entry {
         name: Name::new(std::str::from_utf8(name).ok()?),
         is_export,
@@ -169,6 +202,7 @@ fn entry_at(table: &[u8], offset: u64) -> Option<Entry> {
 
 #[derive(Drop)]
 struct Writer {
+    machine: Machine,
     is_library: bool,
     table: Vec<u8>,
     relocations: Vec<u8>,
@@ -177,10 +211,11 @@ struct Writer {
 }
 
 impl Writer {
-    fn new(is_library: bool) -> Writer {
+    fn new(machine: Machine, is_library: bool) -> Writer {
         let mut writer = Writer {
+            machine,
             is_library,
-            table: first_code(is_library),
+            table: first_code(machine, is_library),
             relocations: Vec::new(),
             symbols: vec![0; elf::SYMBOL_BYTES as usize],
             strings: vec![0],
@@ -193,6 +228,9 @@ impl Writer {
     }
 
     fn import(&mut self, name: &str) {
+        if self.machine == Machine::Aarch64 {
+            return self.import_for_arm64(name);
+        }
         self.label(IMPORT, name);
         let distance = self.table.len() as u64 + 2;
         let symbol = self.symbols.len() as u64 / elf::SYMBOL_BYTES;
@@ -202,6 +240,22 @@ impl Writer {
         elf::push(&mut self.relocations, 8, &[distance]);
         elf::push(&mut self.relocations, 4, &[R_X86_64_GOTPCREL, symbol]);
         elf::push(&mut self.relocations, 8, &[DISTANCE_ADDEND]);
+    }
+
+    fn import_for_arm64(&mut self, name: &str) {
+        self.label(IMPORT, name);
+        let padding = self.table.len().wrapping_neg() % 4;
+        self.table.append(&mut vec![0; padding]);
+        let start = self.table.len() as u64;
+        let symbol = self.symbols.len() as u64 / elf::SYMBOL_BYTES;
+        self.symbol(name, elf::STB_GLOBAL, 0, 0);
+        self.table.append(&mut words(&ARM_JUMP));
+
+        elf::push(&mut self.relocations, 8, &[start]);
+        elf::push(&mut self.relocations, 4, &[R_AARCH64_ADR_GOT_PAGE, symbol]);
+        elf::push(&mut self.relocations, 8, &[0, start + 4]);
+        elf::push(&mut self.relocations, 4, &[R_AARCH64_LD64_GOT_LO12_NC, symbol]);
+        elf::push(&mut self.relocations, 8, &[0]);
     }
 
     fn export(&mut self, name: &str) {
@@ -266,6 +320,10 @@ impl Writer {
 
         let table = Section {
             flags: SHF_ALLOC_EXECINSTR,
+            align: match self.machine {
+                Machine::X86_64 => 0,
+                Machine::Aarch64 => 8,
+            },
             ..self.section(SECTION_NAME, elf::SHT_PROGBITS)
         };
         let relocations = Section {
@@ -295,6 +353,7 @@ impl Writer {
         sections.append(&mut constructor);
 
         let header = Header {
+            machine: self.machine,
             kind: elf::ET_REL,
             entry: 0,
             segments: 0,

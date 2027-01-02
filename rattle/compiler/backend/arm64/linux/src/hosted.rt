@@ -1,0 +1,169 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What differs in a program that is joined to foreign code. The C library starts it and its threads, and our code still
+//! makes its own calls to the kernel.
+//!
+//! C runs on the thread's own stack at SP, which our code never uses. The main thread's is the kernel's. Another thread's is
+//! the C library's, which is asked for as much as the thread has for our code and what `--foreign-stack` adds to that.
+
+ghost { from Rattle.assembler.specs.Labels use SettlesWithin };
+ghost { from Rattle.object.types use Aarch64 };
+
+use crate::pages;
+use crate::thread::{find_region, give_up_region, make_room, run_entry, unmap};
+use arm64_runtime::{ARGUMENTS, RESTORE, SAVE, raw};
+use assembler::AluOp::{Add, Cmp};
+use assembler::Instruction::{Alu, Cmov, Lea, Mov, Ret, Store, ZeroExtend};
+use assembler::Register::{R8, R9, R10, R11, Rax, Rdi, Rdx, Rsi, Rsp};
+use assembler::RelativeOp::{JumpIf, LoadAddress};
+use assembler::Source::{Imm, Mem, Reg};
+use assembler::{Assembler, Condition, Width};
+use object::{Code, Processor, Symbol, foreign_id};
+use runtime::thread::{find_region_size, find_stack_end, load_stack_size};
+use runtime::{at, linux};
+
+/// What this calls of the C library.
+pub const LIBC: [&str; 6] = [
+    "exit",
+    "pthread_attr_destroy",
+    "pthread_attr_init",
+    "pthread_attr_setdetachstate",
+    "pthread_attr_setstacksize",
+    "pthread_create",
+];
+
+/// Nobody waits for a thread, so the C library frees what it has for one as that ends.
+const PTHREAD_CREATE_DETACHED: i32 = 1;
+
+/// Where `spawn` keeps the attributes, below the stack. They take 64 bytes at the most in any C library for arm64.
+const ATTRIBUTES: i32 = -128;
+
+/// Saves the registers that C counts on and our code uses: where to return to, and D8 to D15.
+const ENTER_CHILD: &[u32] = &[
+    0xD101_43FF, // sub sp, sp, #80
+    0x6D00_27E8, // stp d8, d9, [sp]
+    0x6D01_2FEA, // stp d10, d11, [sp, #16]
+    0x6D02_37EC, // stp d12, d13, [sp, #32]
+    0x6D03_3FEE, // stp d14, d15, [sp, #48]
+    0xF900_23FE, // str x30, [sp, #64]
+    // The region's first words: the entry in `r9`, the argument in `r8`, the region in `rdx` and its stack's end in `rsi`.
+    0xA940_2009, // ldp x9, x8, [x0]
+    0xA941_1802, // ldp x2, x6, [x0, #16]
+];
+
+const LEAVE_CHILD: &[u32] = &[
+    0x6D40_27E8, // ldp d8, d9, [sp]
+    0x6D41_2FEA, // ldp d10, d11, [sp, #16]
+    0x6D42_37EC, // ldp d12, d13, [sp, #32]
+    0x6D43_3FEE, // ldp d14, d15, [sp, #48]
+    0xF940_23FE, // ldr x30, [sp, #64]
+    0x9101_43FF, // add sp, sp, #80
+    0xD280_0000, // mov x0, #0
+    0xD65F_03C0, // ret
+];
+
+/// Calls a C function that gives an `int`. It takes up to six arguments in `rdi`, `rsi`, `rdx`, `r10`, `r8` and `r9`, leaves
+/// the result in `rax`, and overwrites `rcx` and `r11`, as [`crate::kernel::call`] does.
+pub fn call(asm: &mut Assembler, name: &str)
+    requires { asm.old.processor ≡ Aarch64 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 256 }
+{
+    raw(asm, SAVE);
+    asm.refer(LoadAddress(R11), Symbol::Function(foreign_id(name)));
+    raw(asm, ARGUMENTS);
+    raw(asm, &[0xD63F_0160]); // blr x11
+    raw(asm, RESTORE);
+    asm.emit(ZeroExtend(Rax, Width::Bits32));
+}
+
+/// `fn(code: u32)`, a program's `exit_group`. C's `exit` also writes out its streams and runs its handlers.
+pub fn exit() -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    asm.refer(LoadAddress(R11), Symbol::Function(foreign_id("exit")));
+    raw(&mut asm, &[0x2A07_03E0, 0xD61F_0160]); // mov w0, w7; br x11
+    asm.finish_short()
+}
+
+/// `fn(entry: fn(*mut u8), argument: *mut u8, size: u64) -> bool`, as [`crate::thread::spawn`] is, for a thread that the C
+/// library starts. It gets its region in X0, whose first words hold what it needs until it reads them.
+pub fn spawn(reserve: i32, foreign_stack: i32) -> Code {
+    let mut asm = Assembler::for_processor(Processor::Aarch64);
+    let child = asm.new_label();
+    let to_child = child.label();
+    let spawn_failed = asm.new_label();
+    let to_spawn_failed = spawn_failed.label();
+    let map_failed = asm.new_label();
+    let to_map_failed = map_failed.label();
+
+    load_stack_size(&mut asm, Rax);
+    asm.emit(Alu(Cmp, Rdx, Imm(0)));
+    asm.emit(Cmov(Condition::Equal, Rdx, Rax));
+    asm.emit(Mov(R9, Reg(Rax)));
+
+    asm.emit(Store(Width::Bits64, at(Rsp, -8), Rdi));
+    asm.emit(Store(Width::Bits64, at(Rsp, -16), Rsi));
+    asm.emit(Store(Width::Bits64, at(Rsp, -24), Rdx));
+    asm.emit(Mov(Rsi, Reg(Rdx)));
+    find_region_size(&mut asm, reserve);
+    find_region(&mut asm);
+    asm.emit(Mov(R8, Mem(at(Rsp, -16))));
+    asm.emit(Mov(R9, Mem(at(Rsp, -8))));
+    linux::jump_if_failed(&mut asm, to_map_failed);
+    asm.emit(Mov(Rdx, Reg(Rax)));
+    find_stack_end(&mut asm, Rdx);
+    asm.emit(Store(Width::Bits64, at(Rdx, 0), R9));
+    asm.emit(Store(Width::Bits64, at(Rdx, 8), R8));
+    asm.emit(Store(Width::Bits64, at(Rdx, 16), Rdx));
+    asm.emit(Store(Width::Bits64, at(Rdx, 24), Rsi));
+
+    // `r9` keeps the region. Linux took one of this size, so the sum below can't wrap.
+    asm.emit(Mov(R9, Reg(Rdx)));
+    asm.emit(Lea(Rdi, at(Rsp, ATTRIBUTES)));
+    call(&mut asm, "pthread_attr_init");
+    asm.emit(Alu(Cmp, Rax, Imm(0)));
+    asm.jump(JumpIf(Condition::NotEqual), to_spawn_failed);
+    asm.emit(Mov(Rsi, Imm(PTHREAD_CREATE_DETACHED)));
+    call(&mut asm, "pthread_attr_setdetachstate");
+    asm.emit(Mov(Rsi, Mem(at(Rsp, -24))));
+    asm.emit(Alu(Add, Rsi, Imm(foreign_stack)));
+    call(&mut asm, "pthread_attr_setstacksize");
+    asm.emit(Mov(R8, Reg(Rax)));
+
+    // A refused size would leave C the library's own, which may be too small for it.
+    let unstarted = asm.new_label();
+    let to_unstarted = unstarted.label();
+    asm.emit(Alu(Cmp, R8, Imm(0)));
+    asm.jump(JumpIf(Condition::NotEqual), to_unstarted);
+    asm.emit(Lea(Rdi, at(Rsp, -32)));
+    asm.emit(Lea(Rsi, at(Rsp, ATTRIBUTES)));
+    asm.jump(LoadAddress(Rdx), to_child);
+    asm.emit(Mov(R10, Reg(R9)));
+    call(&mut asm, "pthread_create");
+    asm.emit(Mov(R8, Reg(Rax)));
+
+    asm.bind(unstarted);
+    asm.emit(Lea(Rdi, at(Rsp, ATTRIBUTES)));
+    call(&mut asm, "pthread_attr_destroy");
+    asm.emit(Alu(Cmp, R8, Imm(0)));
+    asm.jump(JumpIf(Condition::NotEqual), to_spawn_failed);
+    asm.emit(Mov(Rax, Imm(1)));
+    asm.emit(Ret);
+
+    asm.bind(spawn_failed);
+    asm.emit(Mov(Rdx, Reg(R9)));
+    asm.emit(Mov(Rsi, Mem(at(Rdx, 24))));
+    unmap(&mut asm, Rdx);
+    asm.bind(map_failed);
+    make_room(&mut asm, reserve);
+    asm.emit(Mov(Rax, Imm(0)));
+    asm.emit(Ret);
+
+    asm.bind(child);
+    raw(&mut asm, ENTER_CHILD);
+    run_entry(&mut asm, reserve);
+    give_up_region(&mut asm, reserve);
+    raw(&mut asm, LEAVE_CHILD);
+    asm.finish_short()
+}

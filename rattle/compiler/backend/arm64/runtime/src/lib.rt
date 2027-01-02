@@ -23,7 +23,7 @@ use assembler::Assembler;
 use base::{ItemId, Name};
 pub use calls::IMPORTS;
 use host::{Answer, EXIT_SLOT, Host};
-pub use host::{raw, through_table};
+pub use host::{ARGUMENTS, RESTORE, SAVE, raw, through_table};
 pub use start::pick_size;
 use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use runtime::{Calls, Fills, RuntimeConfig, imports, inputs, settings, table_bytes};

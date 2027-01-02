@@ -1,0 +1,106 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! A program that is joined to C: values that C passes otherwise than we do, threads whose C code needs much of its own
+//! stack, and an exit that has to write out C's streams. It can't have C call it on arm64.
+
+use std::ffi::{c_char, c_int};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Point {
+    x: f32,
+    y: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Both<A, B>(A, B);
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Large([u8; 21]);
+
+#[repr(i8)]
+#[derive(Clone, Copy)]
+enum Sign {
+    Minus = -1,
+    Plus = 1,
+}
+
+unsafe extern "C" {
+    safe fn add_points(a: Point, b: Point) -> Point;
+    safe fn scale(it: Both<f64, i32>, by: i32) -> Both<f64, i32>;
+    safe fn after_five(_: i32, _: i32, _: i32, _: i32, _: i32, pair: Both<u64, u64>, last: u64) -> u64;
+    safe fn reversed(it: Large) -> Large;
+    safe fn ninth(_: f64, _: f64, _: f64, _: f64, _: f64, _: f64, _: f64, _: f64, i: f64, times: i32) -> f64;
+    safe fn negated(_: i32, _: i32, _: i32, _: i32, _: i32, _: i32, g: i32, wide: i128) -> i128;
+    safe fn widened(sign: Sign) -> i64;
+    safe fn total(numbers: &[u32]) -> u32;
+
+    safe fn narrow_on_stack(
+        _: u64, _: u64, _: u64, _: u64, _: u64, _: u64, _: u64, _: u64,
+        a: u8, b: i16, c: u32, d: Point, e: i8, f: u64,
+    ) -> i64;
+    safe fn floats_on_stack(
+        _: f64, _: f64, _: f64, _: f64, _: f64, _: f64, _: f64, _: f64,
+        a: f32, b: f32, c: f64,
+    ) -> f64;
+    safe fn deep(levels: u32) -> u64;
+    safe fn say(word: u32);
+
+    #[link_name = "snprintf"]
+    fn format_float(to: &mut [u8], format: *const c_char, value: f64) -> c_int;
+}
+
+static DONE: AtomicU64 = AtomicU64::new(0);
+
+fn main() -> u8 {
+    let point = Point { x: 1.0, y: 2.0 };
+    assert!(add_points(point, point).y == 4.0);
+
+    let Both(weight, count) = scale(Both(1.5, -2), 3);
+    assert!(weight == 4.5 && count == -6);
+    assert!(after_five(1, 1, 1, 1, 1, Both(2, 3), 4) == 4325);
+
+    let mut bytes = [0; 21];
+    bytes[0] = 7;
+    assert!(reversed(Large(bytes)).0[20] == 7);
+
+    assert!(ninth(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.5, 2) == 5.0);
+    assert!(negated(0, 0, 0, 0, 0, 0, 1, 1 << 100) == 1 - (1 << 100));
+    assert!(widened(Sign::Minus) == -1 && widened(Sign::Plus) == 1);
+    assert!(total(&[1, 2, 3]) == 6);
+
+    let mut text = [0; 8];
+    let length = unsafe { format_float(&mut text, "%.1f\0".as_bytes().as_ptr() as *const c_char, 2.5) };
+    assert!(length == 3 && text[0] == b'2' && text[2] == b'5');
+
+    // Each of these has 8 bytes of the stack on Linux, and its own size on macOS.
+    let whole = narrow_on_stack(0, 0, 0, 0, 0, 0, 0, 0, 200, -300, 4_000_000_000, point, -5, 7);
+    assert!(whole == 200 - 300 + 4_000_000_000 + 3 - 5 + 7_000_000_000_000);
+    assert!(floats_on_stack(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 2.5, 4.0) == 1.5 + 25.0 + 400.0);
+
+    // Each level takes 4 KiB of C's stack, so a thread's takes 4 MiB here, and musl's own default is 128 KiB.
+    let expected = deep(1000);
+    for _round in 0..50 {
+        let mut threads = Vec::new();
+        for _thread in 0..4 {
+            threads.push(thread::spawn(move || {
+                if deep(1000) == expected {
+                    DONE.fetch_add(1, Ordering::Relaxed);
+                }
+            }));
+        }
+        for it in threads {
+            it.join();
+        }
+    }
+    assert!(DONE.load(Ordering::Relaxed) == 200);
+
+    // C keeps this until its `exit`, since the output isn't a terminal.
+    say(42);
+    7
+}

@@ -4,13 +4,15 @@
 //! The process's first instructions. The kernel starts them with the arguments at SP. The program's stack is a mapping of
 //! `RLIMIT_STACK` bytes, as on macOS, and SP stays where the kernel put it. The strings of the arguments and the
 //! environment are copied, since the kernel's stack lies above 2^47, where the proofs allow a program no memory.
+//!
+//! In a program that is joined to foreign code, the C library calls this as `main`.
 
 ghost { from Rattle.assembler.specs.Labels use IsMade, SettlesWithin };
 ghost { from Rattle.object.types use Aarch64 };
 ghost { from Rattle.runtime.specs.Routines use AreFew };
 
 use crate::kernel::{self, SYS_EXIT_GROUP, SYS_GETRLIMIT, SYS_RT_SIGACTION};
-use crate::pages;
+use crate::{Host, hosted, pages};
 use arm64_runtime::{pick_size, raw};
 use assembler::AluOp::{Add, Cmp};
 use assembler::Instruction::{Alu, Lea, Mov, MovAbs};
@@ -26,32 +28,37 @@ const RLIMIT_STACK: i32 = 3;
 const SIGPIPE: i32 = 13;
 
 /// It ends the process as an overflow if there is no room for a stack.
-pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills) -> Option<Code>
+pub fn start(main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills, host: Host) -> Option<Code>
     requires { AreFew fills.now.ids fills.now.holes }
 {
     let mut asm = Assembler::for_processor(Processor::Aarch64);
 
     // `rbx` gets the first stack pointer, where the number of arguments is, and `r13` the list of variables. That one is
     // past the arguments' addresses and a null.
-    raw(
-        &mut asm,
-        &[
-            0x9100_03E3, // mov x3, sp
-            0xF940_006D, // ldr x13, [x3]
-            0x8B0D_0C6D, // add x13, x3, x13, lsl #3
-            0x9100_41AD, // add x13, x13, #16
-        ],
-    );
+    match host {
+        Host::Kernel => raw(
+            &mut asm,
+            &[
+                0x9100_03E3, // mov x3, sp
+                0xF940_006D, // ldr x13, [x3]
+                0x8B0D_0C6D, // add x13, x3, x13, lsl #3
+                0x9100_41AD, // add x13, x13, #16
+            ],
+        ),
+        // `main` has the lists of arguments and of variables in X1 and X2. They are the kernel's, or the C library's copy,
+        // and the kernel's own list follows the variables either way.
+        Host::Libc { .. } => raw(&mut asm, &[0xD100_2023, 0xAA02_03ED]), // sub x3, x1, #8; mov x13, x2
+    }
     pages::start_random(&mut asm);
     inputs::measure_strings(&mut asm);
     pages::map_stack(&mut asm);
     inputs::copy_measured_strings(&mut asm);
     inputs::record_bounds(&mut asm);
-    run_program(&mut asm, main, stack, tables, reserve, fills);
+    run_program(&mut asm, main, stack, tables, reserve, fills, host);
     asm.finish().ok()
 }
 
-fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills)
+fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reserve: i32, fills: &Fills, host: Host)
     requires is_arm { asm.old.processor ≡ Aarch64 }
     requires few { AreFew fills.now.ids fills.now.holes }
     ensures { SettlesWithin asm.old asm.new (2 ^ 30 + 16384) }
@@ -63,7 +70,7 @@ fn run_program(asm: &mut Assembler, main: Symbol, stack: u64, tables: u64, reser
     pick_size(asm, stack);
     claim_stack(asm, stack, reserve, to_failed);
     shared::record_settings(asm, tables);
-    run_main(asm, main, reserve, fills);
+    run_main(asm, main, reserve, fills, host);
 
     asm.bind(failed);
     asm.refer(Jump, Symbol::Runtime(Runtime::Overflow));
@@ -112,7 +119,7 @@ fn claim_stack(asm: &mut Assembler, default: u64, reserve: i32, failed: Label)
 }
 
 /// `r13` has the stack's lowest address.
-fn run_main(asm: &mut Assembler, main: Symbol, reserve: i32, fills: &Fills)
+fn run_main(asm: &mut Assembler, main: Symbol, reserve: i32, fills: &Fills, host: Host)
     requires is_arm { asm.old.processor ≡ Aarch64 }
     requires few { AreFew fills.now.ids fills.now.holes }
     ensures { SettlesWithin asm.old asm.new (2 ^ 30 + 2048) }
@@ -128,7 +135,10 @@ fn run_main(asm: &mut Assembler, main: Symbol, reserve: i32, fills: &Fills)
 
     asm.refer(Call, main);
     asm.emit(Mov(Rdi, Reg(Rax)));
-    kernel::call(asm, SYS_EXIT_GROUP);
+    match host {
+        Host::Kernel => kernel::call(asm, SYS_EXIT_GROUP),
+        Host::Libc { .. } => hosted::call(asm, "exit"),
+    }
 }
 
 /// Writing to a closed pipe then gives an error, where it would have killed the process.

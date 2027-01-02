@@ -12,7 +12,7 @@ use cli::arguments::Arguments;
 use cli::steps::{image_error, link_error};
 use cli::{disk, messages};
 use codegen::Unlinked;
-use hosted::{Boundary, Image};
+use hosted::{Boundary, Image, Machine};
 use layout::{ItemMap, Types};
 use object::{Definition, Object, Rope};
 use pool::Pool;
@@ -28,10 +28,10 @@ pub fn write_executable(
     logic_axioms: &[String],
     pool: &Pool,
 ) -> Result<(), String> {
-    cli::steps::check_can_join(arguments.target)?;
-    if let BuildTarget::Arm64Macos = arguments.target {
-        return Err(String::from(
-            "error: a program for `aarch64-macos` that calls foreign code has no verdict, so build it with `proved = False`",
+    if let BuildTarget::Arm64Macos | BuildTarget::Arm64Linux = arguments.target {
+        return Err(format!(
+            "error: a program for `{}` that calls foreign code has no verdict, so build it with `proved = False`",
+            arguments.target.name()
         ));
     }
     axioms::check(&arguments.axioms, verdict.imports())?;
@@ -59,13 +59,13 @@ fn executable(
     let Some(path) = arguments.image else {
         return Err(String::from("error: expected an `--image`"));
     };
-    let mut image = Image::new(disk::read(path)?).map_err(|error| image_error(path, &error))?;
+    let mut image = Image::new(disk::read(path)?, Machine::X86_64).map_err(|error| image_error(path, &error, arguments.target))?;
 
     // No type is aligned to more than a page, so the stubs don't depend on the program's code.
     let symbols = verdict.imports().iter().map(|it| it.symbol().clone());
     let stubs = image
         .stubs(&Boundary::importing(symbols.collect(), verdict.main()), &[])
-        .map_err(|error| image_error(path, &error))?;
+        .map_err(|error| image_error(path, &error, arguments.target))?;
 
     let program = compile(arguments, verdict, &stubs, pool)?
         .link_hosted(
@@ -77,7 +77,7 @@ fn executable(
         .map_err(|error| link_error(arguments, &error))?;
     image
         .join(program)
-        .map_err(|error| image_error(path, &error))
+        .map_err(|error| image_error(path, &error, arguments.target))
 }
 
 #[never_panics]

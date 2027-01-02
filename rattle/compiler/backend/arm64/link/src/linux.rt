@@ -12,7 +12,7 @@
 
 use crate::{Error, check_alignments, in_pages_of};
 use arm64_macho::{u32_at, u64_at};
-use object::Object;
+use object::{Object, Rope};
 use pool::Pool;
 
 const PAGE: u64 = 0x1_0000;
@@ -39,14 +39,18 @@ const SYMBOL_BYTES: usize = 24;
 /// Makes an executable that starts at `Runtime::Start`.
 #[partial]
 pub fn link_for_linux(objects: Vec<Object>, pool: &Pool) -> Result<Vec<u8>, Error> {
-    check_alignments(&objects, PAGE)?;
-    let objects = in_pages_of(objects, PAGE, pool)?;
-    let mut file = match link::link(&objects, pool) {
-        Ok(program) => program.to_vec(),
-        Err(error) => return Err(Error::Link(error)),
-    };
+    let mut file = link_to_join(objects, pool)?.to_vec();
     change(&mut file).ok_or(Error::TooLarge)?;
     Ok(file)
+}
+
+/// The linker's own file, whose segments start at pages of 64 KiB and which can lie anywhere. It is for a program that is
+/// joined to foreign code, whose header names the processor.
+#[partial]
+pub fn link_to_join(objects: Vec<Object>, pool: &Pool) -> Result<Rope, Error> {
+    check_alignments(&objects, PAGE)?;
+    let objects = in_pages_of(objects, PAGE, pool)?;
+    link::link(&objects, pool).map_err(|error| Error::Link(error))
 }
 
 /// There is no answer if the file isn't as the linker writes it.

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Reading and writing the records of a 64-bit, little-endian ELF file.
 
@@ -7,7 +8,6 @@ ghost { from Rattle.hosted.specs.TheConstants use elf-HEADER_BYTES as HEADER_BYT
 
 pub const MAGIC: [u8; 7] = [0x7f, b'E', b'L', b'F', 2, 1, 1];
 
-pub const PAGE_BYTES: u64 = 4096;
 
 pub const ET_REL: u64 = 1;
 
@@ -16,6 +16,8 @@ pub const ET_EXEC: u64 = 2;
 pub const ET_DYN: u64 = 3;
 
 const EM_X86_64: u64 = 62;
+
+const EM_AARCH64: u64 = 183;
 
 pub const PT_LOAD: u64 = 1;
 
@@ -59,8 +61,45 @@ const DYNAMIC_BYTES: u64 = 16;
 /// Larger counts and indices of segments and sections have special meanings.
 pub const MAX_COUNT: usize = 0xfeff;
 
+/// The processor that a file is for.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Machine {
+    X86_64,
+    Aarch64,
+}
+
+impl Machine {
+    fn of(number: u64) -> Option<Machine> {
+        if number == EM_X86_64 {
+            Some(Machine::X86_64)
+        } else if number == EM_AARCH64 {
+            Some(Machine::Aarch64)
+        } else {
+            None
+        }
+    }
+
+    fn number(self) -> u64 {
+        match self {
+            Machine::X86_64 => EM_X86_64,
+            Machine::Aarch64 => EM_AARCH64,
+        }
+    }
+
+    /// The largest page that Linux has there.
+    pub(crate) fn page_bytes(self) -> u64
+        ensures { 0 < result }
+    {
+        match self {
+            Machine::X86_64 => 4096,
+            Machine::Aarch64 => 0x1_0000,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Header {
+    pub(crate) machine: Machine,
     pub(crate) kind: u64,
     pub(crate) entry: u64,
     pub(crate) segments: u64,
@@ -73,10 +112,11 @@ pub struct Header {
 
 impl Header {
     pub fn read(file: &[u8]) -> Option<Header> {
-        if !file.starts_with(&MAGIC) || read(file, 18, 2)? != EM_X86_64 {
+        if !file.starts_with(&MAGIC) {
             return None;
         }
         Some(Header {
+            machine: Machine::of(read(file, 18, 2)?)?,
             kind: read(file, 16, 2)?,
             entry: read(file, 24, 8)?,
             segments: read(file, 32, 8)?,
@@ -93,7 +133,7 @@ impl Header {
     {
         let mut out = MAGIC.to_vec();
         out.resize(16, 0);
-        push(&mut out, 2, &[self.kind, EM_X86_64]);
+        push(&mut out, 2, &[self.kind, self.machine.number()]);
         push(&mut out, 4, &[1]);
         push(&mut out, 8, &[self.entry, self.segments, self.sections]);
         push(&mut out, 4, &[0]);

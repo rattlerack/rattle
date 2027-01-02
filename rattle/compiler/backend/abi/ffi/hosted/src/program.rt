@@ -1,10 +1,14 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What joining reads of our linker's output, which is none of its code or data.
 
-use crate::elf::{Header, PAGE_BYTES, Section, Segment};
+use crate::elf::{Header, Section, Segment};
 use object::Rope;
+
+/// The linker puts both of a program's tables of what it loads in this much of its file.
+const FIRST_BYTES: usize = 4096;
 
 #[derive(Drop)]
 pub struct Program {
@@ -20,7 +24,7 @@ pub struct Program {
 
 impl Program {
     pub fn read(file: &Rope) -> Option<Program> {
-        let first_page = copy(file, 0, PAGE_BYTES as usize);
+        let first_page = copy(file, 0, FIRST_BYTES);
         let header = Header::read(&first_page)?;
         let segments = header.read_segments(&first_page)?;
 

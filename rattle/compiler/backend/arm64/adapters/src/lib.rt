@@ -1,9 +1,9 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 // Modified by RattleRack contributors, 2026.
-//! Adapters from our calling convention to C's on macOS and arm64, which the link writes for each foreign function that a
+//! Adapters from our calling convention to C's on arm64, for macOS or Linux, which the link writes for each foreign function that a
 //! program calls. They are those of roscopeco's port of Rattle to macOS. The runtime starts the program and ends its
-//! threads itself there, so C calls none of its code.
+//! threads itself on both, so C calls none of its code.
 //!
 //! This crate has no spec, and no theorem covers what it makes.
 
@@ -22,6 +22,7 @@ use limits::CompilationConfig;
 use mir::PackedDeclaration;
 use object::{Contents, Declaration, Definition, Object, Symbol, foreign_id};
 use plan::Plan;
+pub use plan::Convention;
 
 #[derive(Debug, Drop)]
 pub enum Error {
@@ -33,7 +34,7 @@ pub enum Error {
 
 /// Adds an object of adapters, and gives the names of the functions that they call.
 #[partial]
-pub fn add(objects: Vec<Object>, limits: CompilationConfig) -> Result<(Vec<Object>, Vec<Name>), Error> {
+pub fn add(objects: Vec<Object>, limits: CompilationConfig, convention: Convention) -> Result<(Vec<Object>, Vec<Name>), Error> {
     let items = declared_items(&objects, limits);
     let mut types = Types::new(&items);
     let (mut adapters, mut imports, mut names) = (Vec::new(), Vec::new(), Vec::new());
@@ -46,7 +47,7 @@ pub fn add(objects: Vec<Object>, limits: CompilationConfig) -> Result<(Vec<Objec
             Role::ThreadEnd => continue,
             Role::Import | Role::ShimImport | Role::CallOfPointer => {}
         }
-        match adapter(&mut types, &crossing) {
+        match adapter(&mut types, &crossing, convention) {
             Some(adapter) => adapters.push(adapter),
             None => return Err(Error::TooLarge(crossing.name().clone())),
         }
@@ -75,8 +76,8 @@ pub fn add(objects: Vec<Object>, limits: CompilationConfig) -> Result<(Vec<Objec
 }
 
 #[partial]
-fn adapter(types: &mut Types<'_>, crossing: &Crossing) -> Option<Definition> {
-    let plan = Plan::new(types, crossing)?;
+fn adapter(types: &mut Types<'_>, crossing: &Crossing, convention: Convention) -> Option<Definition> {
+    let plan = Plan::new(types, crossing, convention)?;
     let callee = match crossing.role() {
         Role::Import | Role::ShimImport => Some(foreign_id(crossing.symbol()?.as_str())),
         _ => None,

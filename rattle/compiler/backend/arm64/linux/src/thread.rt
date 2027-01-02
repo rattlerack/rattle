@@ -72,13 +72,16 @@ pub fn spawn(reserve: i32) -> Code {
     asm.emit(Ret);
 
     asm.bind(child);
-    run_child(&mut asm, reserve);
+    run_entry(&mut asm, reserve);
+    give_up_region(&mut asm, reserve);
+    asm.emit(Mov(Rdi, Imm(0)));
+    kernel::call(&mut asm, SYS_EXIT);
     asm.finish_short()
 }
 
 /// Puts in `rax` a region whose size is in `rsi`, or an error. It may come from a slot if the stack's size in `rdx` is
 /// the default, in `r9`.
-fn find_region(asm: &mut Assembler)
+pub fn find_region(asm: &mut Assembler)
     requires { asm.old.processor ≡ Aarch64 }
     ensures { SettlesWithin asm.old asm.new 3072 }
 {
@@ -106,9 +109,11 @@ fn find_region(asm: &mut Assembler)
     asm.bind(found);
 }
 
-fn run_child(asm: &mut Assembler, reserve: i32)
+/// Calls the entry in `r9` with the argument in `r8`, on the region in `rdx` whose stack ends at `rsi`.
+pub fn run_entry(asm: &mut Assembler, reserve: i32)
     requires { asm.old.processor ≡ Aarch64 }
-    ensures { SettlesWithin asm.old asm.new 6144 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 1024 }
 {
     asm.emit(Mov(Rbx, Reg(Rdx)));
     enter_region(asm, reserve);
@@ -119,13 +124,13 @@ fn run_child(asm: &mut Assembler, reserve: i32)
     asm.emit(Mov(R10, Reg(R9)));
     asm.emit(Mov(Rax, Mem(at(R10, -8))));
     asm.emit(CallIndirect(Rax));
-    end_child(asm, reserve);
 }
 
-/// The thread gives up its region, and doesn't touch it again before it exits: a call to the kernel needs no memory.
-fn end_child(asm: &mut Assembler, reserve: i32)
+/// The thread gives up its region, and must not touch it again before it ends. A call to the kernel needs no memory.
+pub fn give_up_region(asm: &mut Assembler, reserve: i32)
     requires { asm.old.processor ≡ Aarch64 }
-    ensures { SettlesWithin asm.old asm.new 5120 }
+    ensures same { asm.new.processor ≡ Aarch64 }
+    ensures settles { SettlesWithin asm.old asm.new 5120 }
 {
     let not_left = asm.new_label();
     let to_not_left = not_left.label();
@@ -143,12 +148,10 @@ fn end_child(asm: &mut Assembler, reserve: i32)
     asm.emit(Mov(Rsi, Reg(Rsp)));
     unmap(asm, Rbx);
     asm.bind(gone);
-    asm.emit(Mov(Rdi, Imm(0)));
-    kernel::call(asm, SYS_EXIT);
 }
 
 /// Unmaps a region whose stack ends at `rsi`.
-fn unmap(asm: &mut Assembler, region: Register)
+pub fn unmap(asm: &mut Assembler, region: Register)
     requires { asm.old.processor ≡ Aarch64 }
     ensures { SettlesWithin asm.old asm.new 1024 }
 {

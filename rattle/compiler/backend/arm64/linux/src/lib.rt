@@ -10,6 +10,7 @@
 ghost { from Rattle.runtime.specs.Routines use AreFew };
 
 mod calls;
+mod hosted;
 mod kernel;
 mod pages;
 mod sleep;
@@ -22,12 +23,21 @@ use assembler::Register::{R8, R9, R10, Rdi, Rdx, Rsi, Rsp};
 use assembler::Source::Imm;
 use assembler::Width;
 use base::{ItemId, Name};
+pub use hosted::LIBC;
 use object::{Code, Contents, Declaration, Definition, Object, Processor, Runtime, Symbol};
 use runtime::{Calls, Fills, RuntimeConfig, at, imports, inputs, settings, table_bytes};
 
 const STANDARD_ERROR: i32 = 2;
 
 const AT_CURSOR: i32 = -1;
+
+/// What starts a program and its threads.
+#[derive(Clone, Copy)]
+pub enum Host {
+    Kernel,
+    /// A C library, for a program that calls foreign code, which may take `foreign_stack` bytes more of a thread's stack.
+    Libc { foreign_stack: i32 },
+}
 
 /// An object that calls `main` and exits with its result, as [`runtime::object`] does for x86-64. There is none if its
 /// start would be too long.
@@ -37,20 +47,30 @@ pub fn object(
     fills: &Fills,
     defaults: RuntimeConfig,
     reserve: u32,
+    host: Host,
 ) -> Option<Object>
     requires fits { reserve < 2 ^ 31 }
     requires few { AreFew fills.now.ids fills.now.holes }
 {
     let (stack, tables) = (defaults.stack_size(), table_bytes(defaults.table_space()));
     let reserve = reserve as i32;
-    let start = start::start(main.symbol(), stack, tables, reserve, fills)?;
+    let start = start::start(main.symbol(), stack, tables, reserve, fills, host)?;
+    let (mut declared, spawn) = (imports(main, fills), match host {
+        Host::Kernel => thread::spawn(reserve),
+        Host::Libc { foreign_stack } => hosted::spawn(reserve, foreign_stack),
+    });
+    if let Host::Libc { .. } = host {
+        for name in LIBC {
+            declared.push(Declaration::foreign(name));
+        }
+    }
     let mut definitions = vec![
         routine(Runtime::Start, "_start", start),
         routine(Runtime::Overflow, "_overflow", breakpoint()),
         routine(Runtime::MapPages, "_map_pages", pages::map(reserve)),
         routine(Runtime::UnmapPages, "_unmap_pages", pages::unmap()),
         routine(Runtime::RemapPages, "_remap_pages", pages::remap()),
-        routine(Runtime::Spawn, "_spawn", thread::spawn(reserve)),
+        routine(Runtime::Spawn, "_spawn", spawn),
         routine(Runtime::Wait, "_wait", sleep::wait()),
         routine(Runtime::Wake, "_wake", sleep::wake()),
         routine(Runtime::IgnoreAction, "_ignore_action", ignore_action()),
@@ -64,10 +84,14 @@ pub fn object(
     for (name, number, narrow) in calls::CALLS {
         if calls.has(ItemId::root(name)) {
             let symbol = Runtime::SystemCall(ItemId::root(name));
-            definitions.push(routine(symbol, &format!("_{name}"), kernel::routine(*number, *narrow)));
+            let code = match host {
+                Host::Libc { .. } if *number == kernel::SYS_EXIT_GROUP => hosted::exit(),
+                _ => kernel::routine(*number, *narrow),
+            };
+            definitions.push(routine(symbol, &format!("_{name}"), code));
         }
     }
-    Some(Object::new(definitions, imports(main, fills)))
+    Some(Object::new(definitions, declared))
 }
 
 /// Those that a program may make.

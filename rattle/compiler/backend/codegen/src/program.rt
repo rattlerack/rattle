@@ -13,6 +13,7 @@ ghost { use RattleTableAssembly.Reserve as spec };
 mod holders;
 mod seen;
 
+use arm64_linux::Host;
 use crate::define::definition;
 use crate::{BuildError, fills, system_calls};
 use base::{ItemId, Name};
@@ -143,22 +144,53 @@ pub fn link_for_macos(
 /// Like [`link_program`], for Linux on arm64. No theorem covers the result.
 #[never_panics]
 pub fn link_for_arm64_linux(
-    mut objects: Vec<Object>,
+    objects: Vec<Object>,
     main: Declaration,
     limits: CompilationConfig,
     config: RuntimeConfig,
     pool: &Pool,
 ) -> Result<Vec<u8>, BuildError> {
+    let objects = with_arm64_runtime(objects, main, Host::Kernel, limits, config, pool)?;
+    arm64_link::link_for_linux(objects, pool).map_err(|error| BuildError::Arm64LinuxLink(error))
+}
+
+/// The same for a program that a C library starts. `objects` has its image's stubs too, which the result is then joined to.
+#[never_panics]
+pub fn link_hosted_for_arm64_linux(
+    objects: Vec<Object>,
+    main: Declaration,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    foreign_stack: u64,
+    pool: &Pool,
+) -> Result<Rope, BuildError> {
+    if foreign_stack > i32::MAX as u64 {
+        return Err(BuildError::ForeignStackTooLarge);
+    }
+    let host = Host::Libc { foreign_stack: foreign_stack as i32 };
+    let objects = with_arm64_runtime(objects, main, host, limits, config, pool)?;
+    arm64_link::link_to_join(objects, pool).map_err(|error| BuildError::Arm64LinuxLink(error))
+}
+
+#[never_panics]
+fn with_arm64_runtime(
+    mut objects: Vec<Object>,
+    main: Declaration,
+    host: Host,
+    limits: CompilationConfig,
+    config: RuntimeConfig,
+    pool: &Pool,
+) -> Result<Vec<Object>, BuildError> {
     let fills = fills::unproved(&[fills::holders(&objects, pool)])?;
     let reserve = tables::stack_reserve();
     let calls = system_calls::in_objects(&objects, pool);
-    let Some(runtime) = arm64_linux::object(main, &calls, &fills, config, reserve) else {
+    let Some(runtime) = arm64_linux::object(main, &calls, &fills, config, reserve, host) else {
         return Err(BuildError::Arm64LinuxLink(arm64_link::Error::TooLarge));
     };
     objects.push(runtime);
     objects.push(tables::object(Processor::Aarch64, limits));
     objects.push(byte_routines(Processor::Aarch64));
-    arm64_link::link_for_linux(objects, pool).map_err(|error| BuildError::Arm64LinuxLink(error))
+    Ok(objects)
 }
 
 /// Like [`link_program`], for a program that libc starts. `objects` has its image's stubs too. A

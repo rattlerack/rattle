@@ -38,6 +38,8 @@ mod unit;
 mod unlinked;
 mod unneeded;
 
+/// What the runtime for Linux on arm64 calls of the C library that starts a program.
+pub use arm64_linux::LIBC as ARM64_LIBC;
 pub use callees::Neighbors;
 pub use code::optimize::{NoBackend, ProvedBackend};
 pub use code::{covers_signature, has_few_terms};
@@ -57,7 +59,8 @@ pub use locals::check_locals;
 pub use output::{define_body, define_pointee, define_thunk};
 pub use piece::{check_compiled, compile_piece, compile_piece_with, draft_piece};
 pub use program::{
-    Program, Seen, declare_main, link_for_arm64_linux, link_for_macos, link_hosted, link_program, runtime_config,
+    Program, Seen, declare_main, link_for_arm64_linux, link_for_macos, link_hosted, link_hosted_for_arm64_linux,
+    link_program, runtime_config,
 };
 pub use recipe::{define_recipe, define_tables, is_scope};
 pub use separate::{Context, Definitions, Series, compile, declare, own_declarations};

@@ -15,7 +15,8 @@ use driver::{Diagnostic, Loaded, Session, Tests};
 use encoding::Encode;
 use engine::Mode;
 use files::Disk;
-use hosted::{Boundary, Image};
+use arm64_adapters::Convention;
+use hosted::{Boundary, Image, Machine};
 use link_versions::Versions;
 use mir_library::{Foreign, Layouts};
 use object::{Object, Rope};
@@ -181,32 +182,25 @@ pub fn shims(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     disk::write(arguments.output, source.as_bytes())
 }
 
-/// On Linux on arm64, a program can't be joined to foreign code yet.
-pub fn check_can_join(target: BuildTarget) -> Result<(), String> {
-    match target {
-        BuildTarget::X64Linux | BuildTarget::Arm64Macos => Ok(()),
-        BuildTarget::Arm64Linux => Err(format!("error: this compiler can't join foreign code to a program for `{}`", target.name())),
-    }
-}
-
 #[unconfined]
 pub fn imports(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
-    check_can_join(arguments.target)?;
     let (_, objects) = read_objects(arguments, pool)?;
-    if let BuildTarget::Arm64Macos = arguments.target {
-        return imports_for_macos(arguments, objects);
-    }
-    let boundary = boundary_of(arguments, &objects)?;
-    disk::write(arguments.output, &hosted::imports(&boundary))
+    let (boundary, machine) = match arguments.target {
+        BuildTarget::Arm64Macos => return imports_for_macos(arguments, objects),
+        BuildTarget::Arm64Linux => {
+            let (_, names) = add_arm64_adapters(arguments, objects, Convention::Linux)?;
+            (arm64_boundary(arguments, names), Machine::Aarch64)
+        }
+        BuildTarget::X64Linux => (boundary_of(arguments, &objects)?, Machine::X86_64),
+    };
+    disk::write(arguments.output, &hosted::imports(&boundary, machine))
 }
 
 /// Writes options for clang, a line for each, that make a library have the program's foreign functions. An archive's are
 /// left out of one that doesn't ask for them.
 #[unconfined]
 fn imports_for_macos(arguments: &Arguments<'_>, objects: Vec<Object>) -> Result<(), String> {
-    let (_, names) = arm64_adapters::add(objects, arguments.limits).map_err(
-        |error| format!("error: {}", messages::macos_adapter_error(&error)),
-    )?;
+    let (_, names) = add_arm64_adapters(arguments, objects, Convention::Apple)?;
     let mut options = String::new();
     for name in &names {
         options.push_str(&format!("-Wl,-u,_{}\n", name.as_str()));
@@ -235,11 +229,12 @@ pub fn link_inputs(
     pool: &Pool,
 ) -> Result<(), String> {
     if let Some(path) = arguments.image {
-        check_can_join(arguments.target)?;
-        if let BuildTarget::Arm64Macos = arguments.target {
-            return link_beside(arguments, path, stored::load_whole(inputs, pool)?, pool);
-        }
-        return link_hosted(arguments, path, stored::load_whole(inputs, pool)?, pool);
+        let objects = stored::load_whole(inputs, pool)?;
+        return match arguments.target {
+            BuildTarget::Arm64Macos => link_beside(arguments, path, objects, pool),
+            BuildTarget::Arm64Linux => link_joined_for_arm64(arguments, path, objects, pool),
+            BuildTarget::X64Linux => link_hosted(arguments, path, objects, pool),
+        };
     }
     check_needs_no_image(&stored::load_crossings(&inputs, pool)?)?;
 
@@ -297,13 +292,52 @@ fn link_beside(
     let Some(library) = arm64_link::library_path(&image) else {
         return Err(format!("error: {path} isn't a library of macOS's for arm64"));
     };
-    let (objects, names) = arm64_adapters::add(objects, arguments.limits).map_err(
-        |error| format!("error: {}", messages::macos_adapter_error(&error)),
-    )?;
+    let (objects, names) = add_arm64_adapters(arguments, objects, Convention::Apple)?;
     let main = ItemId::root(arguments.crate_name).child("main");
     let needed = pruned(objects, vec![main], pool);
     let names = names.iter().map(|name| name.as_str()).collect();
     link_for_macos(arguments, needed, Some(&arm64_link::Foreign { library, names }), pool)
+}
+
+fn add_arm64_adapters(
+    arguments: &Arguments<'_>,
+    objects: Vec<Object>,
+    convention: Convention,
+) -> Result<(Vec<Object>, Vec<Name>), String> {
+    arm64_adapters::add(objects, arguments.limits, convention).map_err(
+        |error| format!("error: {}", messages::arm64_adapter_error(&error, arguments.target.name())),
+    )
+}
+
+/// These functions, and those that the runtime calls.
+fn arm64_boundary(arguments: &Arguments<'_>, mut names: Vec<Name>) -> Boundary {
+    for name in codegen::ARM64_LIBC {
+        names.push(Name::new(name));
+    }
+    Boundary::importing(names, ItemId::root(arguments.crate_name).child("main"))
+}
+
+/// Links a program for Linux on arm64 that calls foreign code, and puts it behind the image of that.
+#[unconfined]
+fn link_joined_for_arm64(
+    arguments: &Arguments<'_>,
+    path: &str,
+    objects: Vec<Object>,
+    pool: &Pool,
+) -> Result<(), String> {
+    let refused = |error: hosted::Error| image_error(path, &error, arguments.target);
+    let mut image = Image::new(disk::read(path)?, Machine::Aarch64).map_err(refused)?;
+    let (objects, names) = add_arm64_adapters(arguments, objects, Convention::Linux)?;
+    let boundary = arm64_boundary(arguments, names);
+    let mut needed = pruned(objects, boundary.roots(), pool);
+    let stubs = image.stubs(&boundary, &needed).map_err(refused)?;
+    needed.push(stubs);
+
+    let (main, limits, config) = (codegen::declare_main(arguments.crate_name), arguments.limits, arguments.runtime());
+    let program = codegen::link_hosted_for_arm64_linux(needed, main, limits, config, arguments.foreign_stack, pool)
+        .map_err(|error| link_error(arguments, &error))?;
+    let executable = image.join(program).map_err(refused)?;
+    disk::write_executable(arguments.output, &executable)
 }
 
 pub fn check_needs_no_image(objects: &[Object]) -> Result<(), String> {
@@ -320,7 +354,7 @@ fn link_hosted(
     objects: Vec<Object>,
     pool: &Pool,
 ) -> Result<(), String> {
-    let mut image = Image::new(disk::read(path)?).map_err(|error| image_error(path, &error))?;
+    let mut image = Image::new(disk::read(path)?, Machine::X86_64).map_err(|error| image_error(path, &error, arguments.target))?;
     let boundary = boundary_of(arguments, &objects)?;
     let objects = adapters::add(objects, arguments.limits).map_err(
         |error| format!("error: {}", messages::adapter_error(&error)),
@@ -328,7 +362,7 @@ fn link_hosted(
     let mut needed = pruned(objects, boundary.roots(), pool);
     let stubs = image
         .stubs(&boundary, &needed)
-        .map_err(|error| image_error(path, &error))?;
+        .map_err(|error| image_error(path, &error, arguments.target))?;
     // The runtime calls some of the stubs, so all of them stay.
     needed.push(stubs);
 
@@ -349,7 +383,7 @@ fn link_hosted(
     .map_err(|error| link_error(arguments, &error))?;
     let executable = image
         .join(program)
-        .map_err(|error| image_error(path, &error))?;
+        .map_err(|error| image_error(path, &error, arguments.target))?;
     disk::write_executable(arguments.output, &executable)
 }
 
@@ -434,8 +468,12 @@ pub fn link_error(arguments: &Arguments<'_>, error: &BuildError) -> String {
     }
 }
 
-pub fn image_error(path: &str, error: &hosted::Error) -> String {
-    format!("error: {}", messages::image_error(path, error))
+pub fn image_error(path: &str, error: &hosted::Error, target: BuildTarget) -> String {
+    let processor = match target {
+        BuildTarget::X64Linux => "x86-64",
+        BuildTarget::Arm64Macos | BuildTarget::Arm64Linux => "arm64",
+    };
+    format!("error: {}", messages::image_error(path, error, processor))
 }
 
 #[unconfined]
