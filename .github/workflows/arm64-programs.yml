@@ -52,6 +52,12 @@ jobs:
           name: programs
           path: built
       - run: src/.github/trial/arm64-programs/compare.sh built/aarch64-linux built/said here | tee compare.log
+      - name: Force memory above the proofs' bound
+        if: always()
+        run: |
+          gcc -O -Wall -Werror -o above src/rattle/tests/linux-arm64/places/above.c
+          chmod +x built/aarch64-linux/places
+          src/rattle/tests/linux-arm64/places/run.sh built/aarch64-linux/places above
       - uses: actions/upload-artifact@v4
         if: always()
         with:

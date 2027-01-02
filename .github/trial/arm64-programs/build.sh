@@ -41,7 +41,7 @@ for TARGET in x86_64-linux aarch64-linux; do
   mkdir -p "build/$TARGET" "$out/$TARGET"
   compile "$compiler" "build/$TARGET" library/std > /dev/null
   {
-    printf '%s\0' "$here/maps.rt" maps
+    printf '%s\0' "$here/maps.rt" maps tests/linux-arm64/places/src/main.rt places
     for root in $(find tests/{library,first_programs,language,dialect,panic} -name 'main.r[ts]' | sort); do
       name=${root#tests/}
       printf '%s\0' "$root" "$(tr / _ <<< "${name%/src/main.r?}")"
