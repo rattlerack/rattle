@@ -1,0 +1,126 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: what the Rattle Foundation's compiler for Windows, release 0.1.0, does there.
+# Whether it rebuilds itself to the same bytes in two folders, whether our demo runs, and whether it refuses a false claim.
+name: windows-trial
+
+on:
+  push:
+    branches: [card/windows-trial]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PORT: df87be9e853fe0140a8286f93207a58004025fd7
+  RACK: 814e8660
+  RELEASE: https://github.com/rattle-foundation/rattle/releases/download/v0.1.0
+
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: rattle-foundation/rattle
+          ref: ${{ env.PORT }}
+          path: port
+          persist-credentials: false
+      - name: Take its release for Linux
+        run: |
+          mkdir release && cd release
+          curl -fsSL --retry 3 -O "$RELEASE/rattle-x86_64-linux.tar.xz" -O "$RELEASE/antt-x86_64-linux.tar.gz"
+          sha256sum --check <<'SUMS'
+          0c0d88eb9463ae985c1b6c8ad1cec70fd7b8b2e40870dc09d3365bae72830979  rattle-x86_64-linux.tar.xz
+          61c6bf672b8d5e88edff3c714bc178afe1390c851e3ee866f36c464affe41b07  antt-x86_64-linux.tar.gz
+          SUMS
+          for file in *.tar.*; do tar -xf "$file"; done
+          find . -type f \( -name rattle -o -name antt \) -perm -u+x
+      - name: Write what Windows reads
+        run: |
+          export ANTT=$PWD/release/antt-x86_64-linux/antt
+          export RATTLE=$(find "$PWD/release/rattle-x86_64-linux" -type f -name rattle -perm -u+x)
+          time bash src/.github/trial/windows/sources.sh port sources
+          cp src/.github/trial/windows/use.py sources
+          du -sh sources/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: sources
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
+
+  rebuild:
+    needs: sources
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ["D:\\a\\one", "C:\\another place\\two"]
+    runs-on: windows-2025
+    timeout-minutes: 350
+    steps:
+      - &take-port
+        name: Take the port's compiler
+        run: |
+          curl -fsSL --retry 3 -O "$RELEASE/rattle-x86_64-windows.zip"
+          echo "26348b36f04c4e8ec72796c6b397df39e5bcbba1fd865ba8336111136dce4976  rattle-x86_64-windows.zip" | sha256sum --check
+          7z x rattle-x86_64-windows.zip > /dev/null
+          rattle-x86_64-windows/rattle.exe --version
+          df -h; echo "$NUMBER_OF_PROCESSORS processors"
+      - &take-sources
+        uses: actions/download-artifact@v4
+        with:
+          name: sources
+          path: sources
+      - name: Build it with itself, twice
+        env:
+          FOLDER: ${{ matrix.folder }}
+        run: |
+          mkdir -p "$(dirname "$(cygpath "$FOLDER")")"
+          time python sources/tests/self-build/run.py rattle-x86_64-windows sources/compiler "$FOLDER"
+          (cd "$FOLDER/second" && sha256sum -- * ) | tee sums
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sums-${{ strategy.job-index }}
+          path: sums
+
+  compare:
+    needs: rebuild
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+      - run: |
+          diff sums-0/sums sums-1/sums
+          grep rattle.exe sums-0/sums | tee -a "$GITHUB_STEP_SUMMARY"
+
+  use:
+    needs: sources
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - *take-port
+      - *take-sources
+      - name: Our demo and a probe
+        run: python sources/use.py rattle-x86_64-windows sources/demo "$RUNNER_TEMP/a work folder"
+      - name: Its own comparison with Linux, with a proof and a false claim
+        if: always()
+        run: |
+          mkdir -p seed/std && cp rattle-x86_64-windows/rattle.exe rattle-x86_64-windows/rattle_host.dll seed
+          for crate in core os access heap global alloc std; do
+            cp rattle-x86_64-windows/std/$crate.rti seed/std/$crate.interface
+            cp rattle-x86_64-windows/std/$crate.rtc seed/std/$crate.codegen-interface
+            cp rattle-x86_64-windows/std/$crate.rto seed/std/$crate.object
+          done
+          powershell -NoProfile -ExecutionPolicy Bypass -File sources/tests/compiler/compiler_check.ps1 -Build seed -Reference sources/reference -Work check
