@@ -81,7 +81,7 @@ jobs:
           crates=(library/*/BUILD.bazel)
           crates=("${crates[@]%/*}")
           bazel build --keep_going --define checked=off --define large_theorem_threads=1 --curses=no --show_progress_rate_limit=60 \
-            --profile="$GITHUB_WORKSPACE/profile.gz" //logic/linux/host //logic/linux/host/tests //bazel:all "${crates[@]/#///}" 2>&1 |
+            --profile="$GITHUB_WORKSPACE/profile.gz" //logic/linux/host //logic/linux/host/tests //bazel:checked_logic //bazel:checked_linux_logic "${crates[@]/#///}" 2>&1 |
             tee "$GITHUB_WORKSPACE/library.log"
       - name: Say how it went
         if: always()
