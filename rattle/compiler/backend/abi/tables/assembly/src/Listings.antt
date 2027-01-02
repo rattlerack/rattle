@@ -1,11 +1,12 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- All the runtime's code, in the order that its symbols are numbered.
 
 from Prim.Native.Nat use suc, ℕ, ◌+◌
 from RattleTableAssembly.Assembly use Code
-from RattleTableAssembly.Compile use compile, entrance
+from RattleTableAssembly.Compile use Frames, below_rsp, compile_in, entrance_in
 from RattleTableRuntime.Language use Name, constant, enter_scope, find_variant, method, start
 from RattleTableRuntime.Procedures use names, procedure_named
 from native.List use length
@@ -28,13 +29,26 @@ position name (first ∷ rest) = elim (compare_names name first) [
 unfoldable pub number_of : Name → ℕ
 number_of name = length entered + position name names
 
+abbrev pub bodies_in : Frames → List Name → List Code
+bodies_in frames [] = []
+bodies_in frames (name ∷ rest) =
+    let code = compile_in frames (procedure_named name).body 0 in code ∷ bodies_in frames rest
+
+abbrev pub with_entrances_in : Frames → List Name → List Code → List Code
+with_entrances_in frames [] rest = rest
+with_entrances_in frames (name ∷ others) rest =
+    entrance_in frames name ∷ with_entrances_in frames others rest
+
+unfoldable pub listings_in : Frames → List Code
+listings_in frames = with_entrances_in frames entered (bodies_in frames names)
+
+-- ## With frames below `rsp`
+
 abbrev pub bodies : List Name → List Code
-bodies [] = []
-bodies (name ∷ rest) = let code = compile (procedure_named name).body 0 in code ∷ bodies rest
+bodies = bodies_in below_rsp
 
 abbrev pub with_entrances : List Name → List Code → List Code
-with_entrances [] rest = rest
-with_entrances (name ∷ others) rest = entrance name ∷ with_entrances others rest
+with_entrances = with_entrances_in below_rsp
 
 unfoldable pub listings : List Code
 listings = with_entrances entered (bodies names)

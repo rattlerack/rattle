@@ -19,7 +19,9 @@ use crate::stubs;
 use base::Name;
 use limits::CompilationConfig;
 use object::{Contents, Data, Declaration, Definition, Object, Processor, Runtime, Symbol};
-use table_listings::{BUILT_IN, BUILT_IN_BYTES, COUNT, GROUP_0, GROUP_1, GROUP_2, GROUP_3, Line};
+use table_listings::{
+    BUILT_IN, BUILT_IN_BYTES, COUNT, GROUP_0, GROUP_1, GROUP_2, GROUP_3, Line, RAISED_0, RAISED_1, RAISED_2, RAISED_3,
+};
 
 /// What compiled code calls. A routine takes `rdi`, `rsi`, `rdx` and `rcx` and gives `rax`. It may
 /// change those, `r8` to `r11` and the flags.
@@ -51,11 +53,18 @@ impl Routine {
 }
 
 /// The routines that build witness tables, for this processor. Every program is linked with this.
-pub fn object(processor: Processor, config: CompilationConfig) -> Object
-    ensures defines { DefinesRuntime processor config result.definitions }
+/// Without a red zone, they keep nothing below `rsp`. No theorem says yet that those do the same.
+pub fn object(processor: Processor, has_red_zone: bool, config: CompilationConfig) -> Object
+    ensures defines {
+        has_red_zone ≡ true → DefinesRuntime processor config result.definitions
+    }
     ensures imports { result.imports ≡ [] }
 {
-    let mut definitions = procedures(processor, config);
+    let mut definitions = if has_red_zone {
+        procedures(processor, config)
+    } else {
+        raised_procedures(processor, config)
+    };
     definitions.push(built_in());
     definitions.push(routine(
         processor,
@@ -97,6 +106,18 @@ fn procedures(processor: Processor, config: CompilationConfig) -> Vec<Definition
     let mut definitions = Vec::new();
     for index in 0..COUNT {
         definitions.push(procedure(processor, index, config));
+    }
+    definitions
+}
+
+/// The same procedures, with their frames above `rsp`.
+fn raised_procedures(processor: Processor, config: CompilationConfig) -> Vec<Definition> {
+    let mut definitions = Vec::new();
+    for group in [RAISED_0, RAISED_1, RAISED_2, RAISED_3] {
+        for lines in group {
+            let index = definitions.len() as u8;
+            definitions.push(routine(processor, index, &name_of(index), lines, config));
+        }
     }
     definitions
 }
