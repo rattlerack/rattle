@@ -1,0 +1,17 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# An image without AnTT, which shows in a minute whether joining works at all.
+[package]
+name = "image"
+edition = "2024"
+
+[[bin]]
+name = "image"
+path = "main.rs"
+
+[workspace]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

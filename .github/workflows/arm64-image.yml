@@ -1,0 +1,73 @@
+# Copyright 2026 RattleRack contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# A trial, on its own branch alone: whether a program can be joined to a static image of AnTT on Linux on arm64.
+name: arm64-image
+
+on:
+  push:
+    branches: [card/linux-arm64-trial]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: small
+          # Without the optimizations across crates, which take most of the time.
+          - part: quick
+          # As a release has it.
+          - part: whole
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: ./src/.github/actions/prepare
+        with:
+          source: src
+          logs: logs
+      - if: matrix.part != 'small'
+        uses: actions/download-artifact@v4
+        with:
+          name: start-macos-arm64
+          path: start
+          run-id: 52755906617
+          github-token: ${{ github.token }}
+      - name: Build, join and run
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          arguments=(small)
+          [ "$PART" = small ] || arguments=(antt "$PWD/start/antt.shims")
+          if [ "$PART" = quick ]; then
+            mkdir -p src/.cargo
+            printf '[profile.release]\nlto = false\ncodegen-units = 16\n' > src/.cargo/config.toml
+          fi
+          status=0
+          MEASURE_WATCH=$PWD/src/rattle/build src/.github/bootstrap/measure.sh logs/trial $((JOB_START + 140 * 60)) -- \
+            src/.github/trial/arm64-image/run.sh "${arguments[@]}" "$PWD/out" || status=$?
+          tail -n 60 logs/trial/output.log
+          cat logs/trial/result.txt
+          exit $status
+      - if: always()
+        run: |
+          src/.github/bootstrap/report.sh logs/trial
+          cp out/*.txt logs || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.part }}
+          path: logs
