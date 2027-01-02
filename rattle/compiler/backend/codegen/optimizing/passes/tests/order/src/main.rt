@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 //! A function's code doesn't depend on what was compiled before it.
 
@@ -27,6 +28,7 @@ const ALL: Options = Options {
     doubles: true,
     splits_live_ranges: true,
     shares_tails: true,
+    red_zone: 128,
 };
 
 fn main() {

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by the Open Rattle contributors, 2026.
 
 use crate::bytes::{has_loop, is_in_loop, only_pause};
 use base::{ItemId, Name};
@@ -196,6 +197,7 @@ fn level(number: u32) -> Options {
         doubles: number != 4 && number != 7,
         splits_live_ranges: number != 5 && number != 7,
         shares_tails: number != 6 && number != 7,
+        red_zone: 128,
     }
 }
 

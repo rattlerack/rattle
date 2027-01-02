@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by the Open Rattle contributors, 2026.
 
 -- One call of a function whose code is loaded.
 
@@ -78,7 +79,8 @@ pub record Setup : Type 1 where
   pub size : ℕ
   pub lines : List Line
   pub laid : Laid places function items size
-  pub rewritten : Rewritten names places function items size lines
+  pub red_zone : ℕ
+  pub rewritten : Rewritten red_zone names places function items size lines
   pub address : (line : ℕ) → ℕ
   pub label : ℕ → ℕ
   pub pool : ℕ
