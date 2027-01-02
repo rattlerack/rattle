@@ -18,7 +18,7 @@ defaults:
 
 env:
   PORT: df87be9e853fe0140a8286f93207a58004025fd7
-  RACK: 814e8660
+  RACK: "814e8660dc69bf3fca7a19a429944c97ccba58d3"
   RELEASE: https://github.com/rattle-foundation/rattle/releases/download/v0.1.0
 
 jobs:
