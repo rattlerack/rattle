@@ -49,7 +49,8 @@ pub use library::set_up_library;
 use object::{Code, Contents, Declaration, Definition, Object, Runtime, Symbol};
 pub use pages::map_stack;
 pub use thread::{
-    enter_region, find_region_size, find_stack_end, find_thread_pointer, load_stack_size,
+    enter_region, fill_in_pointers, find_region_size, find_stack_end, find_thread_pointer, load_locals_size,
+    load_stack_size, record_settings,
 };
 pub use wanted::Calls;
 
@@ -193,7 +194,7 @@ pub fn imports(main: Declaration, fills: &Fills) -> Vec<Declaration> {
     all
 }
 
-fn routine<level l>(symbol: Runtime, name: &str, code: Code) -> Definition
+pub fn routine<level l>(symbol: Runtime, name: &str, code: Code) -> Definition
 where
     l >= 1,
     logic l
@@ -213,7 +214,7 @@ pub fn settings(tables: u64) -> Definition
 }
 
 /// `ud2` kills the process with SIGILL, even if that signal is blocked or ignored.
-fn ud2() -> Code
+pub fn ud2() -> Code
     ensures { Meets result (Is Ud2) }
 {
     let mut asm = Assembler::new();
@@ -223,7 +224,7 @@ fn ud2() -> Code
 
 /// `int3` kills the process with SIGTRAP, so an overflow can't be mistaken for a panic. A `ud2`
 /// follows it, in case a debugger goes on.
-fn breakpoint() -> Code
+pub fn breakpoint() -> Code
     ensures { result ≡ breakpoint }
 {
     Code::new(vec![0xcc, 0x0f, 0x0b], Vec::new())

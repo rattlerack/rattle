@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks each object's references, and writes its part of each section.
 //!
@@ -25,10 +26,10 @@ use pool::Pool;
 /// The bytes of the sections that are in the file.
 #[derive(Drop)]
 pub struct Parts {
-    pub(crate) pointers: Vec<Run>,
-    pub(crate) rodata: Vec<Run>,
-    pub(crate) text: Vec<Run>,
-    pub(crate) variables: Vec<Run>,
+    pub pointers: Vec<Run>,
+    pub rodata: Vec<Run>,
+    pub text: Vec<Run>,
+    pub variables: Vec<Run>,
 }
 
 impl Parts {

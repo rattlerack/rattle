@@ -1,5 +1,6 @@
 // Copyright 2026 Open Rattle contributors
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! SHA-256, and a file that holds its own hash: the build id of a Windows program (`../src/build_id.rt`).
 //!
@@ -13,7 +14,7 @@
 //! The test `build_id_changes_with_a_byte_before_the_multiplier_of_fold_hasher` in `../src/tests.rt` catches that.
 
 #![total]
-#![targets("x86_64-linux", "x86_64-windows")]
+#![targets("x86_64-linux")]
 
 ghost { from native.List use drop };
 

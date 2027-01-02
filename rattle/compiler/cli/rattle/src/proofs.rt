@@ -28,7 +28,7 @@ use pool::Pool;
 use prover::{
     Computed, Contracts, Interfaces, Layers, Layouts, Logic, Prover, Selection, Theorem, all_layers,
 };
-use resolve::{Expansion, THIS_TARGET};
+use resolve::{BuildTarget, Expansion, PROVED_TARGET};
 use runtime::RuntimeConfig;
 use types::Items;
 
@@ -696,8 +696,12 @@ fn known_logic_of(arguments: &Arguments<'_>) -> Result<(KnownLogic, Vec<Files>),
 fn start(arguments: &Arguments<'_>) -> Result<(Prover, KnownLogic), String>
     panics_only_if { AnttMayPanic }
 {
-    // The prover states every theorem for the target that it runs on.
-    if arguments.target != THIS_TARGET {
+    if let BuildTarget::X64Windows = arguments.target {
+        return Err(String::from(
+            "error: no model of Windows exists yet, so nothing is proved for `x86_64-windows`",
+        ));
+    }
+    if arguments.target != PROVED_TARGET {
         return Err(format!(
             "error: a crate is proved for {} on that system alone",
             arguments.target.name()

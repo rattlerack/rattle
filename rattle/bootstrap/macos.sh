@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 # macos.sh compiler START FOLDER: on a Mac with Apple silicon, START's compiler builds the compiler in one folder below
 # FOLDER, and that one builds it again in another, each with the optimizer that was built beside it. It fails unless every
@@ -83,7 +84,7 @@ lay_out() {
   cd "$1/rattle"
   source bootstrap/steps.sh
   lay_over macos bazel compiler library logic
-  name_macos compiler tools/macos-optimizer
+  name_target aarch64-macos compiler tools/macos-optimizer
 }
 
 # digests FOLDER: of each file below it.

@@ -374,7 +374,7 @@ fn declare_routine(routine: Runtime, name: &str) -> Declaration {
 }
 
 #[never_panics]
-pub(crate) fn byte_routines(processor: Processor) -> Object
+pub fn byte_routines(processor: Processor) -> Object
     ensures { processor ≡ X86_64 → HasByteRoutines result.definitions }
 {
     let mut definitions = Vec::new();

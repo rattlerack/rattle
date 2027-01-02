@@ -179,7 +179,7 @@ impl Session {
     /// The buffers that another crate's passes have grown serve this one too.
     pub fn share_scratches(&mut self, scratches: Scratches) {
         self.passes.scratches = scratches;
-        self.passes.scratches.set_processor(processor_of(self.target));
+        self.passes.scratches.set_target(processor_of(self.target), self.target.has_red_zone());
     }
 
     /// A build calls this, before it asks for any output. Only the library can declare intrinsics,
@@ -192,7 +192,7 @@ impl Session {
     pub fn set_target(&mut self, target: BuildTarget) {
         self.target = target;
         self.configuration.platform = target.platform();
-        self.passes.scratches.set_processor(processor_of(target));
+        self.passes.scratches.set_target(processor_of(target), target.has_red_zone());
     }
 
     pub fn set_interfaces(&mut self, dependencies: Vec<Interface>) {
@@ -543,7 +543,7 @@ fn made(units: &[Arc<Unit>]) -> Vec<Layouts> {
 
 fn processor_of(target: BuildTarget) -> Processor {
     match target {
-        BuildTarget::X64Linux => Processor::X86_64,
+        BuildTarget::X64Linux | BuildTarget::X64Windows => Processor::X86_64,
         BuildTarget::Arm64Macos => Processor::Aarch64,
     }
 }

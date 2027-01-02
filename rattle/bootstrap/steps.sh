@@ -39,8 +39,10 @@ root() {
   ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2> /dev/null || true
 }
 
+# A copy of the sources for another system may have a file `deps`, with what the crate needs there alone (lay_over).
 dependencies() {
   [ "$1" = library/core ] || echo library/core
+  [ ! -e "${1%:*}/deps" ] || cat "${1%:*}/deps"
   awk 'match($0, /^ *(deps = \[)?"\/\//) { it = substr($0, RLENGTH + 1); sub(/".*/, "", it); print it }' "${1%:*}/BUILD.bazel"
 }
 
@@ -51,7 +53,7 @@ lay_over() {
   local folder file
   find "${@:2}" -type d -name "$1" | while read -r folder; do
     [ -e "$folder/../BUILD.bazel" ] || continue
-    (cd "$folder" && find . -type f ! -name absent) | while read -r file; do
+    (cd "$folder" && find . \( -type f -o -type l \) ! -name absent) | while read -r file; do
       mkdir -p "$(dirname "$folder/../$file")"
       rm -f "$folder/../$file"
       cp "$folder/$file" "$folder/../$file"
@@ -60,12 +62,19 @@ lay_over() {
   done
 }
 
-# name_macos FOLDER...: adds macOS to the targets of each crate below these that names Linux alone. The sources don't name
-# it, since the compiler that a bootstrap starts from may be older than that target. This too is for a copy of them.
-name_macos() {
+# name_target TARGET FOLDER...: adds that target to those of each crate below these that names Linux alone. The sources don't
+# name it, since the compiler that a bootstrap starts from may be older than the target. This too is for a copy of them.
+name_target() {
   # A link's file is another's too, so the link gets a file of its own, which is what Perl leaves.
-  find "$@" \( -type f -o -type l \) -name '*.rt' -print0 |
-    xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "aarch64-macos")]/'
+  find "${@:2}" \( -type f -o -type l \) -name '*.rt' -print0 |
+    TARGET=$1 xargs -0 perl -pi -e 's/^#!\[targets\("x86_64-linux"\)\]$/#![targets("x86_64-linux", "$ENV{TARGET}")]/'
+}
+
+# Has a copy of the sources compile for Windows. What std calls of Linux gets its bodies for Windows.
+lay_out_windows() {
+  lay_over windows library compiler
+  perl library/std/windows/calls.pl library/std
+  name_target x86_64-windows compiler
 }
 
 # write_arm64: has the backend's steps that compile a crate apart write arm64, where they write x86-64, and inline nothing. The baseline

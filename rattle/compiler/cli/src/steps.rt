@@ -8,7 +8,7 @@ use crate::arguments::{Arguments, has_name};
 use crate::disk::Summed;
 use crate::header::Kind;
 use crate::stored::{self, Input};
-use crate::{disk, messages, render};
+use crate::{disk, messages, render, windows_link};
 use base::{ItemId, Name};
 use codegen::{BuildError, Unit};
 use driver::{Diagnostic, Loaded, Session, Tests};
@@ -225,6 +225,9 @@ pub fn link_inputs(
     inputs: Vec<Input>,
     pool: &Pool,
 ) -> Result<(), String> {
+    if let BuildTarget::X64Windows = arguments.target {
+        return windows_link::link(arguments, inputs, pool);
+    }
     if let Some(path) = arguments.image {
         if let BuildTarget::Arm64Macos = arguments.target {
             return link_beside(arguments, path, stored::load_whole(inputs, pool)?, pool);
@@ -392,7 +395,7 @@ fn read_objects(
 }
 
 #[unconfined]
-fn open_objects(
+pub fn open_objects(
     arguments: &Arguments<'_>,
     pool: &Pool,
 ) -> Result<(Vec<Versions>, Vec<Input>), String> {
@@ -408,6 +411,9 @@ fn open_objects(
 pub fn link_error(arguments: &Arguments<'_>, error: &BuildError) -> String {
     let main = format!("{}::main", arguments.crate_name);
     match error {
+        BuildError::Link(error) if arguments.target == BuildTarget::X64Windows => {
+            format!("error: {}", messages::windows_link_error(error, &main))
+        }
         BuildError::Link(error) => format!("error: {}", messages::link_error(error, &main)),
         _ => format!("error: {}", messages::build_error(error, &main)),
     }

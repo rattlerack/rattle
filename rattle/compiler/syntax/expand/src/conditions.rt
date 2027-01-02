@@ -48,6 +48,7 @@ impl Processor {
 pub enum System {
     Linux,
     Macos,
+    Windows,
 }
 
 impl System {
@@ -55,12 +56,14 @@ impl System {
         match self {
             System::Linux => "linux",
             System::Macos => "macos",
+            System::Windows => "windows",
         }
     }
 
     fn family(self) -> &'static str {
         match self {
             System::Linux | System::Macos => "unix",
+            System::Windows => "windows",
         }
     }
 
@@ -68,6 +71,15 @@ impl System {
         match self {
             System::Linux => "unknown",
             System::Macos => "apple",
+            System::Windows => "pc",
+        }
+    }
+
+    /// Windows has the one of Microsoft's compiler, whose conventions its programs follow.
+    fn env(self) -> &'static str {
+        match self {
+            System::Linux | System::Macos => "",
+            System::Windows => "msvc",
         }
     }
 }
@@ -213,7 +225,7 @@ impl Conditions<'_> {
             "test" => self.configuration.tests == Tests::Kept,
             "debug_assertions" => self.has_debug_assertions(),
             "true" => true,
-            "unix" => self.configuration.platform.system.family() == "unix",
+            "unix" | "windows" => self.configuration.platform.system.family() == name,
             _ => self.configuration.has_option(name, None),
         })
     }
@@ -224,7 +236,8 @@ fn has_value(configuration: &Configuration, name: &str, value: &str) -> bool {
     match name {
         "feature" => configuration.has_feature(value),
         "panic" => value == "abort",
-        "target_abi" | "target_env" => value.is_empty(),
+        "target_abi" => value.is_empty(),
+        "target_env" => value == system.env(),
         "target_arch" => value == processor.arch(),
         "target_endian" => value == "little",
         "target_family" => value == system.family(),

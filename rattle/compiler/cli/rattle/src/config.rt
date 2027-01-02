@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What the command line asks of the backend.
 
@@ -48,6 +49,11 @@ pub fn workers(
 
     let count = pool.threads();
     let mut workers = Worker::several(count);
+    if !arguments.target.has_red_zone() {
+        for worker in workers.iter_mut() {
+            worker.leave_red_zone();
+        }
+    }
     if workers.is_empty() {
         return Err(String::from(
             "error: O3 needs 9 GiB of address space for its tables, of which it touches little; \

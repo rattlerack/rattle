@@ -156,6 +156,7 @@ impl Scratch {
 #[derive(Drop)]
 pub struct Scratches {
     processor: Processor,
+    has_red_zone: bool,
     spare: Arc<Mutex<Vec<Box<Scratch>>>>,
 }
 
@@ -163,6 +164,7 @@ impl Scratches {
     pub fn new() -> Self {
         Scratches {
             processor: Processor::X86_64,
+            has_red_zone: true,
             spare: Arc::new(Mutex::new(Vec::new())),
         }
     }
@@ -170,13 +172,15 @@ impl Scratches {
     pub fn share(&self) -> Self {
         Scratches {
             processor: self.processor,
+            has_red_zone: self.has_red_zone,
             spare: self.spare.clone(),
         }
     }
 
-    /// From now on, code is for this processor.
-    pub(crate) fn set_processor(&mut self, processor: Processor) {
+    /// From now on, code is for this processor, and for a system that spares what lies just below `rsp` or doesn't.
+    pub(crate) fn set_target(&mut self, processor: Processor, has_red_zone: bool) {
         self.processor = processor;
+        self.has_red_zone = has_red_zone;
     }
 
     pub fn take(&self) -> Box<Scratch> {
@@ -185,6 +189,7 @@ impl Scratches {
         // It may come from another crate.
         scratch.forget();
         scratch.codegen.set_processor(self.processor);
+        scratch.codegen.set_red_zone(self.has_red_zone);
         scratch
     }
 

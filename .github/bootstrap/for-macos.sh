@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
+# Modified by RattleRack contributors, 2026.
 
 # On Linux, with the compiler and the antt that these sources gave:
 # for-macos.sh compiler RATTLE ANTT OUTPUT: makes the compiler for macOS, the program that optimizes it, and the shims of its
@@ -40,7 +41,7 @@ case $part in
     )
     rm -rf build/compiler
     lay_over macos library compiler logic bazel
-    name_macos compiler tools/macos-optimizer
+    name_target aarch64-macos compiler tools/macos-optimizer
     generate_sources
     # The path in its header is all that the link reads of the library.
     perl -e 'my $name = "\@executable_path/libantt.dylib\0"; $name .= "\0" x (-length($name) % 8); my $size = 24 + length $name;

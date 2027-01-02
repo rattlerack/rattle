@@ -1,9 +1,13 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The system that this compiler runs on, which is macOS on arm64.
 
 use crate::BuildTarget;
 
-/// What a build is for if nothing says otherwise, and the only target that crates are proved for here.
+/// What a build is for if nothing says otherwise.
 pub const THIS_TARGET: BuildTarget = BuildTarget::Arm64Macos;
+
+/// The only target that crates are proved for here. The prover's logic has this system's calls.
+pub const PROVED_TARGET: BuildTarget = THIS_TARGET;

@@ -1,0 +1,12 @@
+// Copyright 2026 RattleRack contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The system that this compiler runs on, which is x86-64 Windows.
+
+use crate::BuildTarget;
+
+/// What a build is for if nothing says otherwise.
+pub const THIS_TARGET: BuildTarget = BuildTarget::X64Windows;
+
+/// The only target that crates are proved for here. The prover's logic has Linux's calls, and there is none of Windows'.
+pub const PROVED_TARGET: BuildTarget = BuildTarget::X64Linux;

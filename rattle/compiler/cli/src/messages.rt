@@ -117,6 +117,16 @@ pub fn link_error(error: &link::Error, main: &str) -> String {
     }
 }
 
+/// `link_error` for a program for Windows, whose loader has a lower limit than Linux's.
+pub fn windows_link_error(error: &link::Error, main: &str) -> String {
+    match error {
+        link::Error::TooLarge => String::from(
+            "the program, with its `--table-space`, takes 2 GiB or more of memory, which is more than Windows loads an executable of (its statics are the usual cause)",
+        ),
+        _ => link_error(error, main),
+    }
+}
+
 fn macos_link_error(error: &arm64_link::Error, main: &str) -> String {
     use arm64_link::Error;
 

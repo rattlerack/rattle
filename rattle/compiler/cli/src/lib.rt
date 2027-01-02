@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The command line, and the steps that compile with the baseline generator. Each run does one step for
 //! one crate, and Bazel schedules the steps.
@@ -23,6 +24,7 @@ pub mod render;
 mod source_hash;
 pub mod steps;
 pub mod stored;
+mod windows_link;
 
 use arguments::{Arguments, Level, Step};
 use pool::Pool;
