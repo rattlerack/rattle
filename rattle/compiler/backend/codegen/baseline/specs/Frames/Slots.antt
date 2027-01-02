@@ -1,10 +1,12 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- What the slots of a call and the table routines stand for in the refinement's specs.
 
 from Prim.Native.Nat use ℕ
-from Rattle.assembler.specs.Assembler use Binds, Fragment, Is, Nothing, When, WithLabel, ◌▹◌
+from Rattle.assembler.specs.Assembler use
+    Binds, Fragment, Is, Nothing, StartsFrame, When, WithLabel, ◌▹◌
 from Rattle.assembler.types use
     instruction-Instruction as Instruction, instruction-Register as Register,
     instruction-Source as Source
@@ -45,8 +47,7 @@ LoadIfScalar plan term to = WithLabel λ label.
 -- `OpenAnyFrame`, with the size as an argument.
 abbrev pub OpenFrameOf : (size : ℕ) → Fragment
 OpenFrameOf size =
-    StoreWord (below Register.Rsp 8) Register.Rbp
-    ▹ Is (Instruction.Lea Register.Rbp (below Register.Rsp 8))
+    StartsFrame
     ▹ Is (Instruction.Lea Register.Rax (below Register.Rbp size))
     ▹ LowerStack Register.Rax
 

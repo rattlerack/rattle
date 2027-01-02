@@ -234,21 +234,7 @@ fn open_frame(asm: &mut Assembler, function: &Function<'_>)
 {
     let bottom = frame_word(10 + 4 * count_parameters(function));
 
-    asm.emit(Store(
-        Bits64,
-        Address {
-            base: Rsp,
-            offset: -8,
-        },
-        Rbp,
-    ));
-    asm.emit(Lea(
-        Rbp,
-        Address {
-            base: Rsp,
-            offset: -8,
-        },
-    ));
+    asm.start_frame();
     asm.emit(Lea(Rsp, bottom));
     asm.emit(Alu(AluOp::Cmp, Rsp, Reg(R15)));
     asm.refer(JumpIf(Condition::Less), Symbol::Runtime(Runtime::Overflow));
@@ -362,20 +348,7 @@ fn leave(asm: &mut Assembler, function: &Function<'_>, way: Returning)
     ensures settles { Settles asm.old asm.new }
 {
     give_result(asm, function, way);
-    asm.emit(Lea(
-        Rsp,
-        Address {
-            base: Rbp,
-            offset: 8,
-        },
-    ));
-    asm.emit(Mov(
-        Rbp,
-        Mem(Address {
-            base: Rbp,
-            offset: 0,
-        }),
-    ));
+    asm.end_frame();
     asm.emit(Ret);
 }
 

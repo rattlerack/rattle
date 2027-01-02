@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Compiles programs by O3 that divide two words by known numbers, into the folder that the
 //! argument names. It aborts at a wrong result.
@@ -47,7 +48,7 @@ impl Backend for O3 {
         layouts: &'a Layouts<'a>,
         signatures: &'a Signatures<'a>,
     ) -> Option<Compiled> {
-        if let Ok(lowered) = to_mid::lower(id, function, layouts, signatures) {
+        if let Ok(lowered) = to_mid::lower(id, function, layouts, signatures, true) {
             if function.parameters.len() > 0 {
                 self.longest = self.longest.max(lowered.graph.instructions.len());
             }

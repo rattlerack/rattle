@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What one thread needs in order to run O3.
 
@@ -65,6 +66,19 @@ impl Worker {
             Some(worker) => Arc::clone(&worker.profile),
             None => Arc::new(Profile::none()),
         }
+    }
+
+    /// Whether their code is for a system that spares what lies just below `rsp`. Without workers it is.
+    pub fn have_red_zone(workers: &[Worker]) -> bool {
+        match workers.first() {
+            Some(worker) => worker.options.red_zone > 0,
+            None => true,
+        }
+    }
+
+    /// From now on, its code keeps nothing below `rsp`.
+    pub fn leave_red_zone(&mut self) {
+        self.options.red_zone = 0;
     }
 
     /// As many workers as are wanted, or as the limits on addresses leave room for beside the heap.

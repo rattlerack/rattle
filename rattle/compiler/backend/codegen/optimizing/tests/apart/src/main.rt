@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks that a copy between a pointer's memory and a place of the caller's is known to be apart, and
 //! that one between two pointers isn't.
@@ -35,6 +36,7 @@ fn show(name: &str, function: &Function<'_>) {
         function,
         &layouts,
         &Signatures::new(),
+        true,
     ) {
         Ok(lowered) => {
             let [overlapping, apart] = copies(&lowered);

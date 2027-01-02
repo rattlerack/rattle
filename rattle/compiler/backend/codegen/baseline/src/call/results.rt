@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What a call gives back, at both ends.
 
@@ -150,8 +151,7 @@ impl<'a> Codegen<'a> {
     pub fn leave(&mut self)
         ensures { Adds self.old self.new spec.Leave }
     {
-        self.emit(Lea(Rsp, at(Rbp, 8)));
-        self.emit(Mov(Rbp, Mem(at(Rbp, 0))));
+        self.asm.end_frame();
         self.emit(Ret);
     }
 

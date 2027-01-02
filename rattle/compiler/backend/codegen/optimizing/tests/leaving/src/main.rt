@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks which calls give up the caller's area, so that they may be jumps.
 
@@ -31,6 +32,7 @@ fn show(name: &str, packed: PackedFunction) {
         &function,
         &layouts,
         &Signatures::new(),
+        true,
     ) {
         Ok(lowered) => {
             print!("{}:", name);

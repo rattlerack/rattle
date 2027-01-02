@@ -7,7 +7,8 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌
 from Rattle.assembler.specs.Bytes use encode_for
 from Rattle.assembler.specs.Encoding use InRange
 from Rattle.assembler.specs.Instructions use
-    Instruction, Jump, JumpIndirect, LeaWide, LoadAddress, Rax, Register, Relative, RelativeOp, Rorx
+    Address, Bits64, Instruction, Jump, JumpIndirect, Lea, LeaWide, LoadAddress, Mem, Mov, Rax, Rbp,
+    Register, Relative, RelativeOp, Rorx, Rsp, Store
 from Rattle.assembler.specs.Loaded use
     HasText, IsLoaded, IsUserAddress, Linked, displace, rotate_right
 from Rattle.base.specs.Text use Bytes
@@ -16,9 +17,11 @@ from Rattle.object.specs.Processor use IsWhole, unit
 from Rattle.object.types use
     X86_64, processor-Processor as Processor, relocation-Relocation as Relocation,
     symbol-Symbol as Symbol
+from RattleIntegers.Integer use negsuc, pos, ℤ
 from native.List use get_elem?, length
 from std.Bool use Bool, false, true
 from std.List use List, []
+from std.Logic use ◌⊎◌
 from std.Option use Option, some as Some
 from std.Path use ◌≡◌
 
@@ -164,6 +167,33 @@ pub record WithLabel (fragment : Label → Fragment) (at : Placement) (from to :
 pub record Given (Fact : Type 0) (fragment : Fragment) (at : Placement) (from to : ℕ) : Type 0 where
   pub fact : Fact
   pub code : fragment at from to
+
+abbrev pub Either : Fragment → Fragment → Fragment
+Either first second at from to = first at from to ⊎ second at from to
+
+-- ## A frame's start and end
+
+abbrev from_base : Register → ℤ → Address
+from_base base offset = record { base = base; offset = offset }
+
+-- The caller's `rbp` is saved in the word below `rsp`, and `rbp` points there. After the second way `rsp` does too.
+-- That one is for a system that may write below `rsp` at any moment.
+abbrev pub StartsFrame : Fragment
+StartsFrame =
+    Either
+      (Is (Store Bits64 (from_base Rsp (negsuc 7)) Rbp) ▹ Is (Lea Rbp (from_base Rsp (negsuc 7))))
+      (Is (Lea Rsp (from_base Rsp (negsuc 7)))
+        ▹ Is (Store Bits64 (from_base Rsp (pos 0)) Rbp)
+        ▹ Is (Lea Rbp (from_base Rsp (pos 0))))
+
+-- Both give `rbp` and `rsp` back. The second raises `rsp` only after it has read the word.
+abbrev pub EndsFrame : Fragment
+EndsFrame =
+    Either
+      (Is (Lea Rsp (from_base Rbp (pos 8))) ▹ Is (Mov Rbp (Mem (from_base Rbp (pos 0)))))
+      (Is (Lea Rsp (from_base Rbp (pos 0)))
+        ▹ Is (Mov Rbp (Mem (from_base Rsp (pos 0))))
+        ▹ Is (Lea Rsp (from_base Rsp (pos 8))))
 
 -- ## Symbols
 

@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The code that `src/codegen.rt` and `src/memory.rt` emit, and the little that they use from
 -- `src/number/scalar.rt` and `src/generic.rt`.
@@ -8,6 +9,7 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 from Rattle.assembler.specs.Assembler use
     Binds, Fragment, Given, Is, Label, Nothing, Placement, RefersToLabel, RefersToSymbol, When,
     WithLabel, ◌▹◌
+pub from Rattle.assembler.specs.Assembler use Either
 from Rattle.assembler.specs.Machine use bit_count, byte_count, register_number, wrap
 from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Instructions use
@@ -37,9 +39,6 @@ from std.Path use ◌≡◌
 -- The pass refuses instead.
 abbrev pub Never : Fragment
 Never _ _ _ = ⊥
-
-abbrev pub Either : Fragment → Fragment → Fragment
-Either first second at from to = first at from to ⊎ second at from to
 
 abbrev pub small : ℕ → Source
 small n = Imm (pos n)

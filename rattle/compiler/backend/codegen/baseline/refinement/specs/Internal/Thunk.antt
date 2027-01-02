@@ -1,5 +1,6 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The code that `src/thunks.rt` emits.
 --
@@ -9,8 +10,8 @@
 
 from Prim.Native.Nat use min, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
-    Binds, ForEach, Fragment, Given, Is, Nothing, Placement, RefersToLabel, RefersToSymbol, When,
-    WithLabel, ◌▹◌
+    Binds, EndsFrame, ForEach, Fragment, Given, Is, Nothing, Placement, RefersToLabel, RefersToSymbol,
+    When, WithLabel, ◌▹◌
 from Rattle.object.types use symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use
     Passing, Slot, Taken, after_argument, float_register, float_slot, in_two_words, in_word,
@@ -292,8 +293,7 @@ mod _ (plan : Plan) where
           λ index. StoreWord (frame_word (3 + index)) (word_register index)
 
   abbrev pub LeaveThunk : Fragment
-  LeaveThunk =
-      GiveResult returning ▹ Is (Lea Rsp (above Rbp 8)) ▹ Is (Mov Rbp (Mem (above Rbp 0))) ▹ Is Ret
+  LeaveThunk = GiveResult returning ▹ EndsFrame ▹ Is Ret
 
   abbrev pub CallDirectly : FunctionId → Fragment
   CallDirectly id =

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The O3 backend: MIR to x86-64 machine code, through the optimizer.
 
@@ -67,7 +68,7 @@ where
         return Err(Declined::CannotStart);
     }
 
-    let lowered = to_mid::lower(id, function, layouts, signatures);
+    let lowered = to_mid::lower(id, function, layouts, signatures, options.red_zone > 0);
     let Lowered {
         graph,
         wrapper,

@@ -12,7 +12,11 @@ ghost { from RattleLemmas.Quantifiers use All };
 ghost { from native.List use get_elem? as slice_get };
 ghost { from std.List use map };
 
-use crate::instruction::{Instruction, RelativeOp};
+use crate::instruction::Instruction::{Lea, Mov, Store};
+use crate::instruction::Register::{Rbp, Rsp};
+use crate::instruction::Source::Mem;
+use crate::instruction::Width::Bits64;
+use crate::instruction::{Address, Instruction, Register, RelativeOp};
 use crate::{bytes, encode};
 use limits::MAX_OFFSET;
 use object::{Code, Field, Processor, Relocation, Symbol, is_same_processor};
@@ -68,6 +72,8 @@ pub struct Assembler {
     relocations: Vec<Relocation<Symbol>>,
     jumps: Vec<Relocation<Label>>,
     labels: Vec<Option<u32>>,
+    /// Whether the system spares what lies just below `rsp`. Linux and macOS spare 128 bytes, and Windows none.
+    has_red_zone: bool,
     ghost invariant: {
         let it = draft processor bytes relocations jumps labels in
           IsValid it × AreAimed it
@@ -78,9 +84,16 @@ impl Model for Assembler {
     ghost Value = { Draft };
 
     ghost Assembler = {
-        λ processor bytes relocations jumps labels.
+        λ processor bytes relocations jumps labels has_red_zone.
           draft processor bytes relocations jumps labels
     };
+}
+
+#[inline(always)]
+fn from_base(base: Register, offset: i32) -> Address
+    ensures { result ≡ record { base = base; offset = offset } }
+{
+    Address { base, offset }
 }
 
 impl Assembler {
@@ -88,8 +101,8 @@ impl Assembler {
     ghost { from RattleLemmas.Results use IfOk, IsOk };
     ghost {
       from Rattle.assembler.specs.Assembler use
-        AddsAtMost, Appends, Binds, Contains, Fragment, Is, IsValid, MeetsOn, Nothing,
-        RefersToLabel, RefersToSymbol, Separately, empty, empty_for, size_of, ◌▹◌
+        AddsAtMost, Appends, Binds, Contains, EndsFrame, Fragment, Is, IsValid, MeetsOn, Nothing,
+        RefersToLabel, RefersToSymbol, Separately, StartsFrame, empty, empty_for, size_of, ◌▹◌
     };
     ghost { from Rattle.object.specs.Processor use IsWhole };
     ghost { from Rattle.object.types use X86_64, processor-Processor as Processor };
@@ -117,7 +130,16 @@ impl Assembler {
             relocations: Vec::with_capacity(16),
             jumps: Vec::with_capacity(16),
             labels: Vec::with_capacity(16),
+            has_red_zone: true,
         }
+    }
+
+    /// Says whether frames may start and end with the caller's `rbp` below `rsp`, also after `clear`.
+    #[inline(always)]
+    pub fn set_red_zone(&mut self, has_red_zone: bool)
+        ensures { self.new ≡ self.old }
+    {
+        self.has_red_zone = has_red_zone;
     }
 
     #[inline(always)]
@@ -134,6 +156,39 @@ impl Assembler {
         ensures size { AddsAtMost self.old self.new 15 }
     {
         bytes::encode_for(&mut self.bytes, self.processor, instruction);
+    }
+
+    /// Saves the caller's `rbp`, and has `rbp` point there. With a red zone, `rsp` is left for the code after this to
+    /// lower. Without one it moves first, since the system may write below it at any moment.
+    pub fn start_frame(&mut self)
+        ensures appends { Appends self.old self.new StartsFrame }
+        ensures labels { Settles self.old self.new }
+        ensures size { AddsAtMost self.old self.new 45 }
+    {
+        if self.has_red_zone {
+            self.emit(Store(Bits64, from_base(Rsp, -8), Rbp));
+            self.emit(Lea(Rbp, from_base(Rsp, -8)));
+        } else {
+            self.emit(Lea(Rsp, from_base(Rsp, -8)));
+            self.emit(Store(Bits64, from_base(Rsp, 0), Rbp));
+            self.emit(Lea(Rbp, from_base(Rsp, 0)));
+        }
+    }
+
+    /// Gives `rbp` and `rsp` back as they were before `start_frame`, in an order that fits it.
+    pub fn end_frame(&mut self)
+        ensures appends { Appends self.old self.new EndsFrame }
+        ensures labels { Settles self.old self.new }
+        ensures size { AddsAtMost self.old self.new 45 }
+    {
+        if self.has_red_zone {
+            self.emit(Lea(Rsp, from_base(Rbp, 8)));
+            self.emit(Mov(Rbp, Mem(from_base(Rbp, 0))));
+        } else {
+            self.emit(Lea(Rsp, from_base(Rbp, 0)));
+            self.emit(Mov(Rbp, Mem(from_base(Rsp, 0))));
+            self.emit(Lea(Rsp, from_base(Rsp, 8)));
+        }
     }
 
     /// Emits an instruction that refers to a symbol. A call, or a jump that is taken, may overwrite

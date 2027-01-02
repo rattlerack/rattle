@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks that a shift by a count in each lane takes lines on whole words of lanes.
 
@@ -37,6 +38,7 @@ fn show(name: &str, function: &Function<'_>) {
         function,
         &layouts,
         &Signatures::new(),
+        true,
     ) {
         Ok(lowered) => println!("{}: {} lines on lanes", name, lines(&lowered)),
         Err(_) => println!("{}: declined", name),

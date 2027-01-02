@@ -1,11 +1,12 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The code that `src/prologue.rt` emits.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
-    ForEach, Fragment, Given, Is, Nothing, Placement, RefersToSymbol, When, ◌▹◌
+    ForEach, Fragment, Given, Is, Nothing, Placement, RefersToSymbol, StartsFrame, When, ◌▹◌
 from Rattle.object.types use symbol-Runtime as Runtime, symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use
     Passing, Slot, Taken, after_argument, by_address, float_register, float_slot, in_two_words,
@@ -149,15 +150,13 @@ mod _ (plan : Plan) where
   -- A thunk's frame is small, so it may test afterwards.
   abbrev pub OpenFrame : Fragment
   OpenFrame = Given ((locals_depth plan ≤ plan.greatest_depth) × (fixed_size ≤ 2 ^ 31)) (
-      StoreWord (below Rsp 8) Rbp
-      ▹ Is (Lea Rbp (below Rsp 8))
+      StartsFrame
       ▹ Is (Lea Rsp (below Rbp fixed_size))
       ▹ CheckStack)
 
   abbrev pub OpenAnyFrame : Fragment
   OpenAnyFrame = Given ((locals_depth plan ≤ plan.greatest_depth) × (fixed_size ≤ 2 ^ 31)) (
-      StoreWord (below Rsp 8) Rbp
-      ▹ Is (Lea Rbp (below Rsp 8))
+      StartsFrame
       ▹ Is (Lea Rax (below Rbp fixed_size))
       ▹ LowerStack Rax)
 

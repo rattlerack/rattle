@@ -1,11 +1,13 @@
 -- Copyright 2026 Anthropic PBC
 -- SPDX-License-Identifier: Apache-2.0
+-- Modified by RattleRack contributors, 2026.
 
 -- The code that `src/call.rt` and the files in `src/call/` emit.
 
 from Prim.Native.Nat use min, suc, ℕ, ◌*◌, ◌-◌, ◌^◌, ◌≤◌
 from Rattle.assembler.specs.Assembler use
-    Binds, ForEach, Fragment, Given, Is, Label, Nothing, RefersToSymbol, When, WithLabel, ◌▹◌
+    Binds, EndsFrame, ForEach, Fragment, Given, Is, Label, Nothing, RefersToSymbol, When, WithLabel,
+    ◌▹◌
 from Rattle.object.types use symbol-Symbol as Symbol
 from Rattle.x64_refinement.specs.Convention use
     Passing, Signature, Slot, Taken, after_argument, by_address, float_register, float_slot,
@@ -71,7 +73,7 @@ abbrev pub SuitsResult : Passing → Repr → Type 0
 SuitsResult passing repr = (passing ≡ by_address) ⊎ (passing ≡ returning_of repr)
 
 abbrev pub Leave : Fragment
-Leave = Is (Lea Rsp (above Rbp 8)) ▹ Is (Mov Rbp (Mem (above Rbp 0))) ▹ Is Ret
+Leave = EndsFrame ▹ Is Ret
 
 mod _ (plan : Plan) where
   abbrev pub WordOfAs : Repr → (to : Register) → Operand → (offset : ℕ) → Fragment

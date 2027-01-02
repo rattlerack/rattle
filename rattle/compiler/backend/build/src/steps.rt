@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! O3 a crate at a time, for a build whose steps run apart. `codegen::link_pieces` goes between
 //! [`compile_crate`] and [`executable_from`].
@@ -101,6 +102,7 @@ where
         None => Vec::new(),
     };
     let mut context = context::of_bodies(crates, rewrite.limits(), pool);
+    context.set_red_zone(Worker::have_red_zone(workers));
     if uses_copies {
         context.use_copies(crate::exposed::usable(rewrite.exposed(), &parts, rewrite.limits()));
     }

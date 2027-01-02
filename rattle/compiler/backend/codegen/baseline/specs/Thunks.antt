@@ -4,7 +4,8 @@
 -- What `src/thunks.rt` gives.
 
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
-from Rattle.assembler.specs.Assembler use Fragment, Given, Is, MeetsOn, Placement, ◌▹◌
+from Rattle.assembler.specs.Assembler use
+    EndsFrame, Fragment, Given, Is, MeetsOn, Placement, StartsFrame, ◌▹◌
 from Rattle.assembler.types use
     instruction-Instruction as Instruction, instruction-Register as Register
 from Rattle.layout.specs.Types.Layouts use Layouts
@@ -116,8 +117,7 @@ names_type generics term =
 
 abbrev pub OpensFrame : (size : ℕ) → Fragment
 OpensFrame size = Given (size ≤ 2 ^ 31) (
-    StoreWord (below Register.Rsp 8) Register.Rbp
-    ▹ Is (Instruction.Lea Register.Rbp (below Register.Rsp 8))
+    StartsFrame
     ▹ Is (Instruction.Lea Register.Rsp (below Register.Rbp size))
     ▹ CheckStack)
 
@@ -128,10 +128,7 @@ LoadsBack lowest index =
 -- `LeaveThunk`, with the result's way as an argument.
 abbrev pub Leaves : Plan → Returning → Fragment
 Leaves plan way =
-    GiveResult plan way
-    ▹ Is (Instruction.Lea Register.Rsp (above Register.Rbp 8))
-    ▹ Is (Instruction.Mov Register.Rbp (Mem (above Register.Rbp 0)))
-    ▹ Is Instruction.Ret
+    GiveResult plan way ▹ EndsFrame ▹ Is Instruction.Ret
 
 abbrev pub move_from : OwnMove → Move
 move_from it = move it.source (conversion_from it.conversion) (slot_from it.slot)

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks that a parameter may stay where its argument is, unless the plan writes there.
 
@@ -65,7 +66,7 @@ fn show(name: &str, function: &Function<'_>, plan: Option<Plan>) {
     let (id, signatures) = (ItemId::root("tested"), Signatures::new());
     let lowered = match plan {
         Some(plan) => lower_by(id, function, &layouts, &signatures, plan),
-        None => lower(id, function, &layouts, &signatures),
+        None => lower(id, function, &layouts, &signatures, true),
     };
     match lowered {
         Ok(lowered) if lowered.refused_plan => println!("{}: planned again", name),

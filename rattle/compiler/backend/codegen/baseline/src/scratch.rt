@@ -15,6 +15,8 @@ use recipes::Slots;
 pub struct Scratch {
     buffers: Option<Buffers>,
     slots: Option<Slots>,
+    /// Whether the system that the code is for spares what lies just below `rsp`.
+    has_red_zone: bool,
 }
 
 #[derive(Drop)]
@@ -30,7 +32,13 @@ impl Scratch {
         Scratch {
             buffers: None,
             slots: None,
+            has_red_zone: true,
         }
+    }
+
+    /// From now on, functions and thunks start and end their frames to suit such a system.
+    pub fn set_red_zone(&mut self, has_red_zone: bool) {
+        self.has_red_zone = has_red_zone;
     }
 
     /// Keeps these for the next function.
@@ -53,19 +61,23 @@ impl Scratch {
           × (result.scopes ≡ ([], []))
         }
     {
-        let Some(mut buffers) = self.buffers.take() else {
-            return Buffers {
+        let mut buffers = match self.buffers.take() {
+            Some(mut buffers) => {
+                buffers.body.clear(processor);
+                buffers.prologue.clear(processor);
+                buffers.homes.clear();
+                buffers.scopes.clear();
+                buffers
+            }
+            None => Buffers {
                 body: Assembler::for_processor(processor),
                 prologue: Assembler::for_processor(processor),
                 homes: Vec::new(),
                 scopes: Scopes::new(),
-            };
+            },
         };
-
-        buffers.body.clear(processor);
-        buffers.prologue.clear(processor);
-        buffers.homes.clear();
-        buffers.scopes.clear();
+        buffers.body.set_red_zone(self.has_red_zone);
+        buffers.prologue.set_red_zone(self.has_red_zone);
         buffers
     }
 

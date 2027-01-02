@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The x86-64 code that sets aside what only tables can measure, and then calls the body.
 //!
@@ -78,6 +79,8 @@ pub struct Wrapper {
     /// These two say where the descriptor has each type.
     pub buffers: Vec<i32>,
     pub chains: Vec<Offsets>,
+    /// Whether the system that it is for spares what lies just below `rsp`.
+    pub has_red_zone: bool,
 }
 
 fn at(base: Register, offset: i32) -> Address
@@ -260,6 +263,7 @@ fn assemble(it: &Wrapper, padding: usize) -> Code
     ensures { IsWrapper (wrapper_of it.now) result }
 {
     let mut asm = Assembler::new();
+    asm.set_red_zone(it.has_red_zone);
     let body = asm.new_label();
     let to_body = body.label();
 
@@ -318,10 +322,9 @@ fn jump_when(asm: &mut Assembler, left: Register, test: Condition, right: Source
 
 fn close_frame(asm: &mut Assembler)
     ensures appends { Appends asm.old asm.new spec.CloseFrame }
-    ensures settles { SettlesWithin asm.old asm.new 32 }
+    ensures settles { SettlesWithin asm.old asm.new 48 }
 {
-    asm.emit(Lea(Rsp, at(Rbp, 8)));
-    asm.emit(Mov(Rbp, Mem(at(Rbp, 0))));
+    asm.end_frame();
 }
 
 fn list_size(it: &Wrapper) -> u32
@@ -337,8 +340,7 @@ fn open_list(asm: &mut Assembler, it: &Wrapper)
     ensures appends { Appends asm.old asm.new (spec.OpenList (wrapper_of it.now)) }
     ensures settles { SettlesWithin asm.old asm.new 256 }
 {
-    asm.emit(Store(Bits64, at(Rsp, -8), Rbp));
-    asm.emit(Lea(Rbp, at(Rsp, -8)));
+    asm.start_frame();
     asm.emit(Lea(Rax, in_list(list_size(it))));
     lower_stack(asm, Rax);
 }

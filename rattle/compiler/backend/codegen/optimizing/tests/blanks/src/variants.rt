@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! The words that a variant leaves unset are 0 in a short value, and may hold anything in a longer.
 
@@ -37,7 +38,7 @@ pub fn show(words: usize) {
         return;
     };
     let main = ItemId::root("main");
-    if let Ok(lowered) = lower(main, &function, &layouts, &Signatures::new()) {
+    if let Ok(lowered) = lower(main, &function, &layouts, &Signatures::new(), true) {
         let lines = lowered.graph.instructions.iter();
         let blank = lines.filter(|it| matches!(it, Inst::Havoc { .. })).count();
         println!("a tag and {} words: {} left blank", words, blank);

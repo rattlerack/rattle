@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks that storage which a value fills, or goes back to, lies where that value is.
 
@@ -36,6 +37,7 @@ fn show(name: &str, function: &Function<'_>) {
         function,
         &layouts,
         &Signatures::new(),
+        true,
     ) {
         Ok(lowered) => println!("{}: {} copies", name, copies(&lowered)),
         Err(_) => println!("{}: declined", name),

@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What a part's code may assume of the rest of the program. None of it needs to be trusted.
 
@@ -17,12 +18,19 @@ pub struct Context {
     pub(crate) declarations: Declarations,
     headers: HashMap<u64, Header>,
     pub(crate) copies: Arc<Usable>,
+    /// Whether the system that the code is for spares what lies just below `rsp`.
+    pub(crate) has_red_zone: bool,
 }
 
 impl Context {
     /// Lets recipes lead to these copies. Only a link that has their descriptions takes such code.
     pub fn use_copies(&mut self, copies: Usable) {
         self.copies = Arc::new(copies);
+    }
+
+    /// What the optimizing generator declines is compiled for the same system.
+    pub fn set_red_zone(&mut self, has_red_zone: bool) {
+        self.has_red_zone = has_red_zone;
     }
 
     pub(crate) fn header(&self, id: ItemId) -> Option<&Header> {
@@ -75,6 +83,7 @@ pub fn new(
         declarations: Declarations::new(declarations, limits, pool),
         headers: HashMap::new(),
         copies: Arc::new(Usable::none()),
+        has_red_zone: true,
     }
 }
 

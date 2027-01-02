@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Lowers a whole function.
 
@@ -132,6 +133,7 @@ pub fn lower<'a, level l>(
     function: &'a Function<'a>,
     layouts: &'a Layouts<'a>,
     signatures: &'a Signatures<'a>,
+    has_red_zone: bool,
 ) -> Result<Lowered, Declined>
 where
     l >= 1,
@@ -148,7 +150,7 @@ where
         return Err(reason);
     }
     if function.generics.parameter_count > 0 {
-        return crate::shared::lower_shared(id, function, layouts, signatures);
+        return crate::shared::lower_shared(id, function, layouts, signatures, has_red_zone);
     }
 
     let cuts = pieces::cuts(layouts, &local_types(function));

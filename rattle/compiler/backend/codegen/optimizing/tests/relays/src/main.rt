@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Checks that a value which is only stored is made where it goes.
 
@@ -49,6 +50,7 @@ fn show(name: &str, function: &Function<'_>) {
         function,
         &layouts,
         &Signatures::new(),
+        true,
     ) {
         Ok(lowered) => println!(
             "{}: {} copies, {} bytes of the frame",

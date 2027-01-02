@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! What large values need.
 
@@ -86,7 +87,7 @@ fn lowers_with(
     signatures: &Signatures<'_>,
 ) -> Result<bool, Declined> {
     assert!(function.generics.parameter_count != 0 || can_start(function, layouts));
-    let lowered = lower(ItemId::root("f"), function, layouts, signatures)?;
+    let lowered = lower(ItemId::root("f"), function, layouts, signatures, true)?;
     Ok(lowered.slots.has_steps())
 }
 

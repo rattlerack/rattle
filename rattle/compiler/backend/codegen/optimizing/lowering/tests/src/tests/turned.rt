@@ -1,5 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
+// Modified by RattleRack contributors, 2026.
 
 //! Which operand of a float operation a number is.
 
@@ -49,7 +50,7 @@ fn is_turned(op: BinaryOp, number: u64, is_named: bool) -> bool {
     let layouts = layouts_of(&function.generics, &items);
     let signatures = Signatures::new();
     assert!(can_start(&function, &layouts));
-    let lowered = lower(ItemId::root("f"), &function, &layouts, &signatures).expect("it is plain");
+    let lowered = lower(ItemId::root("f"), &function, &layouts, &signatures, true).expect("it is plain");
     for line in &lowered.graph.instructions {
         if let Inst::FloatBin { lhs, .. } = *line {
             return lhs.id == 0;
