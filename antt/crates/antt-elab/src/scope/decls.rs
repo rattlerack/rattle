@@ -1377,7 +1377,12 @@ impl<'a, 't> Scoper<'a, 't> {
                 let told = (fields.as_ref()).map(|all| (self.span(line.last), first(all)));
                 grp!(self).last_line().ahead = told;
                 let fields = fields.into_iter().flatten();
-                let lent = fields.filter(|f| self.may_be_lent(&f.labels.concat(), words));
+                // (nor a name that the file declares and a glob would bring: above the declaration it is not in scope)
+                let covers = |name: &str| self.declared_over_a_glob.contains(name);
+                let lent = fields.filter(|f| {
+                    let name = f.labels.concat();
+                    !covers(&name) && self.may_be_lent(&name, words)
+                });
                 let lent: Vec<_> = lent.collect();
                 for field in lent {
                     let name = field.labels.concat();
