@@ -1,6 +1,6 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
-
+// Modified by RattleRack contributors, 2026.
 //! The incremental-checking oracle (cached versus fresh): whatever `antt check` reuses from its
 //! cache after an EDIT — today a whole module's checked artifact (docs/packaging.md §4.3a), later
 //! finer-grained records (docs/parallelism.md, "Incrementality") — must give exactly what
@@ -1093,6 +1093,8 @@ impl Ws {
             tactic_calls: None,
             handles: Vec::new(),
             rests_on: checked.rests_on,
+            passes_whole: Vec::new(),
+            rests_on_as_written: None,
             asked_for: true,
             not_accepted: checked.not_accepted,
         });
