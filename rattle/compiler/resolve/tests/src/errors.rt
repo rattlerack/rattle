@@ -398,6 +398,18 @@ fn editions_and_targets() {
     let below = [core(), Interface::new(&one, &pool::Pool::new(1))];
     let (app, errors) = resolve("app", "", &below);
     assert!(errors.is_empty() && app.targets() == &[BuildTarget::X64Linux]);
+
+    // With none below it that says less, that is every target.
+    let (app, errors) = resolve("app", "", &[core()]);
+    let all = [
+        BuildTarget::X64Linux,
+        BuildTarget::Arm64Macos,
+        BuildTarget::Arm64Linux,
+    ];
+    assert!(errors.is_empty() && app.targets() == &all);
+    for target in all {
+        assert!(BuildTarget::named(target.name()) == Some(target));
+    }
 }
 
 fn assert_invalid_intrinsic(text: &str) {

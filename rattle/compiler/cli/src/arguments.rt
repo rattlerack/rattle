@@ -41,8 +41,9 @@ options:
   --incremental             make build run again for each line of its standard input, redoing only
                             what has changed; it prints `ok` or `failed` after each build
   --watch                   the same, but each time that one of its files changes
-  --target NAME             the processor and the operating system to build for (x86_64-linux, or
-                            aarch64-macos; default: this machine's); every crate has to support it
+  --target NAME             the processor and the operating system to build for (x86_64-linux,
+                            aarch64-linux or aarch64-macos; default: this machine's); every crate
+                            has to support it
   --tests                   keep the crate's tests, for the harness to call, and read ForTests.antt
   --if-io-tests INTERFACE   only write an empty file, unless one of the interfaces so given has a
                             test with `io` clauses; this is for those tests' harness
@@ -511,12 +512,13 @@ impl<'a> Arguments<'a> {
         }
 
         let is_o3 = matches!(self.level(), Level::O3);
-        if let BuildTarget::Arm64Macos = self.target
+        if let BuildTarget::Arm64Macos | BuildTarget::Arm64Linux = self.target
             && (is_o3 || self.fuel.is_some() || self.is_incremental)
         {
-            return Err(String::from(
-                "error: only the baseline generator writes code for `aarch64-macos`, so a build for it takes no \
+            return Err(format!(
+                "error: only the baseline generator writes code for `{}`, so a build for it takes no \
                  `-O3`, `--fuel`, `--incremental` or `--watch`",
+                self.target.name(),
             ));
         }
         if self.is_whole_program && !is_o3 {
@@ -570,7 +572,7 @@ impl<'a> Arguments<'a> {
         self.level.unwrap_or(match self.target {
             BuildTarget::X64Linux => Level::Dev,
             // The only generator that writes its code.
-            BuildTarget::Arm64Macos => Level::Baseline,
+            BuildTarget::Arm64Macos | BuildTarget::Arm64Linux => Level::Baseline,
         })
     }
 
@@ -589,7 +591,7 @@ impl<'a> Arguments<'a> {
     /// What every step that writes an executable asks of the runtime, which picks the start code of the target's system.
     pub fn runtime(&self) -> RuntimeConfig {
         match self.target {
-            BuildTarget::X64Linux | BuildTarget::Arm64Macos => codegen::runtime_config()
+            BuildTarget::X64Linux | BuildTarget::Arm64Macos | BuildTarget::Arm64Linux => codegen::runtime_config()
                 .with_stack_size(self.stack_size)
                 .with_table_space(self.table_space),
         }

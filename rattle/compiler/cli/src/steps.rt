@@ -181,8 +181,17 @@ pub fn shims(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
     disk::write(arguments.output, source.as_bytes())
 }
 
+/// This compiler writes arm64's code for Linux, and has no runtime for it yet to link that with.
+pub fn check_can_link(target: BuildTarget) -> Result<(), String> {
+    match target {
+        BuildTarget::X64Linux | BuildTarget::Arm64Macos => Ok(()),
+        BuildTarget::Arm64Linux => Err(format!("error: this compiler can't link a program for `{}`", target.name())),
+    }
+}
+
 #[unconfined]
 pub fn imports(arguments: &Arguments<'_>, pool: &Pool) -> Result<(), String> {
+    check_can_link(arguments.target)?;
     let (_, objects) = read_objects(arguments, pool)?;
     if let BuildTarget::Arm64Macos = arguments.target {
         return imports_for_macos(arguments, objects);
@@ -225,6 +234,7 @@ pub fn link_inputs(
     inputs: Vec<Input>,
     pool: &Pool,
 ) -> Result<(), String> {
+    check_can_link(arguments.target)?;
     if let Some(path) = arguments.image {
         if let BuildTarget::Arm64Macos = arguments.target {
             return link_beside(arguments, path, stored::load_whole(inputs, pool)?, pool);

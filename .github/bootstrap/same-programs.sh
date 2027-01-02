@@ -8,8 +8,8 @@
 # compare with it. It runs in a checkout of NEW's sources, and WORK is an empty folder.
 #
 # First each compiles the compiler in BASE, at three levels. At O3, as the bootstrap's last stage does, that
-# has to give OLD itself. Then each compiles the test programs that need only the standard library, at five.
-# Only executables are compared, since every other file holds its compiler's hash.
+# has to give OLD itself. Then each compiles the test programs that need only the standard library, at five, and for
+# macOS at the one that it has there. Only executables are compared, since every other file holds its compiler's hash.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -50,11 +50,12 @@ cd "$tree/rattle"
 source bootstrap/steps.sh
 library=core,os,access,heap,global,alloc,std
 
-# The files of each crate of the library that `rattle build` looks for beside its interface.
+# build_library COMPILER FOLDER: the files of each crate of the library that `rattle build` looks for beside its interface.
+# For a $TARGET, only those of its one level.
 build_library() {
   local crate name dependency options below
   for crate in $(crates library/std); do
-    name=$(name "$crate") options=(--library-crates $library --crate-name "$(name "$crate")") below=()
+    name=$(name "$crate") options=(${TARGET:+--target "$TARGET"} --library-crates $library --crate-name "$(name "$crate")") below=()
     for dependency in $(dependencies "$crate"); do
       dependency=$2/$(name "$dependency")
       options+=(--interface "$dependency.rti" --codegen-interface "$dependency.rtc")
@@ -62,6 +63,7 @@ build_library() {
     "$1" interface "${options[@]}" --codegen-output "$2/$name.rtc" --output "$2/$name.rti" "$(root "$crate")"
     "$1" bodies "${options[@]}" --export-output "$2/$name.rtg" --output "$2/$name.rtb" "$(root "$crate")"
     "$1" object --baseline "${options[@]}" --output "$2/$name.rto" "$(root "$crate")"
+    [ -z "${TARGET:-}" ] || continue
     for dependency in $(crates "$crate"); do
       [ "$dependency" = "$crate" ] || below+=("$2/$(name "$dependency").rtb")
     done
@@ -75,34 +77,57 @@ build_program() {
   # A name that ends in .rt or .rs would be refused as an output.
   program=$(tr /. __ <<< "${3#tests/}")$(tr -d ' ' <<< "${2:---dev}")
   for crate in ${library//,/ }; do crates+=("$crate=$work/$1/$crate.rti"); done
-  "$work/$1.rattle" build --unproved $2 --threads 1 --library-crates $library --crate-name program \
+  "$work/$1.rattle" build --unproved $2 ${TARGET:+--target "$TARGET"} --threads 1 --library-crates $library --crate-name program \
     --output "$work/$1/programs/$program" "${crates[@]}" "program=$3,core,std" \
     > "$work/$1/programs/$program.log" 2>&1 || rm -f "$work/$1/programs/$program"
 }
 export -f build_program
 export work library
 
-levels=(--baseline "" "--fuel 0" -O3 "-O3 --whole-program")
-for name in old new; do
-  mkdir -p "$work/$name/programs"
-  install "${compiler[$name]}" "$work/$name.rattle"
-  build_library "${compiler[$name]}" "$work/$name"
-  for root in $(find tests/{library,first_programs,language,dialect,panic} -name 'main.r[ts]' | sort); do
-    for level in "${levels[@]}"; do printf '%s\0' $name "$level" "$root"; done
-  done | xargs -0 -P "$(nproc)" -n 3 bash -c 'build_program "$@"' -
-done
+# build_programs LEVEL...: with both compilers, in $work/old and $work/new.
+build_programs() {
+  local name root level
+  for name in old new; do
+    mkdir -p "$work/$name/programs"
+    install "${compiler[$name]}" "$work/$name.rattle"
+    build_library "${compiler[$name]}" "$work/$name"
+    for root in $(find tests/{library,first_programs,language,dialect,panic} -name 'main.r[ts]' | sort); do
+      for level; do printf '%s\0' $name "$level" "$root"; done
+    done | xargs -0 -P "$(nproc)" -n 3 bash -c 'build_program "$@"' -
+  done
+}
 
-# A program that needs more than the library is refused by both. The least counts keep a mistake in this script
-# from passing as programs that are all refused.
+# compare_programs LEAST LEVEL... A program that needs more than the library is refused by both. The least counts keep a
+# mistake in this script from passing as programs that are all refused.
+compare_programs() {
+  local least=$1 level suffix same all file
+  shift
+  for level; do
+    suffix=$(tr -d ' ' <<< "${level:---dev}") same=0 all=0
+    while read -r file; do
+      all=$((all + 1))
+      if cmp "$work"/{old,new}/programs/"$file"; then same=$((same + 1)); else status=1; fi
+    done < <(cd "$work" && find {old,new}/programs -type f -name "*main_r[ts]$suffix" -printf '%f\n' | sort -u)
+    echo "${TARGET:-x86_64-linux} $suffix: $same of $all test programs are the same"
+    [ $same -ge "$least" ] || { echo "error: at least $least were expected" >&2; status=1; }
+  done
+}
+
 status=0
 [ ! -e "$work/differs" ] || status=1
-for level in "${levels[@]}"; do
-  suffix=$(tr -d ' ' <<< "${level:---dev}") same=0 all=0
-  while read -r file; do
-    all=$((all + 1))
-    if cmp "$work"/{old,new}/programs/"$file"; then same=$((same + 1)); else status=1; fi
-  done < <(cd "$work" && find {old,new}/programs -type f -name "*main_r[ts]$suffix" -printf '%f\n' | sort -u)
-  echo "$suffix: $same of $all test programs are the same"
-  [ $same -ge 270 ] || { echo "error: at least 270 were expected" >&2; status=1; }
-done
+levels=(--baseline "" "--fuel 0" -O3 "-O3 --whole-program")
+build_programs "${levels[@]}"
+compare_programs 270 "${levels[@]}"
+
+echo "The test programs for macOS"
+# In a copy of the sources, with macOS's library in the place of Linux's.
+rm -rf "$tree/for-macos-programs"
+mkdir "$tree/for-macos-programs"
+tar -C "$tree/rattle" --exclude=./build -cf - . | tar -C "$tree/for-macos-programs" -xf -
+cd "$tree/for-macos-programs"
+lay_over macos library
+export TARGET=aarch64-macos work=$work/macos
+mkdir "$work"
+build_programs --baseline
+compare_programs 200 --baseline
 exit $status
