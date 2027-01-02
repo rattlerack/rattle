@@ -72,6 +72,7 @@ allowances = [
   ("steps::Decoding::impl-Clone::clone", no_more),
   ("steps::add_layouts", allocations),
   ("steps::boundary_of", allocations),
+  ("steps::check_can_link", allocations),
   ("steps::check_ids", allocations),
   ("steps::check_layouts", allocations),
   ("steps::check_name", allocations),

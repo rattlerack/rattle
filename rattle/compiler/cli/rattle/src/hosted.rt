@@ -28,6 +28,7 @@ pub fn write_executable(
     logic_axioms: &[String],
     pool: &Pool,
 ) -> Result<(), String> {
+    cli::steps::check_can_link(arguments.target)?;
     if let BuildTarget::Arm64Macos = arguments.target {
         return Err(String::from(
             "error: a program for `aarch64-macos` that calls foreign code has no verdict, so build it with `proved = False`",

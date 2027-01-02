@@ -544,6 +544,6 @@ fn made(units: &[Arc<Unit>]) -> Vec<Layouts> {
 fn processor_of(target: BuildTarget) -> Processor {
     match target {
         BuildTarget::X64Linux => Processor::X86_64,
-        BuildTarget::Arm64Macos => Processor::Aarch64,
+        BuildTarget::Arm64Macos | BuildTarget::Arm64Linux => Processor::Aarch64,
     }
 }
