@@ -78,7 +78,7 @@ A *wrong yes* is a text that was accepted and should not have been, or that mean
 |---|---|---|---|
 | **a false statement was checked** | **31**: 4 in the main kernel (closed proofs of ⊥: two from core text, one of them also from ordinary source, and two by 32-bit numbers that wrap, both also from ordinary source, given tens of GiB of memory); 1 in the old (32-bit counters that wrap, shown only with narrowed counters); 5 by the elaborator (a mount that was served another folder, an axiom that reads two ways, a name that fell back on a field, two ways in which an operator is read as another, one of which stands for a class); 21 over the cache (a root whose look fails, old parts that could not be moved away, a file that passes for another by a literal, a made collision of a checksum, a Rust host in a race with a rebuild, a host's session that only prints, two runs of `antt check` in a race over one folder, a kept folder whose lower modules were checked apart, seven mixes of checked files from two states of the sources or two roads, a race of threads over a warm cache, two stale lists of a facade's axioms, two extensions of a host over one folder, two ways in which an axiom reads otherwise in another run) | **8** (above); two of them are classes, and a stale yes is left of one | 0 |
 | the cache gave a stale yes, or another answer than a fresh check | 84 | 21 | 1, as terms that differ and convert |
-| a text meant another term than it reads (a few read as a proof of false, and some gave ⊥ under an allowed axiom) | 167 | 65 | 2 in audits, 1 in everyday use |
+| a text meant another term than it reads (a few read as a proof of false, and some gave ⊥ under an allowed axiom) | 167 | 64 | 2 in audits, 1 in everyday use |
 | a tactic's choice moved with spelling, order, the cache or an option | 148 | 78 | 1 in an audit |
 | a rule wasn't enforced, and nothing false or misread followed | 161 | 82 | 0 |
 
@@ -122,3 +122,5 @@ Files that are ported from other projects lie under `third_party/`, with a link 
 `editors/` has a TextMate and a tree-sitter grammar, and `antt lsp` is a language server (`docs/tooling.md`); there is no editor client of ours, nor an input method for the Unicode signs.
 Where a message asks you to report a fault of AnTT, it means to whoever maintains your copy.
 A test (`crates/antt/tests/front_page.rs`) fails if a keyword, tactic or command is missing above.
+
+<!-- Modified by RattleRack contributors, 2026. -->
