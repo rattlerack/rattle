@@ -1,7 +1,8 @@
 # Copyright 2026 RattleRack contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""What differs from target to target. This is Linux's, and macos/target.bzl has macOS's."""
+"""What differs from target to target. This is x86-64 Linux's, and each other target has its own
+in the folder of its name."""
 
 # Whether the compiler has an optimizer that writes code for it. The baseline generator writes code for every target.
 HAS_OPTIMIZER = True

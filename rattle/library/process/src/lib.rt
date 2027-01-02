@@ -6,7 +6,7 @@
 //!
 //! What another program does is no part of any contract here. README.md says what is proved and what is assumed.
 
-#![targets("x86_64-linux", "aarch64-macos")]
+#![targets("x86_64-linux", "aarch64-macos", "aarch64-linux")]
 #![never_panics]
 
 mod child;

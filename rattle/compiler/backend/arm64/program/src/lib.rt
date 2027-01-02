@@ -1,7 +1,7 @@
 // Copyright 2026 RattleRack contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Makes a program for macOS on arm64 out of a verdict's MIR, and of nothing else.
+//! Makes a program for macOS or Linux on arm64 out of a verdict's MIR, and of nothing else.
 //!
 //! The baseline generator compiles each function, and it is proved for arm64. No theorem covers what this crate does
 //! with that code, or the program that the link makes of it.
@@ -65,6 +65,13 @@ struct Task<'a> {
     end: usize,
 }
 
+/// What the program runs on.
+#[derive(Clone, Copy)]
+pub enum System {
+    Macos,
+    Linux,
+}
+
 #[derive(Drop)]
 pub struct Executable {
     pub bytes: Vec<u8>,
@@ -79,6 +86,7 @@ pub fn executable(
     main: ItemId,
     limits: CompilationConfig,
     config: RuntimeConfig,
+    system: System,
     pool: &Pool,
 ) -> Result<Executable, BuildError> {
     let root = main;
@@ -97,7 +105,10 @@ pub fn executable(
     // thread, the link would fail.
     let needed = link_prune::prune(&[program], vec![root], pool);
     let starts_threads = can_start_threads(&needed);
-    let bytes = codegen::link_for_macos(needed, main, main_crate, None, limits, config, pool)?;
+    let bytes = match system {
+        System::Macos => codegen::link_for_macos(needed, main, main_crate, None, limits, config, pool)?,
+        System::Linux => codegen::link_for_arm64_linux(needed, main, limits, config, pool)?,
+    };
     Ok(Executable {
         bytes,
         starts_threads,
